@@ -1,49 +1,93 @@
-# Riftline
+# Riftline · The Fracture War
 
-An original single-player, isometric real-time strategy game. Build a base, mine gold crystals and command a squad against a computer opponent.
+An original browser RTS about two armies fighting over the memories of a drowned city. Build an industrial base, keep its power grid online, and coordinate ground, air and naval forces in real time.
 
-## Play
+**From a checkout, open [index.html](index.html) directly.** No build, account or network connection is required for solo play. The [Releases page](https://github.com/davidhu2000/riftline/releases) has packaged builds. Download `Riftline.html` and open the downloaded file in a desktop browser.
 
-[Download Riftline.html](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline.html) and open it in a modern browser. Everything runs locally, including graphics and sound.
+![Aster cruisers and aircraft under fire at Azure Strait](docs/azure-strait.jpg)
 
-Your blue base starts on the left. Press **Start** or issue an order to begin. Destroy the red **Command HQ** to win. Select the objective to locate it. Open the pause menu to save your progress in this browser. Loading the file in another browser or from another location may use a different save slot.
+## Choose your first battle
 
-![Riftline gameplay at Twin Crossing](docs/twin-crossing.jpg)
+- **Training** walks you through eight steps, from moving a scout to funding and commanding a small army.
+- **Campaign** opens with *Dead Air* for the Aster Union or *Ash Dividend* for the Ember Directorate. Each story has four operations. Completing one unlocks the next in that story. Every mission has a bonus objective.
+- **Skirmish** lets you choose one of eight battlefields, starting forces, credits and rules. Try *Twin Crossing* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
+- **Multiplayer** supports two to four people. Host a 1v1, 2v2, free-for-all or two-player cooperative operation. Computer players fill open army slots.
+- **War room** holds local saves, the last four replays, your service record, twelve commendations and campaign bests.
 
-Open **Pause → New skirmish** for two battlefields and three computer opponents. Relaxed gives you time to build, Standard sends regular waves, and Veteran attacks early and often.
+![Second Sunrise, the fourth Aster operation](docs/second-sunrise.jpg)
 
-- **Twin Crossing** has two bridges. Each side has three crystal fields.
-- **Red Basin** has an open pass. The starting fields run out sooner, leaving two deposits in the center.
+## How to win
 
-## Controls
-
-| Action | Mouse and keyboard |
+| Mode | Objective |
 | --- | --- |
-| Select units | Click or drag a box. Shift adds units. Double-click selects visible units of one type. |
-| Move or focus an enemy | Click terrain or an enemy with a squad selected. Right-click also works. |
-| Attack while advancing | Press A, then click the ground. |
-| Move, hold position, stop | M, G, S |
-| Select army, center selection | F, Space |
-| Assign or recall a group | Ctrl + 1–9, then 1–9 |
-| Pan | Arrow keys, right or middle drag, Space + drag, or the minimap |
-| Zoom, overview, base | Wheel or +/−, Tab, H |
-| Open structures or units | B, T |
-| Cancel, pause, help | Esc, P, ? |
+| Conquest | Destroy every enemy headquarters. A deployed Pioneer or Foundry gives its owner another base. |
+| Grid control | Capture uplinks with engineers. The first alliance to 300 signal points wins. |
+| Annihilation | Eliminate enemy production bases, economic buildings and mobile constructors. Standalone defenses and captured neutral sites do not count. |
+| Last stand | Keep an allied headquarters alive through ten waves. Play alone or with a human or computer ally. |
+| Colossus raid | Break two shield pylons, then defeat a moving boss before its core overloads. Play alone or with an ally. |
 
-On touchscreens, tap a unit and then a destination. Drag to pan, pinch to zoom and tap the squad icon to select your army. Use the tabs to open production.
+For a quick raid, choose **Beacon Atoll → Colossus raid → Fortress → 16,000 credits**. The Tidemother appears here and at Azure Strait. The other six maps host the Hollow Crown. Click the objective to find your next target and move out of the marked danger zones.
 
-## First skirmish
+![The Tidemother and its two connected shield pylons on Beacon Atoll](docs/tidemother.jpg)
 
-- Your Harvester delivers 240 credits per full load. Use another Refinery to work a second field. An idle Harvester can resume mining with **Harvest**.
-- Choose a structure, then a clear spot near your base. Right-click or press Esc to cancel placement. Select a building under construction to cancel and refund it.
-- Each Barracks, Factory and Relay adds unit capacity. Additional training facilities speed up their unit types. Click queued units to cancel them and recover credits.
-- Build enough Power Plants. When demand exceeds supply, towers go offline and production slows. A Relay reveals enemy units and unlocks Striders and Wisps.
-- Set rally points on Factories and Barracks. Keep Wisps near damaged units. Use the minimap to give orders across the battlefield.
+## Build and command
 
-## Development
+The **Aster Union** favors speed, regenerating shields and paired Slipgates. The **Ember Directorate** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. The **Field manual** explains all 24 unit types, 15 constructible structures and six research projects.
 
-Clone the repository or extract the source ZIP, then open [index.html](index.html) directly. Keep the assets and scripts next to the page. To package a single-file copy, run `node export.mjs` from the project root and open `dist/Riftline.html`.
+- **Economy** starts with a Power Plant and a Refinery close to gold crystals. The included harvester delivers 320 credits per full load before upgrades. Engineers can claim pumps for passive income and depots for repairs and expansion.
+- **Production** runs in parallel across buildings. Select a producer to place a rally point or make it primary. Shift-click a unit card to queue up to five. Click a queued order to cancel it for a refund.
+- **Terrain** matters. Garrison buildings, rebuild a broken bridge with an engineer, ferry ground troops across a strait, or send a dropship over a blocked route. Stealth units can slip past patrols. Detectors and recon sweeps reveal them.
+- **Tactical pause** freezes the solo simulation while you plan. Press **K** or click the clock, give orders to several groups, undo a step or clear the plan, then press **Enter** to execute. The pause menu also offers this mode.
 
-The game uses plain JavaScript, Canvas 2D and Web Audio. No dependencies or build step. [map.js](map.js) owns terrain and navigation, [game.js](game.js) runs the simulation at 25 ticks per second, [view.js](view.js) renders the battlefield, and [app.js](app.js) handles input, menus, sound and local saves.
+![The Aster base and production queues at Twin Crossing](docs/twin-crossing.jpg)
 
-See [ART.md](ART.md) for art sources, prompts and font licenses.
+### Controls
+
+| Action | Input |
+| --- | --- |
+| Select, add, select same type | Click or box drag, Shift, double-click |
+| Issue a contextual order, queue a waypoint | Click or right-click a target, hold Shift to queue |
+| Move, attack move, change formation | M, A, Q. After M or A, drag to set facing and match the slowest unit's pace. |
+| Patrol, guard, stop, hold position, seek | R, D, S, G, E |
+| Deploy, unload | V, U |
+| Select army, next idle unit, next harvester | F, I, J |
+| Set, recall, center a group | Ctrl + 1–9, 1–9, press the number twice |
+| Pan | Arrows, right or middle drag, Space + drag, minimap |
+| Zoom, overview, focus selection, home | Wheel or + / −, Tab, Space, H |
+| Construction, personnel, research | B, T, Y |
+| Recon, squad drop, field, strategic power | Z, X, C, N |
+| Ping or request allied computer support | Alt + click the map |
+| Tactical pause, undo, execute | K, Ctrl or ⌘ + Z, Enter |
+| Quick save, quick load, hide interface | F5, F9, F8 |
+| Chat, cancel, pause menu, field manual | Enter, Esc, P, ? |
+
+On touchscreens, tap a unit then a target. Drag to pan, pinch to zoom, or hold briefly and drag to select a group. Tap a production tab to open its tray.
+
+## Play on a trusted local network
+
+Download and extract `Riftline-LAN.zip` from [Releases](https://github.com/davidhu2000/riftline/releases). On one computer with Node.js installed, run `node server.mjs` in the extracted folder. Alternatively, from a source checkout run `node export.mjs` and then `node server.mjs`.
+
+1. Open the address printed for this computer. Choose **Multiplayer → Host match**.
+2. Share the room link with players on the same network, or give them the network address and six-character room code.
+3. Pick commanders and seats, then start the match. Keep the Node process running. Press Ctrl+C when everyone is done.
+
+The relay uses HTTP and in-memory rooms. Keep it on a trusted network. It has no account system or public matchmaking. The menu leaves a live match running. If a player disconnects, a computer takes over. If the hosting browser leaves, a remaining player can take over hosting. The Node process must stay up.
+
+The offline file also connects two windows in the same browser profile where the browser allows local-file BroadcastChannel access.
+
+## Maps, saves and replays
+
+Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.riftline.json` file to share. The workshop checks space and routes before deployment.
+
+Three manual slots, a quick save and an optional once-a-minute autosave live in browser storage. Changing browser, profile, address or local file location may separate your saves. Replays record orders, including multiplayer host changes. Scrub the timeline, switch viewpoints or toggle the eye to reveal the entire map. The battle report lets you compare units, credits mined and losses inflicted over time.
+
+## Source and packaging
+
+The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for aircraft and ships. Web Audio generates four adaptive tracks, environmental sound and effects. The game includes 165 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
+
+- [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
+- [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.
+- [view.js](view.js), [flight.js](flight.js) and [fleet.js](fleet.js) render the battlefield. [app.js](app.js) runs the game loop, saves and replays.
+- [link.js](link.js) handles multiplayer. [server.mjs](server.mjs) serves the packaged game and relays room traffic.
+
+Run `node export.mjs` from the repository root to create `dist/Riftline.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
