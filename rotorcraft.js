@@ -12,15 +12,9 @@ function rotorModel(type, side) {
   const { parts, pod, deck, turn } = modelParts();
   const vents = [],
     tails = [];
-  const shell = side ? 0x716964 : 0xeee6d3,
-    paint = side ? 0xc73721 : 0x1849ac;
-  const trim = side ? 0x811c16 : 0x132b63,
-    glow = side ? 0xffaf45 : 0x54ebff;
-  const glass = side ? 0xed730b : 0x138fbd,
-    steel = 0x879199,
-    dark = 0x303139,
+  const { skin: shell, paint, trim, glow, glass, metal: steel, brass } = hullFinishes[side];
+  const dark = 0x303139,
     black = 0x141b24;
-  const stripe = side ? 0xf47f23 : 0xffbd25;
   const duct = (x, y, r) => {
     const z = 12;
     turn(
@@ -36,20 +30,24 @@ function rotorModel(type, side) {
         [-14, r * 0.64, steel],
         [-12, r * 0.82, black],
         [-9, r * 0.93, dark],
-        [-8, r, side ? trim : steel],
-        [-3, r, side ? shell : paint],
-        [-1, r * 0.96, shell],
-        [0, r * 0.9, side ? steel : shell],
-        [0, r * 0.76, side ? paint : shell],
-        [-1, r * 0.73, steel],
+        [-8, r, trim],
+        [-6, r, glow],
+        [-2, r, paint],
+        [-1, r * 0.96, brass],
+        [0, r * 0.9, shell],
+        [0, r * 0.76, shell],
+        [-1, r * 0.73, brass],
         [-5, r * 0.72, black],
         [-6, r * 0.63, trim],
         [-6, 0, dark],
       ],
-      18
+      14
     );
     vents.push([x, y, z - 1]);
-    for (const s of [-1, 1]) pod(x + s * r * 0.9, y, 3, r * 0.36, 10, 2, paint, stripe);
+    for (const s of [-1, 1]) {
+      pod(x + s * r * 0.9, y, 4, r * 0.5, 10, 3, paint, brass);
+      pod(x, y + s * r * 0.93, r * 0.56, 4, 10, 3, trim, paint);
+    }
   };
 
   if (type === 'dropship') {
@@ -70,7 +68,7 @@ function rotorModel(type, side) {
     deck(-6, 6, side ? trim : paint, outline, shell, 0.93);
     pod(1, 0, 49, 22, 5, 8, shell, paint);
     pod(-28, 0, 39, 10, 5, 8, trim, shell, 0.72);
-    pod(-41, 0, 11, 36, 7, 4, dark, shell);
+    pod(-41, 0, 11, 30, 7, 4, dark, shell);
     pod(-45, 0, 8, 7, 11, 2, paint);
     for (const s of [-1, 1]) {
       const panel = (base, top, color, points, cap) =>
@@ -115,10 +113,28 @@ function rotorModel(type, side) {
           [3, 27],
           [-14, 27],
         ],
-        stripe
+        brass
       );
       duct(-5, 40 * s, side ? 14 : 13.5);
-      pod(-41, 16 * s, 14, 3.5, 10, side ? 3 : 11, paint, stripe, 0.7);
+      const tail = [
+        [-32, 6],
+        [-51, 19],
+        [-47, 24],
+        [-30, 14],
+      ];
+      panel(8, side ? 12 : 17, trim, tail, paint);
+      panel(
+        side ? 12 : 17,
+        side ? 15 : 21,
+        paint,
+        [
+          [-49, 18],
+          [-47, 22],
+          [-37, 15],
+          [-38, 12],
+        ],
+        brass
+      );
       pod(-20, 10 * s, 15, 9, 4, 9, trim, paint);
       pod(-28, 10 * s, 3, 7, 5, 6, dark, steel);
       tails.push([-30, s * 10, 7]);
@@ -128,10 +144,9 @@ function rotorModel(type, side) {
         pod(-6 + i * 8, 17 * s, 7, 2, -6, 11, side ? shell : steel, paint);
         pod(-6 + i * 8, 18 * s, 5, 1.4, 0, 3, black, glow);
       }
-      for (const x of [-13, 16]) pod(x, 17 * s, 2, 2.6, -8, 14, side ? paint : stripe, shell);
+      for (const x of [-13, 16]) pod(x, 17 * s, 2, 2.6, -8, 14, side ? paint : brass, shell);
     }
-    // High center fin behind the Directorate's bridge.
-    if (side) pod(-39, 0, 17, 3, 12, 14, paint, steel, 0.62);
+    if (side) pod(-39, 0, 17, 3, 12, 14, paint, brass, 0.62);
     for (const [x, z, l, w] of [
       [35, 4, 25, 19],
       [19, 12, 26, 18],
@@ -142,7 +157,8 @@ function rotorModel(type, side) {
       pod(x + l * 0.44, 0, 3, 1.6, z + 2, 7, trim);
       for (const s of [-1, 1]) pod(x + 1, s * w * 0.405, 2, 2, z + 1, 7, dark);
     }
-    pod(15, 0, 8, 8, 23, 1.6, steel, dark);
+    solarRoof(parts, side, 16, 22, 29, 32, 6);
+    solarRoof(parts, side, 35, 14, 21, 23, 4);
     for (const s of [-1, 1]) {
       pod(3, 7 * s, 4, 4, 13, 3, trim, shell);
       for (let i = 0; i < 3; i++) pod(-4 - i * 3.6, s * 4, 1.6, 7, 13, 1, black);
@@ -189,9 +205,38 @@ function rotorModel(type, side) {
     );
     pod(21, 0, 1.8, 16, -1.5, 5, 0x91ff43);
     pod(21, 0, 1.8, 5, -7, 16, 0x91ff43);
-    pod(-1, 0, 23, 17, 13, 5, trim, paint);
-    pod(-2, 0, 15, 4, 18, 1, 0x91ff43);
-    pod(-2, 0, 4, 14, 18, 1, 0x91ff43);
+    turn(
+      -1,
+      0,
+      13,
+      'z',
+      [
+        [0, 15, trim],
+        [5, 15, paint],
+        [6, 14, brass],
+        [6, 12, brass],
+        [7, 11, trim],
+        [7, 0, trim],
+      ],
+      side ? 8 : 16
+    );
+    pod(-1, 0, 18, 5, 20, 1, 0x91ff43);
+    pod(-1, 0, 5, 18, 20, 1, 0x91ff43);
+    for (const s of [-1, 1]) {
+      deck(
+        1,
+        10,
+        trim,
+        [
+          [-14, 12 * s],
+          [-34, 18 * s],
+          [-25, 9 * s],
+          [-11, 6 * s],
+        ],
+        paint
+      );
+      pod(20, s * 25, 7, 6, -9, 3, trim, brass);
+    }
     for (let i = -1; i <= 1; i++) pod(-24, 0, 3, 12, i * 4, 1.7, glow);
     tails.push([-25, 0, 0]);
     if (side) pod(-13, 10, 2, 2, 10, 15, dark, glow);
@@ -215,9 +260,27 @@ function rotorModel(type, side) {
       };
       strip(0.06, 0.94, -5, 10, 7, trim, shell);
       strip(0.35, 0.69, 5, 2, 6, paint, paint);
-      strip(0.36, 0.68, 7, 1, 1.5, stripe, stripe);
+      strip(0.36, 0.68, 7, 1, 1.5, brass, brass);
       deck(-2, 1, steel, [vertex(7, -2), vertex(38, -2), vertex(38, 2), vertex(7, 2)], dark);
       duct(c * 43, s * 43, 12.7);
+    }
+    // The survey pod sits in a pair of nested armillary rings.
+    for (const axis of ['z', 'y']) {
+      const r = axis === 'z' ? 19 : 16;
+      turn(
+        0,
+        0,
+        2,
+        axis,
+        [
+          [-1, r - 2],
+          [-1, r, brass],
+          [1, r, brass],
+          [1, r - 2, brass],
+          [-1, r - 2, trim],
+        ],
+        16
+      );
     }
     turn(
       0,

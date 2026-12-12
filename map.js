@@ -220,8 +220,8 @@ const atollCoast = [
 ];
 const maps = {
   valley: {
-    name: 'Twin Crossing',
-    description: 'Green valleys split by a river. Two repairable bridges control the route east.',
+    name: 'Yunxi',
+    description: 'Two repairable bridges link the terrace farms to the eastern grid.',
     weather: 'Breeze',
     spawns: [
       [285, 510],
@@ -267,8 +267,8 @@ const maps = {
     ],
   },
   basin: {
-    name: 'Red Basin',
-    description: 'A fast, open canyon with rich seams in the central pass.',
+    name: 'Chisha',
+    description: 'The canyon’s two central seams lie exposed on either side of the depot.',
     weather: 'Dust',
     spawns: [
       [292, 491],
@@ -307,8 +307,8 @@ const maps = {
     ],
   },
   sound: {
-    name: 'Azure Strait',
-    description: 'Two islands and one narrow reef. Bring ships, aircraft and amphibious transports.',
+    name: 'Canglan',
+    description: 'Two orbital ports share a reef uplink. Ferry engineers or fly them in.',
     weather: 'Sea mist',
     naval: true,
     islands: true,
@@ -349,8 +349,8 @@ const maps = {
     ],
   },
   frost: {
-    name: 'Pale Reach',
-    description: 'An ice shelf, a northern road and a deep bay for flanking by sea.',
+    name: 'Beichen',
+    description: 'The ice road feeds the greenhouses. Outflank a blockade through the bay.',
     weather: 'Snow',
     naval: true,
     spawns: [
@@ -393,8 +393,8 @@ const maps = {
     ],
   },
   junction: {
-    name: 'Meridian',
-    description: 'A rain-soaked industrial hub. Garrison tenements to control the crossroads.',
+    name: 'Tianjin Gate',
+    description: 'Garrison the tenements above Meridian’s freight junction.',
     weather: 'Rain',
     spawns: [
       [311, 502],
@@ -447,8 +447,8 @@ const maps = {
     ],
   },
   caldera: {
-    name: 'Cinder Crown',
-    description: 'A ring of four plateaus around an impassable volcanic vent.',
+    name: 'Mount Kunlun',
+    description: 'This vent powers the orbital grid. Circle it to reach both uplinks.',
     weather: 'Ashfall',
     spawns: [
       [330, 512],
@@ -490,8 +490,8 @@ const maps = {
     ],
   },
   atoll: {
-    name: 'Beacon Atoll',
-    description: 'Opposing coasts and a contested island. Cross by air or ferry engineers to the island uplink.',
+    name: 'Starfall Shoals',
+    description: 'Cross from the glass gardens by air or sea to claim the island uplink.',
     weather: 'Golden tide',
     naval: true,
     islands: true,
@@ -539,8 +539,8 @@ const maps = {
     ],
   },
   hollow: {
-    name: 'Nightglass',
-    description: 'Two winding roads flank a vast fissure. Hold the rim to support both routes.',
+    name: 'Wuzhang',
+    description: 'Hold the rim below the ruined observatory to cover both roads.',
     weather: 'Drifting spores',
     spawns: [
       [281, 476],

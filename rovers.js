@@ -8,17 +8,12 @@ function roverModel(type, side, part) {
   const key = type + part + side;
   if (roverMeshes.has(key)) return roverMeshes.get(key);
   const { parts, pod, deck, turn } = modelParts();
-  const white = side ? 0xaaa096 : 0xebe4cf,
-    skin = side ? 0x6d6663 : 0xb5b3af;
-  const paint = side ? 0xe8311a : 0x19479f,
-    trim = side ? 0x8f1b12 : 0x0c2b72;
-  const metal = 0x708092,
-    dark = 0x363c47,
-    rim = 0x999590,
-    rubber = 0x201f26;
-  const glow = side ? 0xffaf45 : 0x54ebff,
-    glass = side ? 0xcf390e : 0x197cba;
-  const gold = 0xffbc39,
+  const { skin: white, metal: skin, paint, trim, brass, glow, glass } = hullFinishes[side];
+  const metal = side ? 0x64585a : 0x577784,
+    dark = 0x202832,
+    rim = side ? 0x88705d : 0xadbdb4,
+    rubber = 0x141623,
+    gold = 0xffbc39,
     amber = 0xb6651a;
   const ore = type === 'harvester',
     truck = ore || type === 'builder' || type === 'rig',
@@ -47,19 +42,17 @@ function roverModel(type, side, part) {
       [w, size * 0.84, dark],
       [w, size * 0.68, rubber],
       [w + 0.4, size * 0.66, metal],
-      [w + 0.8, size * 0.5, rim],
-      [w + 0.9, size * 0.4, dark],
-      [w + 1.2, size * 0.35, rubber],
+      [w + 0.8, size * 0.5, brass],
+      [w + 1.2, size * 0.35, dark],
       [w + 1.7, size * 0.23, rim],
-      [w + 1.8, 0, metal],
+      [w + 1.8, 0, side ? brass : glass],
     ];
     turn(
       x,
       y,
       z,
       'y',
-      sections.map(([at, r, c]) => [at * s, r, c]),
-      14
+      sections.map(([at, r, c]) => [at * s, r, c])
     );
   }
   function projector(x, y, z, size) {
@@ -69,22 +62,22 @@ function roverModel(type, side, part) {
       [-24, 10, trim],
       [-19, 11, paint],
       [-13, 11, paint],
-      [-10, 11.3, white],
-      [-8, 11, white],
+      [-10, 11.3, brass],
+      [-8, 11, trim],
       [-6, 11, dark],
       [-4, 10, metal],
-      [2, 10, skin],
-      [6, 10.4, white],
+      [2, 10, paint],
+      [6, 10.4, brass],
       [7, 10.5, metal],
       [9, 10, dark],
       [9, 8, dark],
       [13, 8, metal],
       [15, 7.8, rubber],
-      [17, 8, rim],
+      [17, 8, brass],
       [20, 8, metal],
       [22, 9, rubber],
-      [26, 9, skin],
-      [27, 8, metal],
+      [26, 9, brass],
+      [27, 8, amber],
       [27, 6.5, dark],
       [27.8, 5.7, glass],
       [28, 4.5, glow],
@@ -96,11 +89,10 @@ function roverModel(type, side, part) {
       y,
       z,
       'x',
-      sections.map(([a, r, c]) => [a * size, r * size, c]),
-      14
+      sections.map(([a, r, c]) => [a * size, r * size, c])
     );
-    for (const side of [-1, 1])
-      pod(x - 15 * size, y + size * 10 * side, 6 * size, 2 * size, z - 3 * size, 5 * size, amber, gold);
+    for (const s of [-1, 1])
+      pod(x - 15 * size, y + size * 10 * s, 6 * size, 2 * size, z - 3 * size, 5 * size, amber, gold);
     flare.push([x + 29 * size, y, z]);
   }
   if (part === 'upper') {
@@ -110,20 +102,70 @@ function roverModel(type, side, part) {
     if (long) {
       pod(-11, 0, 19, 19, 33, 8, trim, paint);
       for (const s of [-1, 1]) {
-        pod(-6, s * 12, 31, 12, 28, 9, white, paint);
-        pod(-13, s * 12, 12, 10, 37, 3, dark, metal);
-        for (let i = 0; i < 3; i++) pod(-16 + 3 * i, s * 12, 1.8, 7, 40, 1, dark);
+        deck(
+          27,
+          34,
+          trim,
+          [
+            [-30, s * 20],
+            [-13, s * 8],
+            [13, s * 8],
+            [0, s * 18],
+          ],
+          white
+        );
+        for (let i = 0; i < 3; i++) {
+          const x = -27 + i * 10;
+          deck(
+            33,
+            46 - i * 3,
+            trim,
+            [
+              [x, s * (30 - 2 * i)],
+              [x + 4, s * 10],
+              [x + 13, s * 10],
+              [x + 8, s * (26 - 2 * i)],
+            ],
+            i === 0 ? brass : i === 1 ? white : paint,
+            0.76
+          );
+        }
       }
-      projector(15, 0, 42, 1.04);
+      projector(10, 0, 37, 1.04);
+      solarRoof(parts, side, -15, 46, 23, 26, 5);
     } else if (!side) {
       projector(6, 0, 36, 1.05);
-      pod(-13, 0, 16, 11, 44, 2.6, trim, paint);
-      pod(-13, 0, 3, 11, 46.6, 0.6, gold);
+      for (const s of [-1, 1]) {
+        deck(
+          29,
+          36,
+          trim,
+          [
+            [-26, s * 18],
+            [-10, s * 8],
+            [10, s * 8],
+            [0, s * 16],
+          ],
+          white
+        );
+        deck(
+          36,
+          42,
+          paint,
+          [
+            [-26, s * 18],
+            [-13, s * 10],
+            [-2, s * 15],
+          ],
+          brass,
+          0.58
+        );
+      }
+      solarRoof(parts, side, -13, 46, 19, 25, 4);
     } else {
       pod(-8, 0, 25, 29, 32, 8, trim, paint);
       for (const s of [-1, 1]) projector(8, s * 8, 37, 0.88);
-      pod(-15, 0, 13, 8, 40, 5, dark, skin);
-      pod(-11, 0, 6, 4, 45, 1.3, amber, glow);
+      solarRoof(parts, side, -12, 45, 28, 33, 5);
     }
   } else if (type === 'vanguard' || long) {
     const span = long ? 26 : 24,
@@ -133,7 +175,7 @@ function roverModel(type, side, part) {
     pod(0, 0, len - 7, 32, 20, 5.2, trim, paint, 0.78);
     pod(len * 0.49, 0, 7, 19, 7, 8, rubber, skin);
     pod(len * 0.498, 0, 6, 16, 12, 6, skin, rim);
-    for (let i = -3; i <= 3; i++) pod(len * 0.539, i * 2.1, 1.1, 1.3, 9, 5, metal);
+    for (let i = -2; i <= 2; i++) pod(len * 0.539, i * 3, 1.1, 1.5, 9, 5, brass);
     pod(len * 0.467, 0, 6, 17, 17, 3.7, trim, skin);
     pod(len * 0.34, 0, 16, 18, 20.5, 3.5, paint, trim, 0.87);
     pod(len * 0.4, 0, 4, 14, 24, 1, skin, paint);
@@ -146,18 +188,24 @@ function roverModel(type, side, part) {
         const a = ((j - 6.5) * len) / 14;
         pod(a, y, 3, 15.9, 15, 3, dark, rim, 0.95);
       }
+      // Overlapping lamellar plates follow the shoulders of the hull.
       pod(-1, y, len - 4, 16, 17, 4.5, metal, white);
-      pod(-0.7, y, len * 0.78, 13, 21, 2, trim, paint, 0.96);
-      for (let j = 0; j < 3; j++) {
-        pod(-14 + 14 * j, y, 1.25, 14, 22.8, 0.65, trim);
-        pod(-14 + 14 * j, y + s * 5, 1.3, 1.4, 23.4, 0.9, rim);
+      for (let j = 0; j < 4; j++) {
+        const x = (j - 1.7) * len * 0.21,
+          tip = x - (side ? 6 : 12),
+          height = 26 + (3 - j) * (side ? 1 : 1.9);
+        const plate = [
+          [tip, y + s * 8],
+          [x - 5, y - s * 7],
+          [x + 10, y - s * 6],
+          [x + 8, y + s * 7],
+        ];
+        deck(21, 23, trim, plate, brass, 0.97);
+        deck(23, height, trim, plate, j === 3 ? white : paint, 0.82);
+        if (j < 3) pod(x - 2, y + s * 3.5, 7, 1.9, height, 0.8, brass, side ? brass : glow);
       }
-      pod(-len * 0.31, y, len * 0.18, 11, 23, 1.5, metal, trim);
-      for (let j = 0; j < 3; j++) {
-        pod(-len * 0.35 + j * 3, y, 1.4, 8, 24.4, 1, rubber);
-        pod(len * 0.2 + j * 3, y, 1.6, 7, 23, 0.8, amber, gold);
-      }
-      pod(len * 0.44, y, 6, 11, 17, 4, skin, white);
+      pod(len * 0.45, y, 7, 12, 17, 5, brass, white);
+      pod(len * 0.46, y, 4, 8, 22, 1.5, trim, glow);
       pod(len * 0.475, 13 * s, 5, 8, 9, 6, dark, metal);
       pod(len * 0.5, 13 * s, 3, 5, 11, 3, glow);
       pod(-len * 0.49, y, 3, 10, 8, 4, dark, 0xff3f19);
@@ -181,27 +229,45 @@ function roverModel(type, side, part) {
       pod(13, 22 * s, 10, 4, 17, 16, dark, skin);
       for (let j = 0; j < 4; j++) pod(13, 24 * s, 8, 2, 21 + 3 * j, 1.6, rim);
     }
-    pod(27, 0, 29, 39, 18, 13, trim, paint, 0.94);
-    pod(27, 0, 28, 37, 29, 11, glass, metal, 0.82);
-    pod(27, 0, 28, 35, 38, 5, trim, paint, 0.83);
-    pod(23, 0, 12, 19, 43, 1.4, skin, metal, 0.8);
-    for (let i = 0; i < 4; i++) pod(20 + i * 2, 0, 1, 14, 44.4, 1, dark);
-    pod(41, 0, 5, 25, 17, 9, dark, paint);
-    pod(42, 0, 4, 18, 15, 4, rubber, metal);
+    pod(27, 0, 30, 42, 18, 8, trim, paint, 0.94);
+    pod(26, 0, 29, 37, 26, 10, glass, metal, 0.78);
+    pod(25, 0, 28, 34, 34, 3, white, trim);
+    solarRoof(parts, side, 24, 35, 28, 42, 5.5);
+    pod(42, 0, 6, 29, 14, 9, dark, paint);
+    pod(44, 0, 4, 18, 17, 4, brass, white);
+    pod(44, 0, 5, 4, 16, 8, trim, glow);
     for (const s of [-1, 1]) {
-      pod(38, s * 13, 4, 4, 24, 13, white, skin);
-      pod(26, s * 16, 6, 4, 38, 3, skin, white);
-      pod(13, s * 17, 4, 4, 24, 17, metal, dark);
-      pod(13, s * 17, 5, 5, 37, 3, amber, glow);
+      pod(36, s * 14, 4, 4, 24, 12, white, brass);
+      pod(17, s * 18, 5, 5, 24, 12, metal, dark);
+      pod(17, s * 19, 5, 5, 33, 3, brass, glow);
+      pod(40, s * 14, 6, 8, 20, 5, white, glow);
     }
     if (ore) {
-      pod(-16, 0, 55, 39, 19, 6, amber, 0x573c24);
+      pod(-16, 0, 55, 39, 19, 6, amber, dark);
+      for (let i = 0; i < 5; i++) pod(-35 + 9 * i, 0, 6, 35, 25, 1.2, metal, skin);
       for (const s of [-1, 1]) {
-        pod(-16, 20 * s, 55, 5, 23, 12, amber, gold, 1.1);
-        pod(-16, 20 * s, 58, 6, 35, 2, 0xffda64, gold);
-        for (let i = 0; i < 5; i++) pod(-39 + i * 11, s * 23, 3, 2, 23, 12, gold);
+        pod(-16, 20 * s, 55, 6, 23, 10, trim, brass, 1.1);
+        for (let i = 0; i < 3; i++) {
+          const x = -34 + i * 18;
+          pod(x, s * 23, 16, 7, 22, 11, paint, white);
+          pod(x, s * 26, 9, 2, 26, 4, brass, glow);
+          pod(x, s * 21, 17, 6, 32, 3, amber, gold);
+        }
+        deck(
+          29,
+          36,
+          white,
+          [
+            [-43, 24 * s],
+            [-43, 16 * s],
+            [-26, 19 * s],
+            [-30, 24 * s],
+          ],
+          brass,
+          0.54
+        );
       }
-      for (const x of [-41, 10]) pod(x, 0, 5, 39, 23, 12, amber, gold, 0.98);
+      for (const x of [-41, 10]) pod(x, 0, 5, 39, 23, 10, white, gold, 0.98);
       const cargo = part === 'loaded' ? 16 : part === 'loading' ? 7 : 0;
       for (let i = 0; i < cargo; i++) {
         const x = -32 + (i % 4) * 10 + (i % 3),
@@ -234,9 +300,15 @@ function roverModel(type, side, part) {
         pod(-19, 0, 5, 19, 43, 1, 0x92ff87);
         for (const s of [-1, 1]) disc(-27, s * 19, 37, 3, 5, glass, glow);
       } else {
+        // Folded construction crane. Brass pivots remain visible above the cab.
         pod(-20, 0, 19, 16, 42, 6, amber, gold);
-        pod(-12, 0, 46, 7, 48, 6, amber, gold);
-        for (let i = 0; i < 7; i++) pod(-29 + i * 5, 0, 2, 7, 54, 1.4, dark);
+        for (const s of [-1, 1]) {
+          pod(-11, 6 * s, 37, 4, 46, 5, amber, gold);
+          disc(5, 6 * s, 51, 3, 2, dark, brass);
+          pod(-12, 6 * s, 33, 3, 50, 3, metal, white);
+        }
+        pod(-7, 0, 31, 6, 47, 4, dark, paint);
+        pod(-26, 0, 6, 17, 47, 6, amber, gold);
       }
     }
   } else {
@@ -296,19 +368,19 @@ function roverModel(type, side, part) {
         12
       );
       flare.push([-43, span * s, 10]);
-      if (!ferry && !side)
-        deck(
-          14,
-          25,
-          paint,
-          [
-            [-30, span * s],
-            [-17, span * s],
-            [-34, (span + 5) * s],
-          ],
-          white,
-          0.28
-        );
+      if (!side) {
+        // Forked stern vanes lift above the skids like a swallow's tail.
+        const vane = [
+          [-41, (span + 9) * s],
+          [-26, (span - 4) * s],
+          [-9, span * s],
+          [-27, (span + 5) * s],
+        ];
+        deck(12, 21, trim, vane, white, 0.87);
+        deck(21, 29, paint, vane, brass, 0.42);
+      } else {
+        for (let j = 0; j < 3; j++) pod(-28 + 10 * j, s * span, 8, 10, 17, 7 - j, trim, j === 0 ? brass : paint);
+      }
     }
     if (ferry) {
       pod(0, 0, 66, 41, 10, 5, skin, dark);
@@ -319,8 +391,8 @@ function roverModel(type, side, part) {
       }
       pod(25, 0, 17, 33, 11, 14, trim, paint);
       pod(25, 0, 15, 27, 25, 5, glass, glow, 0.79);
-      pod(22, 0, 14, 28, 30, 3, white, skin);
-      pod(19, -8, 3, 3, 32, 9, dark, gold);
+      pod(22, 0, 14, 28, 30, 2, white, skin);
+      solarRoof(parts, side, 24, 31, 23, 39, 6);
     } else {
       deck(
         11,
@@ -340,7 +412,8 @@ function roverModel(type, side, part) {
       pod(13, 0, 35, 17, 17, 4, trim, white, 0.72);
       pod(-1, 0, 31, 15, 19, 8, glass, glow, 0.55);
       pod(-12, 0, 19, 16, 21, 7, skin, paint, 0.74);
-      pod(-21, 0, 7, 9, 18, 4, white, amber);
+      pod(-21, 0, 7, 9, 18, 4, white, brass);
+      if (!prism) solarRoof(parts, side, -10, 27, 21, 26, 4);
       if (prism) {
         disc(-18, 0, 22, 11, 5, dark, white);
         turn(
@@ -356,7 +429,21 @@ function roverModel(type, side, part) {
           ],
           6
         );
-        for (const y of [-10, 10]) pod(-18, y, 6, 5, 23, 14, metal, white, 0.54);
+        // A vertical bronze surveying ring surrounds the crystal.
+        turn(
+          -18,
+          0,
+          36,
+          'x',
+          [
+            [-1, 12],
+            [-1, 15, brass],
+            [1, 15, amber],
+            [1, 12, brass],
+            [-1, 12, trim],
+          ],
+          16
+        );
       }
       if (side) {
         for (const s of [-1, 1]) {
