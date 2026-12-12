@@ -494,8 +494,10 @@ class Match {
     this.recount();
   }
   record(){
-    this.history.push(this.teams.map(t=>[t.count,t.mined,t.kills]));
-    if(this.history.length>480)this.history.splice(1,1);
+    if(this.history.at(-1)?.at===this.time)return;
+    this.history.push({at:this.time,values:this.teams.map(t=>[t.count,t.mined,t.kills])});
+    // Thin long battles without losing their opening or final position.
+    if(this.history.length>480)this.history=this.history.filter((_,i)=>i%2===0);
   }
   finish(alliance,reason){
     if(this.result)return;

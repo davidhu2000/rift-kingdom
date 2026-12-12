@@ -34,6 +34,7 @@ function loadSlot(slot){
 }
 function storeDebrief(){
   if(game.options.training){
+    awardHonors();remember('profile',profile);
     if(recall('slot-'+latestSave()+'-meta',null)?.seed===game.options.seed)remember('resume',null);
     return;
   }
@@ -45,9 +46,11 @@ function storeDebrief(){
   const mission=game.options.mission;
   if(win&&game.mission){
     const prev=profile.completed[mission];
-    profile.completed[mission]={time:Math.min(game.time,prev?.time??Infinity),bonus:prev?.bonus||game.result.bonus};
+    const levels=Object.keys(modes),best=Math.max(levels.indexOf(game.options.difficulty),levels.indexOf(prev?.difficulty));
+    profile.completed[mission]={time:Math.min(game.time,prev?.time??Infinity),difficulty:levels[best],bonus:prev?.bonus||game.result.bonus};
     if(mission%4!==3)remember('mission',mission+1);
   }
+  if(win)awardHonors();
   remember('profile',profile);
   if(!net.active&&recall('slot-'+latestSave()+'-meta',null)?.seed===game.options.seed)remember('resume',null);
   const item={...meta,seat,options:game.options,log:groupLog,frames:game.frame,alliance:game.result.alliance};

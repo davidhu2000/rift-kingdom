@@ -26,7 +26,7 @@ const wordmark=`<svg class="wordmark" role="img" aria-label="Riftline" viewBox="
   </g>
   <path d="M277 0l-38 45 12-2-25 55 44-52-13 3z" fill="url(#heat)"/>
 </svg>`;
-const progressDefaults={completed:{},matches:0,victories:0,lost:0,kills:0,mined:0,seconds:0,history:[]};
+const progressDefaults={completed:{},honors:{},leaders:{},matches:0,victories:0,lost:0,kills:0,mined:0,seconds:0,history:[]};
 const profile={...progressDefaults,...recall('profile',{})};
 let screenPage='',selectedMission=recall('mission',0),manualTab='controls',bookSide=0,bookEntry='vanguard',archiveTab='saves';
 const battleSetup={...gameOptions,...recall('skirmish',{})};
@@ -244,10 +244,11 @@ function archiveScreen(writing){
   const title=writing?'Save and load':'War room';
   const stats=[['Battles',profile.matches],['Victories',profile.victories],['Destroyed',profile.kills],['Mined',profile.mined]];
   return `${heading(title,'Local records')}<div class="shell-content archive">
-    ${writing?'':segments('archive',{saves:'Saved games',records:'Service record',replays:'Replays'},archiveTab)}
+    ${writing?'':segments('archive',{saves:'Saved games',records:'Service record',honors:'Honors',replays:'Replays'},archiveTab)}
     ${writing||archiveTab==='saves'?'<div class="slots">'+saveSlots.map(k=>saveEntry(k,writing)).join('')+'</div>':''}
     ${!writing&&archiveTab==='records'?`<div class="career">${stats.map(([k,v])=>'<div><small>'+k+'</small><b>'+currency(v)+'</b></div>').join('')}</div>
       <div class="record-list">${profile.history.length?profile.history.map(e=>'<article><b class="'+(e.win?'cyan':'red')+'">'+(e.win?'Victory':'Defeat')+'</b><span>'+escapeText(e.name)+'</span><span>'+escapeText(e.when)+'</span><b>'+timing(e.time)+'</b></article>').join(''):'<p>Completed battles will appear here.</p>'}</div>`:''}
+    ${!writing&&archiveTab==='honors'?honorRoll():''}
     ${!writing&&archiveTab==='replays'?replayEntries():''}
   </div>`;
 }
@@ -256,34 +257,26 @@ function confirmation(title,text,next,back,label='Confirm'){
   return `<div class="confirm"><small>Command decision</small><h2>${title}</h2><p>${text}</p><div>${go(back,'Cancel','back','outline')}${regularButton(next,label)}</div></div>`;
 }
 function armyName(army){
+  if(army.raiders)return game.story.kind==='raid'?raidName(game.arena):game.options.training?'Outpost':'Raiders';
   return escapeText(game.options.names?.[army.id]||cast[army.commander][0])+(army.human?'':' · AI');
 }
 function debriefScreen(){
   const t=game.teams[seat],win=t.alliance===game.result.alliance,m=game.mission,id=game.options.mission;
-  const data=[['Time',timing(game.time)],['Mined',currency(t.mined)],['Trained',t.trained],['Destroyed',t.kills],['Lost',t.lost],['Captured',t.captured]];
   const next=m&&win&&id%4<3;
   return `<div class="shell-content debrief">
     <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||escapeText(game.arena.name)}</small>
     <h2>${replay?.incomplete?'Replay stopped':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
     ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
+    ${battleHonors()}
     <div class="end-actions">${game.options.training?regularButton('campaign','Campaign'):next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
     ${game.recording?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
-    <section class="performance"><div class="cap"><b>Battle report</b><small>${factions[t.side].name}</small></div>
-      <div class="totals">${data.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')}</div>
-      <div class="cap"><b>Army strength</b><small>Units over time</small></div><canvas id="strength" width="800" height="290"></canvas>
-      <div class="legend">${game.teams.map(a=>'<span style="color:'+armyColor(game,a.id,seat)+'">'+(a.id===seat?'You':armyName(a))+'</span>').join('')}</div>
+    <section class="performance">
+      <div class="cap"><b>Battle report</b><small id="report-name"></small></div>
+      <div class="totals" id="totals"></div>
+      ${segments('graph',['Units','Credits mined','Destroyed'],0,'metrics')}
+      <canvas id="strength" aria-label="Battle timeline" tabindex="0" role="slider" width="880" height="300"></canvas>
+      <div class="legend" aria-label="Inspect an army">${game.teams.map(a=>'<button style="--army:'+armyColor(game,a.id,seat)+'" data-army="'+a.id+'">'+(a.id===seat?'You':armyName(a))+' <b></b></button>').join('')}</div>
     </section></div>`;
-}
-function strengthGraph(){
-  const el=$('strength'),ctx=el.getContext('2d'),samples=game.history;
-  const max=Math.max(5,...samples.flatMap(row=>row.map(v=>v[0])));
-  for(let i=0;i<5;i++)line(ctx,0,15+64*i,800,15+64*i,'#a6c4d934',1.5);
-  ctx.lineJoin='round';
-  for(const t of game.teams){
-    ctx.beginPath();
-    samples.forEach((s,i)=>ctx.lineTo(4+792*i/(samples.length-1||1),271-256*s[t.id][0]/max));
-    ctx.strokeStyle=armyColor(game,t.id,seat);ctx.lineWidth=4;ctx.stroke();
-  }
 }
 
 function renderScreen(page,body='',keepPosition=false){
@@ -301,7 +294,7 @@ function renderScreen(page,body='',keepPosition=false){
     armies:()=>deployments.screen(),multiplayer:()=>networkScreen(),host:()=>setupScreen(true),lobby:()=>lobbyScreen(),debrief:debriefScreen};
   screenEl.innerHTML=body||pageRenderers[page]();
   drawAssets(screenEl);
-  if(page==='debrief')strengthGraph();
+  if(page==='debrief')battleReport();
   if(page==='lobby'){
     $('lobby-chat').scrollTop=$('lobby-chat').scrollHeight;
     if(chatCursor!=null){$('lobby-input').focus();$('lobby-input').setSelectionRange(chatCursor,chatCursor);}
@@ -438,6 +431,7 @@ screenEl.addEventListener('click',e=>{
   if(!b||b.disabled)return;
   const data=b.dataset;
   audio.play(data.go==='back'?'back':'click');
+  if(data.choose==='graph')return;
   if(data.go)menuAction(data.go);
   else if(data.choose)selectOption(data.choose,data.value);
   else if(data.toggle){

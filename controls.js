@@ -338,7 +338,7 @@ window.addEventListener('keyup',e=>{
   if(key===' ')spaceDragged=false;
   keys.delete(key);
 });
-window.addEventListener('blur',()=>{keys.clear();mouse=null;drag=null;ui.box=null;});
+window.addEventListener('blur',resetInput);
 window.addEventListener('resize',()=>{hideTip();if(game&&view)view.resize();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&!net.active){

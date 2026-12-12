@@ -209,8 +209,39 @@
 .end-actions button{font-size:19px;padding:0 20px}
 .totals{grid-template-columns:repeat(3,1fr);margin:25px 0}
 .totals>div{padding:1em}
-#strength{width:100%;height:auto;max-height:34vh;object-fit:contain;margin-top:20px}
-.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:20px;font-weight:700}
+#strength{width:100%;height:auto;display:block;margin:6px 0;cursor:crosshair;touch-action:pan-y}
+#report-name{text-align:right}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.legend button{flex:1 0 auto;border:1px solid transparent;border-bottom-color:var(--army);padding:7px;gap:8px;color:var(--army);font-size:.92em;background:#17253399}
+.legend button:hover,.legend button[aria-pressed=true]{background:color-mix(in srgb,var(--army) 12%,transparent);border-color:var(--army)}
+.legend b{font-family:Chakra,sans-serif}
+.awards{display:flex;flex-wrap:wrap;gap:13px;margin-top:18px}
+.awards>div,.medals article{display:flex;align-items:center;gap:13px;background:linear-gradient(105deg,#ffe18413,#17223045);border:1px solid #f8d9863b;padding:.62em .92em}
+.awards canvas{width:54px;height:54px;animation:enter .4s ease-out}
+.awards b,.medals b{display:block;font-weight:700;margin-top:.12em}
+.awards b{color:var(--gold)}
+.medals,.personal-bests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.medals article{padding:1.14em .9em;gap:.92em}
+.medals b{font:700 1.45em Condensed;letter-spacing:.02em;text-transform:uppercase}
+.medals canvas{width:28%;height:auto;filter:drop-shadow(0 6px 7px #05101ac9)}
+.medals small{display:flex;gap:.64em;align-items:center}
+#screen .medals .earned small{color:var(--gold)}
+.medals p{font-size:.93em;margin-top:.17em}
+.medals .pending{background:#1324329e;border-color:var(--line)}
+.medals .pending canvas{filter:grayscale(1);opacity:.43}
+.personal-bests{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 4vw;grid-auto-flow:column;grid-template-rows:repeat(4,1fr)}
+.personal-bests>div{display:flex;align-items:center;gap:1.5em;padding:.83em 0;border-bottom:1px solid var(--line)}
+.personal-bests b:first-child{margin-right:auto;display:flex;align-items:center;gap:10px}
+.personal-bests b:last-child{font-family:Chakra,system-ui}
+.personal-bests i{color:var(--gold)}
+.personal-bests span{color:var(--dim)}
+@media(max-width:1050px){.medals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){
+  .medals,.personal-bests{grid-template-columns:1fr;grid-auto-flow:row}
+  .medals canvas{width:68px}
+  .metrics button{padding:6px;font-size:.9em}
+  .archive>.cap small{text-align:right}
+}
 @media(max-height:780px){
   #shell{--bar:62px}.shell-content{padding:20px 0 26px}.operation{max-width:159vh}.campaign-list,.brief,.parameters,.map-select{gap:14px}
   .setup{max-width:173vh}.map-tile{aspect-ratio:1.58}.map-tiles{gap:7px}.faction-picks canvas{max-width:90px}

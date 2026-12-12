@@ -126,7 +126,7 @@ function label(ctx, text, x, y, color, size) {
 const assetFiles = {
   specialists:'assets/specialists.png',effects:'assets/effects.png',
   props:'assets/props.png',ground:'assets/ground.png',
-  frontier:'assets/frontier.png',cast:'assets/cast.png',union:'assets/union.png',directorate:'assets/directorate.png',
+  medals:'assets/medals.png',frontier:'assets/frontier.png',cast:'assets/cast.png',union:'assets/union.png',directorate:'assets/directorate.png',
   raid:'assets/raid.png',atoll:'assets/atoll.png',hollow:'assets/hollow.png',
   valley:'assets/valley.png',basin:'assets/basin.png',junction:'assets/junction.png',sound:'assets/sound.png',frost:'assets/frost.png',caldera:'assets/caldera.png',
   buildings:'assets/structures.png',units:'assets/units.png',ember:'assets/ember.png',legion:'assets/legion.png',
@@ -221,6 +221,7 @@ function drawAssets(root=document){
   for(const c of root.querySelectorAll('canvas[data-picture]')){
     const [name,index=0]=c.dataset.picture.split(' ');
     if(name==='cast')frameImage(c,name,+index,3,2);
+    else if(name==='medals')frameImage(c,name,+index,4,3);
     else if(name==='mission')frameImage(c,+index<4?'union':'directorate',+index%4,2,2);
     else frameImage(c,name);
   }
