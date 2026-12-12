@@ -107,7 +107,7 @@ function onGameEvent(e){
     return;
   }
   if(e.kind==='ping'&&!game.allied(e.team,seat))return;
-  if(e.team!==seat&&!['ping','surge','strike'].includes(e.kind)&&game.options.fog&&!game.vision[seat].lit[fogIndex(e)])return;
+  if(e.team!==seat&&!['ping','surge','strike'].includes(e.kind)&&game.options.fog&&!replay?.reveal&&!game.vision[seat].lit[fogIndex(e)])return;
   if(e.kind==='fire'||e.kind==='explode')audio.combat=9;
   if(view.onScreen(e,170)||['surge','ping','strike'].includes(e.kind)){
     const pan=clamp((e.x-view.x)*view.scale*1.5/view.w,-1,1);
@@ -289,7 +289,7 @@ function actionButton(key,u){
   return '<button data-order="'+key+'" aria-label="'+name+'" aria-pressed="'+!!pressed+'" class="'+(confirmed?'warning':'')+'" data-tip="'+tipAttr(name+(shortcut?' · '+shortcut:'')+'|'+desc)+'">'+icon(confirmed?'check':key==='formation'?u.formation||'box':symbol)+(shortcut?'<span>'+shortcut+'</span>':'')+'</button>';
 }
 function drawSelection(force=false){
-  const units=selected().filter(u=>game.visible(u,seat)&&!u.inside);
+  const units=selected().filter(u=>view.sees(game,u)&&!u.inside);
   ui.selected=new Set(units.map(u=>u.id));
   const wrap=$('selection');wrap.hidden=!units.length;
   if(!units.length){lastSelection='';return;}
@@ -346,41 +346,54 @@ function renderGroups(){
 $('groups').onclick=e=>{const n=e.target.closest('button')?.dataset.group;if(n)controlGroup(n);};
 function updateReplayBar(){
   const row=$('replay-bar');
-  row.innerHTML='<button aria-label="Play or pause replay">'+icon(replay.paused?'play':'pause')+'</button><small>Replay</small><input type="range" min="0" max="'+replay.frames+'" value="'+game.frame+'" aria-label="Seek replay"><time></time><button data-tip="Switch viewpoint" aria-label="Switch viewpoint">'+icon('locate')+(seat+1)+'</button>';
+  row.innerHTML='<button aria-label="Play or pause replay">'+icon(replay.paused?'play':'pause')+'</button><small>Replay</small><input type="range" min="0" max="'+replay.frames+'" value="'+game.frame+'" aria-label="Seek replay"><time></time><button aria-label="Reveal entire map" aria-pressed="'+!!replay.reveal+'" data-tip="Reveal entire map|Show every army and hidden unit during playback.">'+icon('eye')+'</button><button data-tip="Switch viewpoint" aria-label="Switch viewpoint">'+icon('locate')+(seat+1)+'</button>';
   row.querySelector('button').onclick=()=>{replay.paused=!replay.paused;updateReplayBar();};
+  row.querySelector('[aria-pressed]').onclick=()=>{
+    replay.reveal=!replay.reveal;view.fogAt=-1;view.minimapTime=0;
+    ui.selected.clear();updateReplayBar();updateHud(true);
+  };
   row.lastElementChild.onclick=replayPerspective;
   const scrub=row.querySelector('input');
   scrub.oninput=()=>row.querySelector('time').textContent=timing(scrub.value*STEP)+' / '+timing(replay.time);
   scrub.onchange=()=>seekReplay(+scrub.value);
 }
 function initFieldReport(){
-  const panel=$('field-report'),escort=game.story.kind==='convoy';
-  panel.hidden=!escort&&!replay;
+  const panel=$('field-report'),watching=!!replay||game.teams[seat].out;
+  panel.hidden=game.story.kind!=='convoy'&&!watching;
   if(panel.hidden)return;
-  const roster=replay?game.teams:game.story.targets;
-  panel.innerHTML='<small>'+(replay?'Battle overview':'Archive convoy')+'</small>'+roster.map((item,i)=>{
-    const name=replay?factions[item.side].short+' · '+(i+1):'Crawler '+pad(i+1);
-    return '<button>'+unitPicture(replay?'hq':'harvester',replay?item.side:0,120,88)+'<div><b>'+name+'</b><span></span><em></em></div></button>';
-  }).join('')+(replay?'':'<p>'+game.mission.hint+'</p>');
+  const roster=watching?game.teams:game.story.targets;
+  panel.innerHTML='<small>'+(watching?'Battle overview':'Archive convoy')+'</small>'+roster.map((item,i)=>{
+    const name=watching?(item.id===(replay?.seat??seat)?'You · '+factions[item.side].short:armyName(item)):'Crawler '+pad(i+1);
+    const portrait=watching?(item.raiders&&game.story.kind==='raid'?raidType(game.arena):'hq'):'harvester';
+    return '<button>'+unitPicture(portrait,watching?item.side:0,120,88)+'<div><b>'+name+'</b><span></span><em></em></div></button>';
+  }).join('')+(watching?'':'<p>'+game.mission.hint+'</p>');
   drawAssets(panel);
   [...panel.querySelectorAll('button')].forEach((button,i)=>{
     button.onclick=()=>{
       if(replay){seat=i-1;replayPerspective();return;}
+      if(watching){focusAt(game.teams[i].home);return;}
       const v=game.get(game.story.targets[i]);
       if(v&&!v.arrived){select([v]);focusAt(v);}
     };
   });
 }
 function updateFieldReport(){
-  const panel=$('field-report');
+  const panel=$('field-report'),watching=!!replay||game.teams[seat].out;
   if(panel.hidden)return;
-  [...panel.querySelectorAll('button')].forEach((button,i)=>{
-    const v=replay?game.teams[i]:game.get(game.story.targets[i]);
+  for(const [i,button] of [...panel.querySelectorAll('button')].entries()){
+    const v=watching?game.teams[i]:game.get(game.story.targets[i]);
     button.disabled=!v||v.arrived;
-    if(replay)button.setAttribute('aria-pressed',seat===i);
-    button.querySelector('span').textContent=replay?v.count+' units · '+v.kills+' kills':!v?'Lost':v.arrived?'Delivered':Math.ceil(v.hp/v.max*100)+'%';
-    button.querySelector('em').style.width=(replay?v.count/Math.max(v.count,v.cap,1):v?v.hp/v.max:0)*100+'%';
-  });
+    if(watching){
+      button.hidden=!replay&&!game.spectator(seat)&&!game.allied(seat,i);
+      button.setAttribute('aria-pressed',seat===i);
+      button.querySelector('b').style.color=armyColor(game,i,seat);
+      button.querySelector('span').textContent=v.out?(v.withdrew?'Withdrew':'Defeated'):v.count+' units · '+v.kills+' kills';
+      button.querySelector('em').style.width=100*v.count/Math.max(v.count,v.cap,1)+'%';
+    }else{
+      button.querySelector('span').textContent=!v?'Lost':v.arrived?'Delivered':Math.ceil(v.hp/v.max*100)+'%';
+      button.querySelector('em').style.width=(v?v.hp/v.max:0)*100+'%';
+    }
+  }
 }
 function updateHud(force=false){
   const t=game.teams[seat],task=objective(game,seat);
@@ -389,8 +402,13 @@ function updateHud(force=false){
   $('power').classList.toggle('overload',!t.online);
   if(game.story.kind==='raid')updateRaidHud();
   $('speed').querySelector('span').textContent=speed+'×';
+  if(t.out&&!replay&&!$('game').classList.contains('observing')){
+    resetInput();ui.selected.clear();$('game').classList.add('observing');
+    $('tactics').disabled=true;
+    initFieldReport();view.resize();
+  }
   $('objective').querySelector('small').textContent=t.out?'Spectating':task.name;
-  $('objective').querySelector('b').textContent=task.label;
+  $('objective').querySelector('b').textContent=t.out?(game.spectator(seat)?'Full battlefield · '+game.teams.filter(t=>!t.out).length+' remain':'Allied vision'):task.label;
   if(game.story.kind==='convoy'){
     const current=game.story.hold?'Resume convoy':'Hold convoy';
     if($('convoy').textContent!==current)$('convoy').textContent=current;
@@ -405,7 +423,7 @@ function updateHud(force=false){
   }
   if(!game.frame||game.frame%20<=2)renderGroups();
   if(game.options.training)guideLesson(task);
-  if(replay||game.story.kind==='convoy')updateFieldReport();
+  if(replay||t.out||game.story.kind==='convoy')updateFieldReport();
   else {updateCards();updateQueue(force);}
   updatePowers(force);drawSelection(force);
 }

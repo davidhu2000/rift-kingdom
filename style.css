@@ -331,6 +331,9 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
 #replay-bar input{accent-color:var(--accent);width:clamp(70px,12vw,195px);margin:0;cursor:pointer}
 #replay-bar time{min-width:88px;text-align:center}
 #replay-bar button:last-child{font:700 14px Chakra;color:var(--team)}
+#replay-bar button[aria-pressed=true]{color:var(--gold);background:#ffae311c}
+#field-report b{overflow-wrap:anywhere}
+#game.observing #powers{display:none}
 @media(max-width:1010px){#replay-bar{top:76px;padding:4px 7px;gap:6px}}
 @media(max-width:800px),(max-height:540px){
   #game:is(.escort,.observing){--dock:0px}

@@ -103,6 +103,7 @@ class Match {
   get(id){return this.byId.get(id);}
   list(team,type){return this.actors.filter(u=>u.team===team&&(!type||u.type===type)&&u.hp>0);}
   allied(a,b){return a>=0&&b>=0&&this.teams[a].alliance===this.teams[b].alliance;}
+  spectator(team){return this.teams[team].out&&!this.teams.some(t=>!t.out&&this.allied(team,t.id));}
   hostile(a,b){return a>=0&&b>=0&&a!==b&&this.teams[a].alliance!==this.teams[b].alliance;}
   label(u){return u.title||displayName(types[u.type],u.side);}
   active(team,type){return this.list(team,type).filter(active);}
@@ -122,6 +123,10 @@ class Match {
     const {teams,vision}=this;
     for (const t of teams) {
       const v=vision[t.id];
+      // Preserve allied vision while a teammate is still competing.
+      if(this.spectator(t.id)){
+        v.lit.fill(1);v.seen.fill(1);v.detected.fill(1);v.contacts={};continue;
+      }
       v.lit.fill(this.options.fog?0:1);
       v.detected.fill(0);
       for(const u of this.actors){
@@ -411,6 +416,9 @@ class Match {
     const {act,type,id,action,shift}=cmd;
     const pos=Number.isFinite(cmd.x)&&Number.isFinite(cmd.y)?{x:clamp(cmd.x,16,WIDTH-16),y:clamp(cmd.y,16,HEIGHT-16)}:null;
     const u=this.get(id);
+    if(act==='withdraw'&&!this.options.training){
+      t.withdrew=true;return '';
+    }
     if(act==='train'){
       if(!troops.includes(type)&&!techs.includes(type))return 'Unknown unit';
       let error='';

@@ -210,10 +210,12 @@ function pauseScreen(){
     ${live?'<p>The match continues while this menu is open.</p>':''}
     <div class="pause-buttons">
       ${regularButton('resume','Resume','play')}
-      ${live||replay?'':go('planning',planner.active?'Execute orders':'Plan orders','clock')}
+      ${live||replay||game.teams[seat].out?'':go('planning',planner.active?'Execute orders':'Plan orders','clock')}
       ${go('intel','Objectives','objective')}
       ${live||replay?'':go('save','Save and load','save')+go('restart','Restart','restart')}
-      ${go('manual','Field manual','manual')}${go('settings','Settings','settings')}${go('leave',live?'Leave match':'Main menu','exit')}
+      ${go('manual','Field manual','manual')}${go('settings','Settings','settings')}
+      ${replay||game.options.training||game.teams[seat].out?'':go('withdraw','Withdraw army','rally')}
+      ${go('leave',live?'Leave match':'Main menu','exit')}
     </div>
   </div>`;
 }
@@ -262,11 +264,11 @@ function armyName(army){
   return escapeText(game.options.names?.[army.id]||cast[army.commander][0])+(army.human?'':' · AI');
 }
 function debriefScreen(){
-  const t=game.teams[seat],win=t.alliance===game.result.alliance,m=game.mission,id=game.options.mission;
+  const t=game.teams[seat],win=wonBattle(),m=game.mission,id=game.options.mission;
   const next=m&&win&&id%4<3;
   return `<div class="shell-content debrief">
     <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||escapeText(game.arena.name)}</small>
-    <h2>${replay?.incomplete?'Replay stopped':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
+    <h2>${replay?.incomplete?'Replay stopped':t.withdrew?'Withdrew':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
     ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
     ${battleHonors()}
     <div class="end-actions">${game.options.training?regularButton('campaign','Campaign'):next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
@@ -389,6 +391,9 @@ function menuAction(action){
     case 'restart':
       renderScreen('confirm',confirmation('Restart operation?','Your unsaved progress in this battle will be lost.','rematch','pause','Restart'));return;
     case 'rematch':beginGame({...game.options});return;
+    case 'withdraw':
+      renderScreen('confirm',confirmation('Withdraw your army?',game.mission||game.teams.length===2?'This ends the battle and records a defeat.':'Your forces will leave the field. You can spectate while the remaining armies fight. This counts as a defeat.','withdraw-now','pause','Withdraw'));return;
+    case 'withdraw-now':planner.close();resumeGame();dispatch({act:'withdraw'});return;
     case 'leave':
       if(replay){mainMenu();return;}
       renderScreen('confirm',confirmation('Leave the battlefield?',net.active?'A computer player will take command of your army.':'You can continue from your most recent save.','main','pause','Leave'));return;

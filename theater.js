@@ -329,8 +329,19 @@ function waveTick(g){
     if(!u.order||u.stuck>2)giveOrder(g,[u],'attackMove',g.get(u.destination)||targets[0]);
   }
 }
+function defeatArmy(g,t){
+  t.out=true;
+  for(const u of g.list(t.id)){
+    if(types[u.type].strategic||u.type==='house'){u.team=-1;u.passengers?.splice(0);}
+    else {u.removed=true;u.hp=0;}
+  }
+  g.cleanUp();
+  g.message(-1,'destroy',factions[t.side].short+' · Army '+(t.id+1)+(t.withdrew?' withdrew':' defeated'),t.home);
+}
 function tickObjective(g){
   const s=g.story,player=g.teams[0];
+  if(g.mission&&player.withdrew){g.finish(1,'Command withdrew from the operation.');return;}
+  for(const t of g.teams)if(!t.out&&t.withdrew)defeatArmy(g,t);
   if(s.kind==='training'){teach(g);return;}
   if(s.kind==='convoy'){convoyTick(g);return;}
   if(s.kind==='raid'){raidTick(g);return;}
@@ -387,15 +398,7 @@ function tickObjective(g){
     if(t.out)continue;
     const alive=g.actors.some(u=>u.team===t.id&&u.hp>0&&(
       g.options.mode==='elimination'?u.type==='builder'||u.type==='hq'||(u.building&&types[u.type].cost&&!types[u.type].defense):u.type==='hq'));
-    if(!alive){
-      t.out=true;
-      for(const u of g.list(t.id)){
-        if(types[u.type].strategic||u.type==='house'){u.team=-1;u.passengers?.splice(0);}
-        else {u.removed=true;u.hp=0;}
-      }
-      g.cleanUp();
-      g.message(-1,'destroy',factions[t.side].short+' · Army '+(t.id+1)+' defeated',t.home);
-    }
+    if(!alive)defeatArmy(g,t);
   }
   const remaining=[...new Set(g.teams.filter(t=>!t.out).map(t=>t.alliance))];
   if(remaining.length<2)g.finish(remaining[0]??-1,remaining.length?'Only one alliance remains.':'Both commands fell.');

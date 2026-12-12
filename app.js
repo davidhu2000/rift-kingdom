@@ -4,6 +4,7 @@ const saveSlots=['auto','quick',1,2,3];
 let game=null,view=null,seat=0,replay=null,groupLog=[],speed=1,lastSave=0,waitingEnd=false,pauseForInfo=false;
 let accumulator=0,lastFrame=0,hudAt=0,radioUntil=0,lastEvent=null;
 const ui={selected:new Set(),groups:new Map(),hover:null,pointer:null,box:null,tab:'base',action:null,build:null,power:null};
+const wonBattle=()=>!game.teams[seat].withdrew&&game.result.alliance===game.teams[seat].alliance;
 const playing=()=>!!game&&!intro&&shell.hidden;
 const selected=()=>[...ui.selected].map(id=>game.get(id)).filter(u=>u&&u.hp>0&&!u.inside);
 const compact=()=>matchMedia('(max-width:800px),(max-height:540px)').matches;
@@ -38,7 +39,7 @@ function storeDebrief(){
     if(recall('slot-'+latestSave()+'-meta',null)?.seed===game.options.seed)remember('resume',null);
     return;
   }
-  const t=game.teams[seat],win=t.alliance===game.result.alliance;
+  const t=game.teams[seat],win=wonBattle();
   const meta={name:titleFor(game),map:game.map,time:game.time,when:new Date().toLocaleString(),win};
   profile.matches++;profile.victories+=Number(win);
   profile.kills+=t.kills;profile.lost+=t.lost;profile.mined+=t.mined;profile.seconds+=game.time;
@@ -98,7 +99,7 @@ function endGame(){
   if(waitingEnd||!game?.result)return;
   waitingEnd=true;
   if(replay)seat=replay.seat||0;
-  const won=game.result.alliance===game.teams[seat].alliance;
+  const won=wonBattle();
   if(!replay)storeDebrief();
   renderScreen('debrief');
   audio.stopVoice();audio.play(won?'victory':'defeat');
@@ -163,7 +164,7 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   else if(!saved)audio.speak('ready');
 }
 function dispatch(cmd){
-  if(!game||game.result||replay)return false;
+  if(!game||game.result||replay||game.teams[seat].out)return false;
   if(net.active){net.sendCommand(cmd);return true;}
   const spent=game.teams[seat].spent;
   const error=game.command(seat,cmd);

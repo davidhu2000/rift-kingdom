@@ -328,10 +328,11 @@ class Battlefield {
     const sprite=this.image(u),w=u.width||types[u.type].width,h=sprite.height*w/sprite.width;
     return {x:u.x-w/2,y:u.y-h*(u.building?0.77:0.7)-heightOf(u,this.elapsed),w,h};
   }
+  sees(g,u){return replay?.reveal?!!u&&u.hp>0&&!u.inside:g.visible(u,this.local);}
   pick(game,p,touch=false){
     let best=Infinity,choice=null;
     for(const u of game.actors){
-      if(!game.visible(u,this.local)||u.type==='bridge')continue;
+      if(!this.sees(game,u)||u.type==='bridge')continue;
       const b=this.bounds(u),min=(touch?20:11)/this.scale;
       const dx=(p.x-u.x)/Math.max(min,b.w*0.49);
       const dy=(p.y-b.y-b.h*0.53)/Math.max(min,b.h*0.54);
@@ -406,7 +407,7 @@ class Battlefield {
       ctx.drawImage(scaled(art[0].crate,42*this.scale),c.x-19,c.y-29,38,38);
       light(ctx,c.x,c.y-27,12,'#ffbd37',.72+Math.sin(4*t)*.25);
     }
-    if(g.options.fog&&!this.scene){
+    if(g.options.fog&&!replay?.reveal&&!this.scene){
       for(const c of Object.values(g.vision[this.local].contacts)){
         if(!this.onScreen(c,140)||g.vision[this.local].lit[fogIndex(c)])continue;
         const b=this.bounds(c);
@@ -646,7 +647,7 @@ class Battlefield {
     const sample=q=>[s.x+(s.tx-s.x)*q,s.y+(s.ty-s.y)*q-fromZ-(toZ-fromZ)*q-(s.arc?Math.sin(Math.PI*q)*86:0)];
     const [x,y]=sample(t);
     if(!this.onScreen({x,y},80))return;
-    if(this.game.options.fog&&!this.game.vision[this.local].lit[fogIndex({x,y})])return;
+    if(this.game.options.fog&&!replay?.reveal&&!this.game.vision[this.local].lit[fogIndex({x,y})])return;
     const color=pulseColors[s.side];
     const r=s.heavy?4:2;
     ctx.save();ctx.globalCompositeOperation='lighter';
@@ -820,14 +821,14 @@ class Battlefield {
     const ctx=this.mini;
     ctx.drawImage(this.minimap,0,0);
     ctx.save();ctx.scale(600/WIDTH,400/HEIGHT);
-    if(g.options.fog)ctx.drawImage(this.fog,0,0,WIDTH,HEIGHT);
+    if(g.options.fog&&!replay?.reveal)ctx.drawImage(this.fog,0,0,WIDTH,HEIGHT);
     for(const o of g.ore)if(o.stock)oval(ctx,o.x,o.y,24,20,'#ffca42','#a76f19',4);
     for(const o of g.crates)oval(ctx,o.x,o.y,13,13,'#f9e6bd');
-    for(const v of Object.values(g.vision[this.local].contacts)){
+    if(!replay?.reveal)for(const v of Object.values(g.vision[this.local].contacts)){
       ctx.fillStyle=armyColor(g,v.team,this.local)+'6b';ctx.fillRect(v.x-22,v.y-22,44,44);
     }
     for(const u of g.actors){
-      if(u.type==='bridge'||!g.visible(u,this.local))continue;
+      if(u.type==='bridge'||!this.sees(g,u))continue;
       const c=armyColor(g,u.team,this.local);
       if(u.building){
         if(u.team===-1&&!types[u.type].strategic)continue;
@@ -968,10 +969,10 @@ class Battlefield {
     ctx.save();
     if(this.shake>0)ctx.translate(Math.sin(t*120)*this.shake,Math.cos(t*100)*this.shake*.5);
     ctx.scale(scale,scale);ctx.translate(-this.left,-this.top);
-    if(g.options.fog&&!this.scene)this.fogLayer(g);
+    if(g.options.fog&&!replay?.reveal&&!this.scene)this.fogLayer(g);
     this.drawTerrain(ctx,t);
     this.drawZones(ctx,g);
-    const visible=this.scene?g.actors.filter(u=>active(u)&&!types[u.type].stealth).concat(this.scene):g.actors.filter(u=>g.visible(u,this.local));
+    const visible=this.scene?g.actors.filter(u=>active(u)&&!types[u.type].stealth).concat(this.scene):g.actors.filter(u=>this.sees(g,u));
     const actors=visible.filter(u=>this.onScreen(u,175)).map(u=>u.building?u:this.pose(u,g.frame,alpha)).sort((a,b)=>
       (a.domain==='air')-(b.domain==='air')||a.y-b.y);
     for(const u of actors){

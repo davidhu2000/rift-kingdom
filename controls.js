@@ -15,7 +15,7 @@ function select(objects,append=false,toggle=false){
   cancelMode();
   if(!append)ui.selected.clear();
   for(const u of objects){
-    if(u.inside||!game.visible(u,seat))continue;
+    if(u.inside||!view.sees(game,u))continue;
     if(toggle&&ui.selected.has(u.id))ui.selected.delete(u.id);
     else ui.selected.add(u.id);
   }
@@ -356,7 +356,7 @@ document.addEventListener('visibilitychange',()=>{
 const planner={
   active:false,
   toggle(){
-    if(!playing()||net.active||replay||game.result)return;
+    if(!playing()||net.active||replay||game.result||game.teams[seat].out)return;
     if(this.active){
       this.close();
       lastFrame=performance.now();
