@@ -9,7 +9,7 @@ const roomProtocol = (() => {
   const actor = id => integer(id, 1, 0x7fffffff);
   const point = (x, y) => Number.isFinite(x) && Number.isFinite(y);
   const settings = [...Object.keys(gameOptions), 'position', 'armies', 'layout'];
-  const launch = [...settings, 'seed', 'humans', 'names', 'leaders', 'sides'];
+  const launch = [...settings, 'seed', 'humans', 'names', 'leaders', 'sides', 'colors'];
 
   function army(a) {
     return (
@@ -58,10 +58,11 @@ const roomProtocol = (() => {
     if (!setup(o, begin) || !Array.isArray(players) || !integer(players.length, begin ? 2 : 1, 4)) return false;
     const seats = cooperative(o.mode) ? [0, 2] : o.format === 'duel' ? [0, 1] : [0, 1, 2, 3];
     const ids = new Set(),
+      colors = new Set(),
       bySeat = new Map();
     for (const p of players) {
       if (
-        !fields(p, ['id', 'seat', 'name', 'ready', 'side', 'commander']) ||
+        !fields(p, ['id', 'seat', 'name', 'ready', 'side', 'commander', 'color']) ||
         typeof p.id !== 'string' ||
         !/^[A-HJKMNP-Z2-9]{16}$/.test(p.id) ||
         ids.has(p.id) ||
@@ -70,16 +71,22 @@ const roomProtocol = (() => {
         typeof p.name !== 'string' ||
         !integer(p.name.length, 1, 20) ||
         typeof p.ready !== 'boolean' ||
+        !integer(p.color, 0, armyPalette.length - 1) ||
+        colors.has(p.color) ||
         !integer(p.side, 0, 1) ||
         !integer(p.commander, 0, 2)
       )
         return false;
       ids.add(p.id);
+      colors.add(p.color);
       bySeat.set(p.seat, p);
     }
     if (players[0].id !== msg.from) return false;
     if (!begin) return true;
     if (!ids.has(localId) || !integer(o.seed, 1, 2 ** 31)) return false;
+    const expected = roomColors(msg);
+    if (!Array.isArray(o.colors) || o.colors.length !== expected.length || !expected.every((c, i) => c === o.colors[i]))
+      return false;
     if (
       !Array.isArray(o.humans) ||
       o.humans.length !== players.length ||

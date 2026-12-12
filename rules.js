@@ -21,6 +21,17 @@ const factions = [
   },
 ];
 
+const armyPalette = [
+  ['Blue', '#5caaff'],
+  ['Red', '#ff5e63'],
+  ['Green', '#60eb8e'],
+  ['Gold', '#ffde55'],
+  ['Violet', '#bb91ff'],
+  ['Orange', '#ff984a'],
+  ['Pink', '#ff87d5'],
+  ['Cyan', '#54ebef'],
+];
+
 const modes = {
   story: { label: 'Story', first: 125, period: 95, plan: 22, reserve: 1, size: 3, income: 0.78 },
   standard: { label: 'Standard', first: 82, period: 68, plan: 15, reserve: 2, size: 5, income: 1 },

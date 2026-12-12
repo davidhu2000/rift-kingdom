@@ -2,6 +2,7 @@
 
 function armyColor(g, id, local) {
   if (id < 0) return '#ffc765';
+  if (g.options.colors) return armyPalette[g.options.colors[id]][1];
   if (id === local) return factions[g.teams[id]?.side || 0].color;
   if (g.allied(id, local)) return '#8cfeb1';
   let order = 0;
@@ -348,7 +349,7 @@ class Battlefield {
       shape(ctx, diamond, null, '#08111688', lw * 3);
       shape(ctx, diamond, null, color, lw * 1.5);
     } else {
-      oval(ctx, 0, 1, radius, radius * 0.54, '#00bfff25', '#031922b8', lw * 2.2);
+      oval(ctx, 0, 1, radius, radius * 0.54, selected ? color + '25' : '#00bfff25', '#031922b8', lw * 2.2);
       oval(ctx, 0, 1, radius, radius * 0.54, null, color, lw);
       if (selected || hover) {
         for (const s of [-1, 1]) {
@@ -828,7 +829,7 @@ class Battlefield {
       y = b.y - (u.type === 'uplink' || u.type === 'pump' || u.type === 'depot' ? 37 : 9) / scale;
     if (types[u.type].raid && !u.building && !selected && !hover) return;
     if (!show) {
-      if (u.team >= 0 && (u.team !== this.local || g.teams.length > 2) && u.type !== 'wall')
+      if (u.team >= 0 && (g.options.colors || u.team !== this.local || g.teams.length > 2) && u.type !== 'wall')
         oval(ctx, u.x, b.y - 4 / scale, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
       return;
     }
@@ -844,6 +845,8 @@ class Battlefield {
       ratio < 0.29 ? '#fb604e' : ratio < 0.55 ? '#ffbd3e' : enemy ? teamColor : u.team < 0 ? '#fdd481' : '#89ee9f'
     );
     if (u.barrier) bar(-4 / scale, u.shield / u.barrier, '#65dfff', 2.2 / scale);
+    if (g.options.colors && u.team >= 0)
+      oval(ctx, x + w + 6 / scale, y + h / 2, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
     if (u.progress < 1) bar(6 / scale, u.progress, '#66daf9', 3 / scale);
     else if (u.queue?.length) bar(6 / scale, u.queue[0].progress, '#ffb942', 3 / scale);
     if (u.rank)
