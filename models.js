@@ -75,7 +75,8 @@ const tileSize = 240,
 function vehicleFrame(u, yaw, roll = 0, part = '') {
   const turn = ((Math.round((yaw * 16) / Math.PI) % 32) + 32) % 32,
     bank = Math.round(roll * 3);
-  const key = u.type + part + '-' + u.side + '-' + turn + '-' + bank;
+  const paint = game?.options.colors?.[u.team];
+  const key = u.type + part + '-' + u.side + '-' + turn + '-' + bank + '-' + (paint ?? '');
   if (vehicleFrames.has(key)) {
     const cached = vehicleFrames.get(key);
     vehicleFrames.delete(key);
@@ -163,6 +164,7 @@ function vehicleFrame(u, yaw, roll = 0, part = '') {
       const grain = Math.imul(i ^ (i >>> 5), 0x77c9521d) >>> 28;
       for (let k = 0; k < 3; k++) rgba[base + k] = rgba[base + k] * light + grain * 0.63 - 4;
     }
+  if (paint != null) paintArmy(rgba, u.side, paint);
   ctx.putImageData(pixels, 0, 0);
   const shadow = surface(80, 80),
     shade = shadow.getContext('2d');

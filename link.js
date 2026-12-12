@@ -9,6 +9,16 @@ const supportsOnline = staticSite && roomRelay && window.WebSocket;
 const inviteParts = value => value.trim().match(/#(join|local)=([A-Z2-9]{6})$/i);
 const inviteMode = invite => (invite[1].toLowerCase() === 'local' ? 'device' : 'online');
 
+function roomColors({ players, options }) {
+  // Swap each player's pick into their seat. Computers keep the remaining colors.
+  const colors = armyPalette.map((_, i) => i);
+  for (const { seat, color } of players) {
+    const from = colors.indexOf(color);
+    [colors[seat], colors[from]] = [color, colors[seat]];
+  }
+  return colors.slice(0, cooperative(options.mode) ? 3 : options.format === 'duel' ? 2 : 4);
+}
+
 function openInvite() {
   const invite = inviteParts(location.hash);
   if (!invite || net.room || game || !['main', 'multiplayer'].includes(screenPage)) return;
@@ -161,6 +171,7 @@ const net = {
         name,
         seat: host?.seat ?? 0,
         ready: owner,
+        color: host?.color ?? 0,
         side: host?.side ?? (owner ? (this.mySide ?? battleSetup.side) : battleSetup.side),
         commander: host?.commander ?? battleSetup.commander,
       },
@@ -229,6 +240,8 @@ const net = {
       if (![0, 1].includes(value)) return;
     } else if (key === 'commander') {
       if (![0, 1, 2].includes(value)) return;
+    } else if (key === 'color') {
+      if (!Number.isInteger(value) || !armyPalette[value] || this.players.some(p => p.color === value)) return;
     } else return;
     player[key] = value;
     if (key !== 'ready' && player.id !== this.hostId) player.ready = false;
@@ -238,7 +251,7 @@ const net = {
     if (!msg || !this.room || this.id === msg.from) return;
     if (this.quality === 'online') {
       if (['lobby', 'begin'].includes(msg.type) && !roomProtocol.lobby(msg, this.id))
-        return this.disconnected('Incompatible match settings. Refresh the game and try again.');
+        return this.disconnected('Incompatible match settings. Have everyone refresh the game and rejoin.');
       if (msg.type === 'frames' && (!this.active || !roomProtocol.frames(msg, this.until, game)))
         return this.disconnected('Match fell out of sync.');
     }
@@ -258,6 +271,7 @@ const net = {
             id: msg.from,
             seat,
             ready: false,
+            color: roomColors(this)[seat],
             name:
               String(msg.name || '')
                 .trim()
@@ -339,6 +353,7 @@ const net = {
       sides: [],
       leaders: [],
       names: [],
+      colors: roomColors(this),
       seed: Math.floor(Math.random() * 2 ** 31) + 1,
     };
     for (const p of this.players) {
@@ -518,25 +533,39 @@ function networkScreen() {
       }
     </section></div>`;
 }
+function colorPicker(me) {
+  const swatches = armyPalette
+    .map(([name, color], i) => {
+      const chosen = me.color === i,
+        taken = net.players.find(p => p !== me && p.color === i),
+        label = taken ? name + ' · Taken by ' + escapeText(taken.name) : name;
+      return `<button data-choose="roomColor" data-value="${i}" style="--swatch:${color}"
+        title="${label}" aria-label="${label}" aria-pressed="${chosen}" ${taken ? 'disabled' : ''}>
+        ${chosen ? icon('check') : taken ? icon('lock') : ''}</button>`;
+    })
+    .join('');
+  const [name, color] = armyPalette[me.color];
+  return `<div class="army-colors" role="group" aria-label="Army color">
+    <small>Your color <b style="color:${color}">${name}</b></small>${swatches}</div>`;
+}
 function lobbyScreen() {
   const me = net.players.find(p => p.id === net.id),
     o = net.options;
   const url = net.invite,
     arena = arenaFor(o),
+    colors = roomColors(net),
     teams = o.format === 'teams';
   const spots = net.seats
     .map((id, i) => {
       const p = net.players.find(a => a.seat === id);
+      const [name, color] = armyPalette[colors[id]];
       const label = teams ? (id % 2 ? 'B' : 'A') : pad(i + 1);
       const army = o.armies?.[id];
       const alternate = army?.captain == null ? 'Computer' : cast[army.captain][0];
       const state = p?.id === net.hostId ? 'Host' : p?.ready ? 'Ready' : 'Choosing';
       return (
-        '<div class="' +
-        (p === me ? 'current' : '') +
-        '"><span>' +
-        label +
-        '</span>' +
+        `<div class="${p === me ? 'current' : ''}" style="--swatch:${color}">
+        <span title="${name}" aria-label="${label} · ${name}">${label}</span>` +
         (p
           ? '<b>' +
             escapeText(p.name) +
@@ -577,8 +606,9 @@ function lobbyScreen() {
     </section><section class="network-info">
       <div class="room-map">${figure(o.map, 815, 385)}<h3>${escapeText(arena.name)}</h3></div>
       <p>${rulesets[o.mode][1]}</p>
+      ${colorPicker(me)}
       <small>Your faction</small>
-      ${segments('roomSide', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, me.side, 'faction-switch')}
+      <div style="--team:${factions[me.side].color}">${segments('roomSide', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, me.side, 'faction-switch')}</div>
       ${commanderPicker(me.side, me.commander, 'roomCommander')}</section>
   </div>`;
 }

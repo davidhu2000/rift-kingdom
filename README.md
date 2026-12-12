@@ -76,7 +76,8 @@ On touchscreens, tap a unit then a target. Drag to pan, pinch to zoom, or hold b
 
 1. Open [Riftline online](https://riftline-rooms.davidhu.workers.dev/) and select **Multiplayer → Online**. Enter a commander name.
 2. Choose **Host match**, set the battlefield and rules, then select **Create room**. Copy the invite link and send it to friends. They can play on a different network.
-3. Each friend opens the link, enters a name and selects **Join**. They can also paste the link or type the six-character code in the Online menu. Pick factions, commanders and seats, then have the host select **Start battle**.
+3. Each friend opens the link, enters a name and selects **Join**. They can also paste the link or type the six-character code in the Online menu.
+4. Pick a seat, faction, commander and **Your color**. Locks mark colors other players have taken. Computers automatically use the remaining colors. Once everyone is ready, the host selects **Start battle**.
 
 If a friend cannot find the room, check the label above the host's invite. **Online · Room code** works across devices. If the lobby says **Same browser** and the host is alone, select **Take room online** to keep the code and match settings. If that button is missing, open the latest web game and create a new Online room.
 

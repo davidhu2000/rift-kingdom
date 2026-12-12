@@ -2,6 +2,7 @@
 
 function armyColor(g, id, local) {
   if (id < 0) return '#ffc765';
+  if (g.options.colors) return armyPalette[g.options.colors[id]][1];
   if (id === local) return factions[g.teams[id]?.side || 0].color;
   if (g.allied(id, local)) return '#8cfeb1';
   let order = 0;
@@ -185,6 +186,7 @@ class Battlefield {
   setMap(game, local) {
     this.local = local;
     this.game = game;
+    this.paints = game.options.colors?.map(() => new Map());
     this.effects = [];
     this.scars = [];
     this.shake = 0;
@@ -348,7 +350,7 @@ class Battlefield {
       shape(ctx, diamond, null, '#08111688', lw * 3);
       shape(ctx, diamond, null, color, lw * 1.5);
     } else {
-      oval(ctx, 0, 1, radius, radius * 0.54, '#00bfff25', '#031922b8', lw * 2.2);
+      oval(ctx, 0, 1, radius, radius * 0.54, selected ? color + '25' : '#00bfff25', '#031922b8', lw * 2.2);
       oval(ctx, 0, 1, radius, radius * 0.54, null, color, lw);
       if (selected || hover) {
         for (const s of [-1, 1]) {
@@ -359,9 +361,16 @@ class Battlefield {
     ctx.restore();
   }
 
-  image(u) {
+  paint(image, side, owner) {
+    const cache = this.paints?.[owner];
+    if (!cache) return image;
+    if (!cache.has(image)) cache.set(image, paintedSprite(image, side, this.game.options.colors[owner]));
+    return cache.get(image);
+  }
+  image(u, paint = false) {
     const bank = art[u.side || 0];
-    return (u.back && bank[u.type + 'Back']) || bank[u.type];
+    const image = (u.back && bank[u.type + 'Back']) || bank[u.type];
+    return paint ? this.paint(image, u.side, u.team) : image;
   }
   bounds(u) {
     if (u.type === 'bridge') return { x: u.x - 152, y: u.y - 40, w: 304, h: 80 };
@@ -537,7 +546,7 @@ class Battlefield {
         if (!this.onScreen(c, 140) || g.vision[this.local].lit[fogIndex(c)]) continue;
         const b = this.bounds(c);
         ctx.globalAlpha = 0.62;
-        ctx.drawImage(this.image(c), b.x, b.y, b.w, b.h);
+        ctx.drawImage(this.image(c, true), b.x, b.y, b.w, b.h);
         ctx.globalAlpha = 1;
       }
       ctx.drawImage(this.fog, 0, 0, WIDTH, HEIGHT);
@@ -567,7 +576,6 @@ class Battlefield {
   }
   drawUnit(ctx, u, t) {
     const b = this.bounds(u),
-      sprite = this.image(u),
       g = this.game;
     const d = types[u.type],
       air = u.domain === 'air',
@@ -625,6 +633,7 @@ class Battlefield {
       else drawAircraft(ctx, u, t);
       if (g.time - u.hitAt < 0.115) light(ctx, 0, 0, b.w * 0.5, '#ffd27f', 0.57);
     } else {
+      const sprite = this.image(u, !d.neutral && !d.strategic && !d.raid);
       ctx.translate(u.x, y);
       if (landing > 0) {
         oval(ctx, 0, -41, 34, 13, '#dddcd3ef', '#575b53', 1);
@@ -828,7 +837,7 @@ class Battlefield {
       y = b.y - (u.type === 'uplink' || u.type === 'pump' || u.type === 'depot' ? 37 : 9) / scale;
     if (types[u.type].raid && !u.building && !selected && !hover) return;
     if (!show) {
-      if (u.team >= 0 && (u.team !== this.local || g.teams.length > 2) && u.type !== 'wall')
+      if (u.team >= 0 && (g.options.colors || u.team !== this.local || g.teams.length > 2) && u.type !== 'wall')
         oval(ctx, u.x, b.y - 4 / scale, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
       return;
     }
@@ -844,6 +853,8 @@ class Battlefield {
       ratio < 0.29 ? '#fb604e' : ratio < 0.55 ? '#ffbd3e' : enemy ? teamColor : u.team < 0 ? '#fdd481' : '#89ee9f'
     );
     if (u.barrier) bar(-4 / scale, u.shield / u.barrier, '#65dfff', 2.2 / scale);
+    if (g.options.colors && u.team >= 0)
+      oval(ctx, x + w + 6 / scale, y + h / 2, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
     if (u.progress < 1) bar(6 / scale, u.progress, '#66daf9', 3 / scale);
     else if (u.queue?.length) bar(6 / scale, u.queue[0].progress, '#ffb942', 3 / scale);
     if (u.rank)
@@ -1151,7 +1162,15 @@ class Battlefield {
     for (const pos of positions) {
       const msg = g.placement(team, type, pos);
       const color = msg ? '#ff684c' : '#68ffbb';
-      const u = { type, width: d.width, building: true, side: g.teams[team].side, radius: d.width * 0.41, ...pos };
+      const u = {
+        type,
+        team,
+        width: d.width,
+        building: true,
+        side: g.teams[team].side,
+        radius: d.width * 0.41,
+        ...pos,
+      };
       if (msg) error = msg;
       const b = this.bounds(u);
       if (d.range) oval(ctx, u.x, u.y, d.range, d.range, color + '18', color + 'bd', 1.6 * s);
@@ -1169,7 +1188,7 @@ class Battlefield {
         2 * s
       );
       ctx.globalAlpha = 0.76;
-      ctx.drawImage(this.image(u), b.x, b.y, b.w, b.h);
+      ctx.drawImage(this.image(u, true), b.x, b.y, b.w, b.h);
       ctx.globalAlpha = 1;
     }
     if (error) label(ctx, error, p.x, p.y + d.width * 0.37 + 18 * s, '#ffd5c8', 14 * s);

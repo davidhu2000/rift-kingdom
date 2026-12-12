@@ -190,7 +190,7 @@ function replayPerspective() {
   view.local = seat;
   view.fogAt = -1;
   view.minimapTime = 0;
-  $('game').style.setProperty('--team', factions[game.teams[seat].side].color);
+  $('game').style.setProperty('--team', armyColor(game, seat, seat));
   ui.selected.clear();
   view.home();
   updateReplayBar();
@@ -274,7 +274,7 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
   document.title = titleFor(game) + ' · Riftline';
   document.body.classList.remove('film');
   $('game').hidden = false;
-  $('game').style.setProperty('--team', factions[game.teams[seat].side].color);
+  $('game').style.setProperty('--team', armyColor(game, seat, seat));
   shell.hidden = true;
   screenPage = '';
   $('messages').replaceChildren();

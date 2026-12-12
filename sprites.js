@@ -45,6 +45,48 @@ function surface(w, h) {
   return c;
 }
 const art = [{}, {}];
+const armyHues = armyPalette.map(([, hex]) => {
+  const rgb = hex
+    .slice(1)
+    .match(/../g)
+    .map(x => parseInt(x, 16));
+  const low = Math.min(...rgb),
+    range = Math.max(...rgb) - low;
+  return rgb.map(x => (x - low) / range);
+});
+// Replace the saturated faction paint and preserve the original shading.
+function paintArmy(pixels, side, index) {
+  const hue = armyHues[index];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue;
+    const base = pixels[i + (side ? 0 : 2)],
+      green = pixels[i + 1],
+      other = pixels[i + (side ? 2 : 0)],
+      strength = base - Math.max(green, other);
+    if (strength <= 9) continue;
+    const shade = Math.min(other, green),
+      chroma = base - shade,
+      mix = Math.min(1, (strength - 9) / 24, 5 * (strength / chroma - (side ? 0.5 : 0.32)));
+    if (mix <= 0) continue;
+    for (let c = 0; c < 3; c++) pixels[i + c] += mix * (shade + chroma * hue[c] - pixels[i + c]);
+  }
+}
+function paintedSprite(image, side, index) {
+  const copy = surface(image.width, image.height),
+    ctx = copy.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  let pixels;
+  try {
+    pixels = ctx.getImageData(0, 0, copy.width, copy.height);
+  } catch (error) {
+    // Some browsers restrict canvas readback for an unbundled file:// checkout.
+    if (error.name === 'SecurityError') return image;
+    throw error;
+  }
+  paintArmy(pixels.data, side, index);
+  ctx.putImageData(pixels, 0, 0);
+  return copy;
+}
 // Build the smaller sprite sizes once, instead of resampling full atlas cells on every frame.
 const scaledImages = new WeakMap();
 function scaled(image, pixels) {
@@ -61,8 +103,8 @@ function scaled(image, pixels) {
   }
   return sizes.get(width);
 }
-function portrait(canvas, type, team = 0) {
-  const image = art[team][type],
+function portrait(canvas, type, side = 0, owner) {
+  const image = owner == null ? art[side][type] : view.paint(art[side][type], side, owner),
     ctx = canvas.getContext('2d');
   const w = canvas.width,
     h = canvas.height;
@@ -545,7 +587,7 @@ function drawAssets(root = document) {
     else frameImage(c, name);
   }
   for (const c of root.querySelectorAll('canvas[data-sprite]')) {
-    const [type, side = 0] = c.dataset.sprite.split(' ');
-    portrait(c, types[type]?.icon || type, +side);
+    const [type, side = 0, owner] = c.dataset.sprite.split(' ');
+    portrait(c, types[type]?.icon || type, +side, owner);
   }
 }

@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.3.2';
+const gameVersion = '0.3.3';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -9,8 +9,8 @@ const pad = n => String(n).padStart(2, '0');
 const currency = n => Math.floor(n).toLocaleString('en-US');
 const figure = (name, w = 240, h = w) =>
   '<canvas data-picture="' + name + '" width="' + w + '" height="' + h + '"></canvas>';
-const unitPicture = (type, side, w = 154, h = 118) =>
-  '<canvas data-sprite="' + type + ' ' + side + '" width="' + w + '" height="' + h + '"></canvas>';
+const unitPicture = (type, side, w = 154, h = 118, owner) =>
+  `<canvas data-sprite="${type} ${side}${owner == null ? '' : ' ' + owner}" width="${w}" height="${h}"></canvas>`;
 const go = (action, label, symbol = '', cls = '', disabled = false) =>
   '<button class="' +
   cls +
@@ -569,6 +569,7 @@ function renderScreen(page, body = '', keepPosition = false) {
   if (!keepPosition) lastScroll = 0;
   else lastScroll = screenEl.scrollTop;
   const chatCursor = document.activeElement?.id === 'lobby-input' ? document.activeElement.selectionStart : null;
+  const colorFocus = document.activeElement?.closest('.army-colors button')?.dataset.value;
   const bookScroll = keepPosition ? screenEl.querySelector('.catalog-index')?.scrollTop : 0;
   screenEl.classList.toggle('refresh', screenPage === page);
   screenPage = page;
@@ -600,6 +601,8 @@ function renderScreen(page, body = '', keepPosition = false) {
   if (page === 'debrief') battleReport();
   if (page === 'lobby') {
     $('lobby-chat').scrollTop = $('lobby-chat').scrollHeight;
+    if (colorFocus != null)
+      screenEl.querySelector(`.army-colors [data-value="${colorFocus}"]`)?.focus({ preventScroll: true });
     if (chatCursor != null) {
       $('lobby-input').focus();
       $('lobby-input').setSelectionRange(chatCursor, chatCursor);
@@ -658,8 +661,8 @@ function selectOption(key, value) {
   } else if (screenPage === 'settings') {
     settings[key] = value;
     applySettings();
-  } else if (key === 'roomSide' || key === 'roomCommander') {
-    net.changeSlot(key === 'roomSide' ? 'side' : 'commander', +value);
+  } else if (['roomSide', 'roomCommander', 'roomColor'].includes(key)) {
+    net.changeSlot(key.slice(4).toLowerCase(), +value);
     return;
   } else {
     battleSetup[key] = ['side', 'credits', 'commander'].includes(key) ? Number(value) : value;
