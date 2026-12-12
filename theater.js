@@ -29,6 +29,7 @@ function openSpot(g,type,goal,radius=420,domain='land'){
 function station(g,team,type,pos,params={}){
   const domain=type==='dock'?'sea':unitDomain(type,g.teams[team]?.side);
   let p=openSpot(g,type,pos,type==='dock'?685:415,domain);
+  if(!p&&types[type].raid)p=openSpot(g,type,pos,1210,domain);
   if(!p&&g.frame>0&&!types[type].building){
     // Keep reinforcements arriving even when the intended zone is fenced off.
     const cell=g.nav.nearest(pos.x,pos.y,domain);
@@ -90,15 +91,15 @@ function deployBase(g,t){
 }
 function seedTheater(g){
   const {options:o,arena}=g,kind=g.mission?.kind;
-  const survival=o.mode==='survival',coop=survival&&o.format==='teams';
+  const shared=cooperative(o.mode),coop=shared&&o.format==='teams';
   const spawns=landingPositions(o,arena).map(worldPoint);
   const humans=o.humans||[0];
   for(const [id,home] of spawns.entries()){
-    if(survival&&id===3)continue;
+    if(shared&&id===3)continue;
     const alliance=o.format==='teams'?id%2:id;
     const side=o.sides?.[id]??(id%2?1-o.side:o.side);
     const t=newTeam(id,side,alliance,humans.includes(id),home,o);
-    if((survival||kind==='defense')&&id===1)t.raiders=true;
+    if((shared||kind==='defense')&&id===1)t.raiders=true;
     if(o.difficulty==='story'&&t.human)t.credits+=1200;
     g.teams.push(t);
   }
@@ -131,7 +132,8 @@ function seedTheater(g){
     }
   }
   g.crateSites=g.crates.map(point);
-  if(survival){
+  if(o.mode==='raid')startRaid(g,coop);
+  if(o.mode==='survival'){
     g.story.maxWaves=10;g.story.coop=coop;g.story.nextWave=46;
     if(g.arena.islands)for(const t of g.teams)if(!t.raiders)siteAt(g,t,'antiair',175,156);
   }
@@ -331,6 +333,7 @@ function tickObjective(g){
   const s=g.story,player=g.teams[0];
   if(s.kind==='training'){teach(g);return;}
   if(s.kind==='convoy'){convoyTick(g);return;}
+  if(s.kind==='raid'){raidTick(g);return;}
   if(s.kind==='survival'){waveTick(g);return;}
   if(g.mission){
     if(!g.list(0,'hq').length){g.finish(1,'Your headquarters fell.');return;}
@@ -402,6 +405,7 @@ const signal=(g,id)=>Math.floor(g.teams.filter(t=>t.alliance===id).reduce((n,t)=
 
 function objective(g,team=0){
   if(g.options.training)return lessonPlan(g);
+  if(g.options.mode==='raid')return raidGoal(g);
   const s=g.story,t=g.teams[team],sites=s.targets.map(i=>g.get(i)).filter(Boolean);
   const goal=sites.find(u=>u.team!==team)||sites[0],enemy=g.nearestEnemy(team,t.home);
   const centers=g.actors.filter(u=>u.type==='uplink');

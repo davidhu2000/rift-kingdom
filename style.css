@@ -397,3 +397,14 @@ body.film #game main #field{width:100%;height:100%}
   .movie-bottom p{font-size:13px;line-height:1.18}
 }
 @media(max-width:520px){.movie-bottom{height:88px}.movie-title{bottom:123px}}
+
+#raid-hud{position:absolute;right:var(--inset);top:var(--inset);width:clamp(218px,30%,390px);padding:5px 12px 5px 4px;gap:8px;border-right:3px solid var(--boss)}
+#raid-hud canvas{width:60px;height:46px}
+#raid-hud div{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;flex:1;text-align:left}
+#raid-hud small{font-size:12px;color:#f7f8fe}
+#raid-hud strong{font-size:12px;color:var(--boss)}
+#raid-hud span{grid-column:1/-1;background:#060d16;height:6px;display:flex}
+#raid-hud i{width:100%;height:100%;background:var(--boss);box-shadow:0 0 12px var(--boss)}
+#field:has(#radio:not([hidden])) #raid-hud{display:none}
+@media(max-width:800px),(max-height:540px){#raid-hud{width:187px;padding:5px 9px;min-height:38px}#raid-hud canvas{display:none}#raid-hud small{font-size:10px}#raid-hud strong{font-size:11px}}
+@media(max-width:560px){#raid-hud{top:61px;width:155px}#raid-hud small{letter-spacing:.3px;font-size:9px}}

@@ -85,7 +85,7 @@ function failure(text){
 }
 function radio(cue){
   const event=cue.startsWith('update')?'update':'start';
-  const [speaker,line]=game.mission[event];
+  const [speaker,line]=raidComms[cue]||game.mission[event];
   audio.speak(cue,5);
   if(!settings.subtitles)return;
   const box=$('radio');
@@ -387,6 +387,7 @@ function updateHud(force=false){
   const vals={credits:currency(Math.max(0,t.credits)),used:t.demand,supply:t.supply,deployed:t.count,capacity:t.cap,clock:timing(game.time)};
   for(const [key,v] of Object.entries(vals))if($(key).textContent!==String(v))$(key).textContent=v;
   $('power').classList.toggle('overload',!t.online);
+  if(game.story.kind==='raid')updateRaidHud();
   $('speed').querySelector('span').textContent=speed+'×';
   $('objective').querySelector('small').textContent=t.out?'Spectating':task.name;
   $('objective').querySelector('b').textContent=task.label;
@@ -440,4 +441,21 @@ function guideLesson(task){
   if(guideLesson.last!==el){
     guideLesson.last?.classList.remove('guided');guideLesson.last=el;el?.classList.add('guided');
   }
+}
+
+function initRaidHud(){
+  const panel=$('raid-hud');
+  panel.hidden=game.story.kind!=='raid';
+  if(panel.hidden)return;
+  panel.style.setProperty('--boss',game.story.water?'#73f5fa':'#e196ff');
+  panel.innerHTML=unitPicture(raidType(game.arena),0,128,94)+'<div><small>'+raidName(game.arena)+'</small><strong></strong><span><i></i></span></div>';
+  drawAssets(panel);
+  panel.onclick=()=>focusAt(game.get(game.story.boss));
+}
+function updateRaidHud(){
+  const boss=game.get(game.story.boss);
+  if(!boss)return;
+  const panel=$('raid-hud'),health=100*boss.hp/boss.max;
+  panel.querySelector('strong').textContent=boss.immune?'Shielded':Math.ceil(health)+'%';
+  panel.querySelector('i').style.width=health+'%';
 }

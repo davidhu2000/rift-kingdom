@@ -376,3 +376,8 @@
 
 @media(min-width:801px){.setup .map-tile{aspect-ratio:1.43}.setup .map-tile span{font-size:clamp(14px,1.32vw,21px)}}
 @media(max-width:620px){.setup .map-tiles{grid-template-columns:1fr 1fr}.setup .map-tile{aspect-ratio:2.05}}
+
+.mode-picks{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mode-picks button{grid-column:span 2;padding-inline:3px}
+.mode-picks button:nth-child(n+4){grid-column:span 3}
+.parameters p strong{color:var(--gold)}

@@ -37,7 +37,7 @@ function scoutReport(g,t){
 }
 function covertOrders(g,t,units,target){
   const {id,ai}=t;
-  if(t.style!=='spy'||!t.ready.relay||g.story.kind==='survival')return;
+  if(t.style!=='spy'||!t.ready.relay||cooperative(g.story.kind))return;
   if(g.time<ai.spyAt)return;
   const spy=units.find(u=>u.type==='spy'&&active(u)&&!u.order);
   if(!spy){
@@ -249,7 +249,7 @@ function think(g,t){
   ai.think=g.time+1+(id%3)*0.08;
   if(t.raiders||t.out)return;
   const units=g.list(id),settings=modes[t.difficulty];
-  const target=g.nearestEnemy(id,t.home)||closest(t.home,g.actors,u=>g.hostile(id,u.team)&&(u.building||u.type==='builder'))
+  const target=g.story.kind==='raid'?raidGoal(g).target:g.nearestEnemy(id,t.home)||closest(t.home,g.actors,u=>g.hostile(id,u.team)&&(u.building||u.type==='builder'))
     ||(g.story.kind==='survival'?g.teams[1].home:null);
   if(!target)return;
   for(const u of units)if(u.building&&u.hp<u.max*0.72&&t.credits>520)u.repair=true;

@@ -20,10 +20,12 @@ const modes = {
   brutal: { label: 'Brutal', first: 41, period: 36, plan: 7, reserve: 3, size: 9, income: 1.38 },
 };
 
+const cooperative=mode=>mode==='survival'||mode==='raid';
 const rulesets = {
   conquest: ['Conquest', 'Destroy every enemy headquarters. Protect your own.'],
   control: ['Grid control', 'Capture uplinks with engineers. The first alliance to bank 300 signal points wins. Each connected uplink scores one point a second.'],
   elimination: ['Annihilation', 'Remove every enemy base building and mobile constructor. Defenses and neutral sites do not count.'],
+  raid: ['Colossus raid', 'Break two shield pylons and defeat the colossus before overload. Keep an allied headquarters online.'],
   survival: ['Last stand', 'Survive ten escalating waves. Keep at least one allied headquarters online.'],
 };
 
@@ -66,6 +68,10 @@ const types = {
   house: structure('Tenement',112,1480,0,0,0,'Urban cover','Garrison up to six infantry. Rangers fire from the windows. Unload to leave.',{seats:6,range:178,delay:0.8,targets:'any',neutral:true}),
   depot: structure('Depot',130,1950,0,0,0,'Field logistics','Capture with an engineer to restore allied units nearby and extend your build area.',{strategic:true}),
   bridge: structure('Crossing',265,1750,0,0,0,'Bridge','Use a direct attack to break a crossing. Engineers can restore a broken bridge.',{neutral:true}),
+  tidal: structure('Tide Pylon',123,1970,0,0,0,'Shield node','Protects the Tidemother. Destroy both to remove the shield.',{raid:true,targets:'any',range:185,damage:40,delay:1.25}),
+  shard: structure('Crystal Pylon',123,1970,0,0,0,'Shield node','Protects the Hollow Crown. Destroy both to remove the shield.',{raid:true,targets:'any',range:185,damage:40,delay:1.25}),
+  tidemother: troop('Tidemother',null,null,285,12000,0,0,40,'Marine colossus','A floating archive. Its wakes sweep through a line of three zones. Move perpendicular to the warning.',{raid:true,domain:'hover',damage:85,range:264,delay:1.3,splash:65,targets:'any',sight:610}),
+  crown: troop('Hollow Crown',null,null,259,15750,0,0,32,'Crystal colossus','A moving foundry with a volatile core. Leave the violet circles before they burst.',{raid:true,damage:90,range:248,delay:1.24,splash:64,targets:'any',sight:640}),
   ranger: troop('Ranger','Warden','barracks',27,132,110,4,62,'Line infantry','Basic all-purpose squad. Can garrison buildings and engage aircraft.',{infantry:true,range:120,damage:15,delay:0.86,targets:'any'}),
   engineer: troop('Engineer','Mechanic','barracks',27,116,280,6,59,'Field technician','Capture neutral sites or damaged enemy buildings below half health. Repair allied structures and restore bridges.',{infantry:true}),
   spy: troop('Ghost','Shade','barracks',28,105,475,8,86,'Cloaked infiltrator','Enter an enemy facility to steal credits, scout their base and interrupt power. Watch for detectors.',{infantry:true,requires:'relay',stealth:true,sight:285}),

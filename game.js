@@ -33,7 +33,7 @@ function unpackFog(bytes,cells){
 }
 
 function newTeam(id,side,alliance,human,home,opts) {
-  const slot=human||opts.mode==='survival'&&id===1?null:opts.armies?.[id];
+  const slot=human||cooperative(opts.mode)&&id===1?null:opts.armies?.[id];
   const difficulty=slot?.difficulty||opts.difficulty,mode=modes[difficulty];
   const style=slot?.style||'balanced';
   const commander=slot?.captain??side*3+(opts.leaders?.[id]??(id===0?opts.commander:((opts.seed||0)+id)%3));
@@ -147,7 +147,7 @@ class Match {
   }
   visible(u,team=0){
     if(!u||u.inside||u.hp<=0)return false;
-    if(team<0||this.allied(team,u.team)||u.team<0&&u.building)return true;
+    if(team<0||this.allied(team,u.team)||u.team<0&&u.building||types[u.type]?.raid)return true;
     if(team===0&&(this.mission||this.options.training)&&u.building&&(this.story.targets.includes(u.id)||this.story.ports?.includes(u.id)))return true;
     const v=this.vision[team],i=fogIndex(u);
     return !!v.lit[i]&&(!(types[u.type]?.stealth||u.veiled>this.time)||u.reveal>this.time||!!v.detected[i]);

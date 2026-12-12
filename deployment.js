@@ -4,7 +4,7 @@ const deployments={
   from:'skirmish',id:1,
   open(){
     this.from=screenPage;
-    this.id=battleSetup.mode==='survival'?2:1;
+    this.id=cooperative(battleSetup.mode)?2:1;
     renderScreen('armies');
   },
   change(key,value){
@@ -26,11 +26,11 @@ const deployments={
     renderScreen('armies','',true);
   },
   screen(){
-    const o=battleSetup,arena=arenaFor(o),coop=o.mode==='survival',online=this.from==='host';
+    const o=battleSetup,arena=arenaFor(o),coop=cooperative(o.mode),online=this.from==='host';
     const group=o.format==='teams',points=landingPositions(o,arena),first=(o.position||0)%points.length;
     const computer=coop?(group&&!online?[2]:[]):group?[1,2,3]:o.format==='ffa'?[1,2,3]:[1];
     const seat=this.id,army=o.armies?.[seat]||{};
-    const label=i=>i===0?'You':coop&&i===1?'Waves':group&&i===2?'Ally':group?'Rival '+(i===1?1:2):'Rival '+i;
+    const label=i=>i===0?'You':coop&&i===1?(o.mode==='raid'?'Colossus':'Waves'):group&&i===2?'Ally':group?'Rival '+(i===1?1:2):'Rival '+i;
     const pins=points.map(([x,y],i)=>coop&&i===3?'':`<button data-choose="position" data-value="${first^i}" aria-label="Start at ${label(i)} position"
       style="left:${x/15.36}%;top:${y/10.24}%;--pin:${!i?'#72dfff':group&&i===2?'#8cfeb1':'#ff8565'}" aria-pressed="${!i}">
       ${icon(i===0?'star':coop&&i===1?'attack':'location')}<b>${label(i)}</b></button>`).join('');
@@ -60,6 +60,8 @@ const deployments={
         <div><small>Difficulty</small>${choose('difficulty',{auto:'Match',...diffOptions},army.difficulty||'auto')}</div>
         <div><small>Strategy</small>${choose('style',plans,style)}</div>
         <p>${doctrines[style][1]}</p>`:
+        o.mode==='raid'?`<div class="cap"><b>${raidName(arena)}</b><small>Colossus raid</small></div>
+        ${unitPicture(raidType(arena),0,710,390)}<p>${raidInfo(arena)}</p>`:
         `<div class="cap"><b>Last stand</b><small>Ten waves</small></div>
         ${figure('mission 6',750,350)}
         <p>Waves arrive from the marked position. Choose your deployment, then set the wave difficulty under Match rules.</p>`}

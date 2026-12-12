@@ -7,7 +7,7 @@ const ui={selected:new Set(),groups:new Map(),hover:null,pointer:null,box:null,t
 const playing=()=>!!game&&!intro&&shell.hidden;
 const selected=()=>[...ui.selected].map(id=>game.get(id)).filter(u=>u&&u.hp>0&&!u.inside);
 const compact=()=>matchMedia('(max-width:800px),(max-height:540px)').matches;
-const titleFor=g=>g.options.training?'Training':g.mission?.name||g.arena.name+' · '+rulesets[g.options.mode][0];
+const titleFor=g=>g.options.training?'Training':g.mission?.name||g.arena.name+' · '+(g.story.kind==='raid'?raidName(g.arena):rulesets[g.options.mode][0]);
 
 function latestSave(){
   const slot=recall('resume',null);
@@ -97,7 +97,7 @@ function endGame(){
   if(!replay)storeDebrief();
   renderScreen('debrief');
   audio.stopVoice();audio.play(won?'victory':'defeat');
-  audio.speak(game.options.training?'trainingClear':won&&game.mission?'end'+game.options.mission:won?'win':'defeat',5);
+  audio.speak(game.options.training?'trainingClear':game.story.kind==='raid'?(won?'raidWin':'raidLoss'):won&&game.mission?'end'+game.options.mission:won?'win':'defeat',5);
 }
 function mainMenu(){
   if(settings.autosave)saveSlot('auto',true);
@@ -147,9 +147,10 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   ui.selected=new Set(saved?.selection||game.list(seat,'vanguard').map(u=>u.id));
   $('map-name').textContent=game.arena.name;
   if(playback)updateReplayBar();
-  initFieldReport();
+  initFieldReport();initRaidHud();
   tab('base',false);renderGroups();updateHud(true);
   if(game.options.training)audio.speak('school'+game.story.lesson,5);
+  else if(game.story.kind==='raid'&&!saved&&!playback)radio(game.story.water?'tideStart':'crownStart');
   else if(game.mission&&!saved&&!playback&&settings.cinematics&&settings.motion&&!options.seed)openSequence();
   else if(!saved&&game.mission)radio('start'+game.options.mission);
   else if(!saved)audio.speak('ready');

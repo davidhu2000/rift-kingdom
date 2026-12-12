@@ -7,7 +7,7 @@ const net={
   active:false,room:null,port:null,id:randomCode(16),hostId:null,players:[],options:null,mySide:null,
   get owner(){return this.hostId===this.id;},
   get invite(){return localFile?this.room:(this.origin||location.origin)+'/#join='+this.room;},
-  get size(){return this.options.mode==='survival'||this.options.format==='duel'?2:4;},
+  get size(){return cooperative(this.options.mode)||this.options.format==='duel'?2:4;},
   get name(){return ($('nickname')?.value||recall('nickname','Commander')).trim().slice(0,20)||'Commander';},
   join(){
     const code=$('room-code').value.trim().toUpperCase();

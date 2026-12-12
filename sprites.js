@@ -127,7 +127,7 @@ const assetFiles = {
   specialists:'assets/specialists.png',effects:'assets/effects.png',
   props:'assets/props.png',ground:'assets/ground.png',
   frontier:'assets/frontier.png',cast:'assets/cast.png',union:'assets/union.png',directorate:'assets/directorate.png',
-  atoll:'assets/atoll.png',hollow:'assets/hollow.png',
+  raid:'assets/raid.png',atoll:'assets/atoll.png',hollow:'assets/hollow.png',
   valley:'assets/valley.png',basin:'assets/basin.png',junction:'assets/junction.png',sound:'assets/sound.png',frost:'assets/frost.png',caldera:'assets/caldera.png',
   buildings:'assets/structures.png',units:'assets/units.png',ember:'assets/ember.png',legion:'assets/legion.png',
   industry:'assets/infrastructure.png',blue:'assets/vanguard.png',red:'assets/furnace.png',
@@ -170,6 +170,9 @@ async function loadArt(){
     [0,310,314,314],[315,310,312,309],[628,318,306,293],[937,314,317,295],
   ]);
   for(const side of [0,1]){
+    atlas(side,pictures.raid,['tidemother','crown','tidal','shard'],[
+      [0,0,766,475],[787,0,736,489],[178,500,429,514],[925,501,465,506],
+    ]);
     atlas(side,pictures.specialists,['prism','rig','mirage','gate','aegir','leech','manta','forge'],[
       [6,20,432,405],[457,13,420,416],[888,42,397,350],[1317,9,452,418],
       [1,457,449,399],[451,454,427,407],[883,444,433,400],[1320,441,454,420],
@@ -201,6 +204,7 @@ async function loadArt(){
     [12,367,344,345],[365,366,355,354],[730,370,353,347],[1090,361,353,352],
     [8,725,347,353],[370,730,348,347],[739,736,337,335],[1094,727,346,347],
   ]);
+  delete pictures.raid;
   delete pictures.props;delete pictures.ground;delete pictures.specialists;delete pictures.effects;
   $('horizon').replaceChildren(pictures.frontier);
   for(const name of ['buildings','units','ember','legion','industry','blue','red'])delete pictures[name];

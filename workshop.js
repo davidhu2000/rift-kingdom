@@ -129,7 +129,7 @@ const workshop={
       if(!remember('layouts',[m,...shelf].slice(0,16)))toast('Storage unavailable. Export a copy to keep this layout.');
       battleSetup.layout=structuredClone(m);battleSetup.map=m.map;
       if(m.starts.length!==launchSlots(battleSetup.format))battleSetup.format=m.starts.length===4?'teams':'duel';
-      if(this.back==='host'&&battleSetup.mode==='survival'&&m.starts.length===2)battleSetup.mode='conquest';
+      if(this.back==='host'&&cooperative(battleSetup.mode)&&m.starts.length===2)battleSetup.mode='conquest';
       remember('skirmish',battleSetup);this.leave();return;
     }
     if(key==='mirror'||key==='limits'){

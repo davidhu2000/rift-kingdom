@@ -126,6 +126,7 @@ function giveOrder(g,units,action,p=null,target=null,shift=false,bearing=null) {
       continue;
     }
     if(!fieldOrders.includes(mode))continue;
+    if(mode==='attack'&&target?.immune&&types[target.type]?.raid){reason='Destroy both shield pylons first';continue;}
     if(mode==='attack'&&(!target?.type||!validTarget(g,u,target,true))){
       if(target&&g.hostile(u.team,target.team)&&types[u.type].heal)mode='attackMove';
       else {reason='Select a valid enemy target';continue;}
@@ -359,12 +360,12 @@ function canShoot(u){
   return d.damage||d.heal||d.seats&&u.building&&carrying(u);
 }
 function validTarget(g,u,v,direct=false){
-  if(!v||v===u||v.inside||v.hp<=0||v.broken||!canShoot(u))return false;
+  if(!v||v===u||v.inside||v.hp<=0||v.immune||v.broken||!canShoot(u))return false;
   const d=types[u.type];
   if(d.heal)return !d.areaRepair&&g.allied(u.team,v.team)&&!v.building&&v.hp<v.max;
   if(v.type==='bridge')return direct&&d.targets!=='air'&&d.targets!=='sea';
   if(!g.hostile(u.team,v.team)||(!direct&&v.type==='wall'&&u.order?.mode!=='attackMove'))return false;
-  if(d.targets==='sea')return v.domain==='sea'||v.type==='dock';
+  if(d.targets==='sea')return v.domain==='sea'||v.type==='dock'||v.type==='tidemother';
   if(d.targets==='air')return v.domain==='air';
   return v.domain!=='air'||d.targets==='any';
 }
@@ -449,7 +450,7 @@ function hurt(g,v,amount,team,source){
   if(v.type==='wall')return;
   g.teams[team].kills++;
   const a=g.get(source);
-  if(a&&!a.building){
+  if(a&&!a.building&&!types[a.type].raid){
     a.kills++;
     if([2,5,9].includes(a.kills)&&a.rank<3){
       a.rank++;
@@ -500,15 +501,19 @@ function updateShots(g,dt){
   g.shots=g.shots.filter(s=>s.time<s.travel);
   for(const h of g.hazards){
     if(h.until>g.time)continue;
-    g.effect('surge',h,{side:h.side,radius:h.radius});
+    g.effect('surge',h,{side:h.side,radius:h.radius,raid:h.raid});
     if(h.team===0&&g.story.kind==='collapse'&&near(h,g.story.vent,180)&&g.story.targets.every(id=>g.get(id)?.team===0))
       g.story.collapsed=true;
     for(const v of g.nearby(h,h.radius)){
       if(!g.hostile(h.team,v.team))continue;
       const factor=1-0.5*dist(h,v)/h.radius;
+      if(h.raid){
+        hurt(g,v,(v.building?132:205+48*h.raid)*factor,h.team,g.story.boss);
+        continue;
+      }
       hurt(g,v,(h.side?1340:1020)*factor,h.team,0);
       if(h.side){v.burning=g.time+12;v.burnTeam=h.team;}
-      else v.disabled=g.time+16;
+      else if(!types[v.type].raid)v.disabled=g.time+16;
     }
   }
   g.hazards=g.hazards.filter(h=>h.until>g.time);
@@ -629,13 +634,13 @@ function separate(g,dt){
 }
 function collectCrates(g){
   for(const c of g.crates){
-    const u=g.nearby(c,48).find(v=>v.team>=0&&!v.building&&v.domain!=='air'&&active(v));
+    const u=g.nearby(c,48).find(v=>v.team>=0&&!v.building&&!types[v.type].raid&&v.domain!=='air'&&active(v));
     if(!u)continue;
     let text;
     if(c.perk===0){
       g.teams[u.team].credits+=750;text='+750 credits';
     }else if(c.perk===1){
-      for(const a of g.nearby(u,175))if(!a.building&&g.allied(u.team,a.team)){a.hp=a.max;a.shield=a.barrier;}
+      for(const a of g.nearby(u,175))if(!a.building&&!types[a.type].raid&&g.allied(u.team,a.team)){a.hp=a.max;a.shield=a.barrier;}
       text='Field repairs';
     }else{
       u.rank=Math.min(3,u.rank+1);u.hp=u.max;text='Field promotion';

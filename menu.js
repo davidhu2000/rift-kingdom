@@ -107,7 +107,7 @@ function commanderPicker(side,slot,choice='commander'){
     '<div class="trait">'+unitPicture(type,side,135,107)+'<p><b>'+unit.name+'</b> · '+perk+' '+unit.desc.split('. ')[0]+'.</p></div></div>';
 }
 function setupScreen(online=false){
-  const o=battleSetup,survival=o.mode==='survival';
+  const o=battleSetup,survival=cooperative(o.mode);
   const formats=online?(survival?{teams:'Co-op'}:{duel:'1 vs 1',teams:'2 vs 2',ffa:'Free-for-all'}):
     (survival?{duel:'Solo',teams:'With ally'}:{duel:'1 vs 1',teams:'2 vs 2',ffa:'Free-for-all'});
   if(!Object.hasOwn(formats,o.format))o.format=Object.keys(formats)[0];
@@ -124,8 +124,8 @@ function setupScreen(online=false){
       </section>
       <section class="parameters">
         <div class="cap"><b>Match rules</b><div class="map-tools">${go('armies','Army setup','army')}</div></div>
-        ${segments('mode',{conquest:'Conquest',control:'Grid control',elimination:'Annihilation',survival:'Last stand'},o.mode,'mode-picks')}
-        <p>${rulesets[o.mode][1]}</p>
+        ${segments('mode',{conquest:'Conquest',control:'Grid control',elimination:'Annihilation',survival:'Last stand',raid:'Colossus raid'},o.mode,'mode-picks')}
+        <p>${o.mode==='raid'?'<strong>'+raidName(arena)+'</strong> · ':''}${rulesets[o.mode][1]}</p>
         <div><small>Armies</small>${segments('format',formats,o.format)}</div>
         <div><small>AI difficulty</small>${segments('difficulty',diffOptions,o.difficulty)}</div>
         <div><small>Opening forces</small>${segments('start',{outpost:'Outpost',base:'Base',fortress:'Fortress'},o.start)}</div>
@@ -185,7 +185,7 @@ function manualScreen(){
     body='<div class="lessons">'+lessons.map(([type,title,text])=>'<article>'+unitPicture(type,0)+'<div><b>'+title+'</b><p>'+text+'</p></div></article>').join('')+'</div>';
   }
   if(manualTab==='roster'||manualTab==='research'){
-    const tech=manualTab==='research',catalog=tech?[...techs,...Object.keys(powers)]:['hq',...structures,...troops,'uplink','pump','house','depot'].filter(k=>inRoster(k,bookSide));
+    const tech=manualTab==='research',catalog=tech?[...techs,...Object.keys(powers)]:['hq',...structures,...troops,'uplink','pump','house','depot','tidemother','crown','tidal','shard'].filter(k=>inRoster(k,bookSide));
     if(!catalog.includes(bookEntry))bookEntry=catalog[0];
     const d=types[bookEntry]||powers[bookEntry],side=bookSide,perk=!types[bookEntry];
     const values={
