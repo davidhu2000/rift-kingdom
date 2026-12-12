@@ -21,7 +21,7 @@ const layoutDefaults = (map, n) => {
 };
 const fileLimit = 32768;
 function parseLayout(text) {
-  const invalid = 'Choose a Riftline map exported from the workshop.';
+  const invalid = 'Choose a Rift Kingdom map exported from the workshop.';
   if (text.length > fileLimit) throw Error(invalid);
   let raw;
   try {
@@ -217,7 +217,7 @@ const workshop = {
         const a = document.createElement('a');
         const href = URL.createObjectURL(new Blob([this.snapshot()], { type: 'application/json' }));
         a.href = href;
-        a.download = (m.name.replace(/[^a-z0-9]+/gi, '-') || 'Riftline') + '.riftline.json';
+        a.download = (m.name.replace(/[^a-z0-9]+/gi, '-') || 'Rift Kingdom') + '.riftline.json';
         a.click();
         setTimeout(() => URL.revokeObjectURL(href), 1500);
         return;

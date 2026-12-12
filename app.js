@@ -108,7 +108,10 @@ function storeDebrief() {
       difficulty: levels[best],
       bonus: prev?.bonus || game.result.bonus,
     };
-    if (mission % 4 !== 3) remember('mission', mission + 1);
+    if (mission + 1 < missions.length) {
+      selectedMission = mission + 1;
+      remember('mission', selectedMission);
+    }
   }
   if (win) awardHonors();
   remember('profile', profile);
@@ -229,7 +232,7 @@ function mainMenu() {
   replay = null;
   seat = 0;
   $('game').hidden = true;
-  document.title = 'Riftline · The Fracture War';
+  document.title = 'Rift Kingdom';
   document.body.classList.remove('film');
   renderScreen('main');
 }
@@ -271,7 +274,7 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
   lastSave = game.time;
   radioUntil = 0;
   lastEvent = null;
-  document.title = titleFor(game) + ' · Riftline';
+  document.title = titleFor(game) + ' · Rift Kingdom';
   document.body.classList.remove('film');
   $('game').hidden = false;
   $('game').style.setProperty('--team', armyColor(game, seat, seat));

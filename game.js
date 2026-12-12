@@ -20,6 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
+  rulesVersion: 4,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -478,7 +479,7 @@ class Match {
       d = types[u.type];
     const speed = t.online ? 1 : 0.36;
     if (u.progress < 1) {
-      const v = Math.min(1 - u.progress, (dt * speed * (t.commander === 1 ? 1.25 : 1)) / d.time);
+      const v = Math.min(1 - u.progress, (dt * speed * (t.commander === 0 ? 1.25 : 1)) / d.time);
       u.progress += v;
       u.hp = Math.min(u.max, u.hp + u.max * 0.82 * v);
       if (u.progress >= 1) {
@@ -604,7 +605,7 @@ class Match {
     for (const [key, p] of Object.entries(powers)) {
       if (!this.powerOnline(t, key)) continue;
       const charge = t.powers[key] ?? (key === 'scan' ? p.cooldown : 0);
-      t.powers[key] = Math.min(p.cooldown, charge + dt * (key === 'scan' && t.commander === 0 ? 1.5 : 1));
+      t.powers[key] = Math.min(p.cooldown, charge + dt * (key === 'scan' && t.commander === 1 ? 1.5 : 1));
       if (key === 'strike' && charge < p.cooldown && t.powers[key] >= p.cooldown)
         this.message(t.id, 'charged', displayName(p, t.side) + ' ready', t.home);
     }

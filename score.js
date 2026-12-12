@@ -1,98 +1,92 @@
 'use strict';
 
-// The four themes share a sixteen-step clock. Each eight-bar phrase has a
-// different arrangement, leaving room for field audio between the big sections.
+// One sixteenth-note clock. Each melody entry gives the onset, MIDI note,
+// length and optional approach in semitones. Hu's D–A–G–F–D opens the score.
+// prettier-ignore
 const score = [
   {
-    name: 'Under the Surface',
-    bpm: 82,
-    tonic: 38,
-    roots: [0, -4, -7, -2, 0, 3, -4, -5],
-    pulse: [0, 7, 12, 14, 15, 19, 14, 12],
+    name: 'Jade Sky',
+    bpm: 78,
+    roots: [38, 34, 41, 36, 31, 38, 36, 38],
+    strings: [[0, 0], [6, 1], [10, 2], [14, 1]],
     melody: [
-      [0, 24, 6],
-      [7, 31, 4],
-      [12, 29, 3],
-      [18, 26, 5],
-      [24, 24, 8],
-      [36, 19, 6],
-      [43, 24, 4],
-      [48, 22, 10],
+      [0, 62, 5], [6, 69, 8, -2], [16, 67, 4], [21, 65, 3], [24, 62, 7],
+      [34, 65, 4], [39, 69, 3], [42, 72, 8, -2], [52, 67, 5], [58, 64, 4],
+      [64, 62, 6, -1], [71, 67, 2], [74, 69, 5], [80, 74, 9, -2], [90, 72, 3],
+      [96, 67, 7], [104, 64, 3], [108, 65, 3, 2], [112, 62, 11],
     ],
   },
   {
-    name: 'Slipstream',
-    bpm: 117,
-    tonic: 38,
-    roots: [0, 0, -4, -2, 5, 3, -5, -2],
-    pulse: [0, 7, 12, 7, 10, 12, 15, 7],
+    name: 'Shanhe',
+    bpm: 104,
+    roots: [43, 40, 36, 43, 45, 36, 38, 43],
+    strings: [[0, 0], [3, 1], [6, 2], [10, 3], [12, 2], [15, 1]],
     melody: [
-      [0, 24, 5],
-      [6, 27, 2],
-      [8, 31, 7],
-      [16, 34, 4],
-      [20, 31, 3],
-      [24, 29, 5],
-      [30, 27, 5],
-      [38, 24, 4],
-      [44, 19, 3],
-      [48, 22, 7],
-      [56, 26, 3],
-      [60, 22, 3],
+      [0, 67, 4], [6, 74, 5, -2], [12, 72, 4], [17, 71, 3], [20, 67, 6],
+      [28, 64, 3], [32, 67, 4], [38, 69, 3], [42, 76, 5, -2], [48, 74, 10],
+      [64, 69, 4], [70, 72, 4, -1], [76, 76, 6], [84, 74, 3], [87, 72, 5],
+      [96, 69, 3], [100, 67, 3], [104, 62, 7, 2], [112, 67, 9], [124, 64, 2],
     ],
   },
   {
-    name: 'Black Foundry',
-    bpm: 128,
-    tonic: 33,
-    roots: [0, 0, 3, 5, 0, 0, -4, -5],
-    pulse: [0, 0, 7, 0, 12, 7, 0, 3],
+    name: 'Meridian',
+    bpm: 114,
+    roots: [33, 33, 41, 38, 33, 36, 31, 33],
+    strings: [[0, 0], [4, 2], [7, 0], [10, 1], [14, 3]],
     melody: [
-      [0, 12, 5],
-      [6, 12, 2],
-      [8, 19, 3],
-      [11, 24, 4],
-      [18, 15, 3],
-      [22, 14, 3],
-      [28, 12, 4],
-      [32, 15, 6],
-      [39, 22, 2],
-      [42, 19, 4],
-      [48, 17, 6],
-      [56, 12, 3],
-      [60, 19, 3],
+      [0, 57, 7], [10, 64, 4, -1], [14, 60, 4], [22, 57, 7],
+      [32, 65, 6, -1], [39, 64, 3], [44, 60, 3], [48, 62, 9, 2], [60, 57, 3],
+      [64, 57, 3], [68, 60, 4], [74, 64, 5, -2], [80, 67, 6], [87, 64, 3],
+      [92, 62, 9], [103, 55, 5], [110, 60, 2], [112, 57, 12, -1],
     ],
   },
   {
-    name: 'Overload',
-    bpm: 142,
-    tonic: 35,
-    roots: [0, -2, -4, 3, 0, -2, 5, -5],
-    pulse: [0, 7, 10, 12, 0, 12, 19, 17],
+    name: 'Eclipse',
+    bpm: 134,
+    roots: [38, 38, 36, 34, 31, 38, 33, 38],
+    strings: [[0, 0], [3, 1], [6, 2], [8, 1], [11, 3], [14, 2]],
     melody: [
-      [0, 24, 3],
-      [3, 31, 3],
-      [6, 34, 2],
-      [8, 36, 6],
-      [14, 38, 5],
-      [22, 34, 5],
-      [28, 29, 3],
-      [32, 27, 5],
-      [38, 31, 5],
-      [44, 24, 3],
-      [48, 26, 4],
-      [54, 31, 3],
-      [60, 22, 3],
+      [0, 62, 4], [6, 69, 3], [10, 67, 3], [14, 65, 2], [16, 62, 8],
+      [26, 57, 4], [32, 60, 6], [38, 67, 4], [42, 72, 6, -2], [48, 70, 9],
+      [58, 69, 3], [64, 67, 4], [70, 62, 4], [74, 67, 5], [80, 69, 7],
+      [88, 74, 4, -2], [94, 72, 5], [102, 69, 6], [108, 64, 3], [112, 62, 10],
+    ],
+  },
+  {
+    name: 'Star Chart',
+    bpm: 72,
+    roots: [38, 41, 31, 36, 38, 34, 36, 38],
+    strings: [[0, 1], [9, 0], [14, 2]],
+    melody: [
+      [0, 50, 8], [10, 57, 5, -2], [20, 60, 7], [30, 57, 2],
+      [32, 55, 8], [42, 53, 4, 2], [50, 52, 7], [60, 48, 3],
+      [64, 50, 8], [74, 57, 5], [82, 62, 7, -2], [94, 58, 2],
+      [96, 55, 8], [106, 52, 4], [112, 50, 12],
     ],
   },
 ];
 
+// Open voicings with common tones between adjacent chords.
+const chordVoicings = {
+  31: [50, 55, 57, 62],
+  33: [52, 57, 60, 64],
+  34: [53, 58, 62, 65],
+  36: [52, 55, 60, 67],
+  38: [50, 57, 62, 65],
+  40: [52, 59, 62, 67],
+  41: [53, 57, 60, 67],
+  43: [55, 59, 62, 69],
+  45: [52, 57, 60, 64],
+};
+
 function instruments(ctx) {
   const timbres = {
-    glass: [1, 0.08, 0.32, 0.018, 0.02, 0.09, 0.04, 0.008, 0.055],
-    brass: [1, 0.75, 0.57, 0.43, 0.2, 0.24, 0.1, 0.13, 0.1, 0.06, 0.04, 0.025, 0.01],
-    wire: [1, 0.17, 0.59, 0.12, 0.34, 0.055, 0.19, 0.07, 0.16, 0.05, 0.09, 0.045, 0.05, 0.025, 0.009],
-    choir: [1, 0.27, 0.16, 0.19, 0.22, 0.33, 0.11, 0.065, 0.041, 0.03, 0.024, 0.019, 0.011],
+    jade: [1, 0.08, 0.32, 0.018, 0.02, 0.09, 0.04, 0.008, 0.055],
+    qin: [1, 0.66, 0.16, 0.31, 0.28, 0.045, 0.12, 0.14, 0.024, 0.052, 0.074, 0.015, 0.027],
+    dizi: [1, 0.36, 0.048, 0.14, 0.11, 0.025, 0.071, 0.026, 0.034, 0.018],
+    bow: [1, 0.49, 0.52, 0.27, 0.31, 0.22, 0.11, 0.23, 0.14, 0.05, 0.08, 0.024, 0.021],
+    gu: [1, 0.46, 0.13, 0.05, 0.015],
+    haze: [1, 0.27, 0.16, 0.19, 0.22, 0.33, 0.11, 0.065, 0.041, 0.03, 0.024, 0.019, 0.011],
   };
   const table = {};
   for (const [name, peaks] of Object.entries(timbres)) {
@@ -101,92 +95,104 @@ function instruments(ctx) {
   return table;
 }
 
+const frequency = pitch => 440 * 2 ** ((pitch - 69) / 12);
+
 function playPhrase(mix, song, index, when, step) {
   const n = index % 16,
-    bar = Math.floor(index / 16) % 64,
-    section = bar >> 3;
-  const menu = mix.track === 0,
-    industrial = mix.track === 2,
-    raid = mix.track === 3;
-  const action = raid || (!menu && mix.combat > 0);
-  const drums = action || (menu ? [2, 3, 5, 6].includes(section) : section !== 4);
-  const breakdown = !action && (section === 4 || (section === 7 && bar % 8 >= 4));
-  const theme = action || [1, 3, 5, 6].includes(section) || (menu && section === 0);
-  const change = section === 2 || section === 5;
-  const degree = song.roots[(bar + (change ? 4 : 0)) % 8],
-    root = song.tonic + degree;
-  const third = [0, 5, -5, -7].includes(degree) ? 3 : 4;
-  const note = (pitch, beats, v, wave = 'triangle', cut = 0, rise = 0.008, pan = 0, delay = 0) => {
-    const hz = 440 * 2 ** ((pitch - 69) / 12);
-    mix.note(wave, hz, hz, beats * step, v, when + delay, cut, rise, true, pan);
-  };
-  const drum = (freq, d, v, delay = 0, pan = 0) => mix.note('noise', 1, 1, d, v, when + delay, freq, 0.003, true, pan);
-  if (!n) {
-    const chord = [0, 7, 12 + third, 26];
-    chord.forEach((interval, i) => {
-      const channel = i % 2 ? 0.63 : -0.63;
-      note(root + interval, 20, 0.061 - i * 0.007, 'choir', 610 + i * 185, step * 2.3, channel);
-      note(root + interval + 0.065, 19, 0.038 - i * 0.005, 'wire', 500 + i * 172, step * 2.7, -channel);
-    });
-    note(root - 12, 19, 0.21, 'sine', 0, 0.12);
-    if (bar % 8 === 0) {
-      drum(6100, 2.3, 0.108, 0, -0.36);
-      drum(7500, 2.5, 0.08, 0.036, 0.36);
-      mix.note('sine', 105, 32, 1.9, 0.31, when, 0, 0.025, true);
+    bar = Math.floor(index / 16) % 8,
+    section = Math.floor(index / 128) % 8;
+  const chart = mix.track === 4,
+    home = mix.track === 0,
+    meridian = mix.track === 2,
+    field = !chart && !home;
+  // Let the drum line swell into a fight and settle over the next few measures.
+  const target = mix.track === 3 || (field && mix.combat > 0) ? 1 : 0;
+  mix.intensity += clamp(target - mix.intensity, -step / 4, step);
+  const tension = mix.intensity;
+  const sparse = tension === 0 && (section === 4 || (section === 7 && bar >= 4));
+  const root = song.roots[bar],
+    chord = chordVoicings[root];
+  const note = (shape, pitch, length, level, cutoff, pan, attack = 0.005, offset = 0, bend = 0) =>
+    mix.note(
+      shape,
+      frequency(pitch + bend),
+      frequency(pitch),
+      length * step,
+      level,
+      when + offset,
+      cutoff,
+      attack,
+      true,
+      pan
+    );
+  const noise = (cut, duration, level, pan, delay = 0, rise = 0.004) =>
+    mix.note('noise', 1, 1, duration, level, when + delay, cut, rise, true, pan);
+
+  if (n === 0) {
+    note('haze', root, 19, 0.13, 490, 0, 0.24);
+    note('sine', root - 12, 19, 0.18, 0, 0, 0.05);
+    for (const i of [0, 2, 3]) {
+      const pan = i === 2 ? -0.56 : 0.56;
+      note('haze', chord[i], 20, 0.06 - i * 0.007, 940 + i * 180, pan, 2.4 * step);
+      if (!sparse) note('triangle', chord[i] + 0.065, 19, 0.037, 1100, -pan, 3 * step);
     }
-    if (!menu && theme) {
-      note(root + 12, 10, 0.1, 'brass', 690, 0.12, -0.34);
-      note(root + 19, 8, 0.065, 'wire', 1060, 0.14, 0.36);
-    }
-  }
-  if (!breakdown && (n % 4 === 0 || (drums && [3, 10, industrial ? 7 : 14].includes(n)))) {
-    note(root, drums ? 2.9 : 5, drums ? 0.18 : 0.094, industrial ? 'wire' : 'triangle', industrial ? 416 : 620);
-    if (drums) note(root + 7, 2, 0.057, 'sawtooth', 430);
-  }
-  if (!(n % 2) && (!theme || n < 9) && (!breakdown || n % 8 === 0)) {
-    let v = song.pulse[(n / 2 + (bar % 4) * 3) % 8];
-    if (v === 15 || v === 3) v += third - 3;
-    note(root + v + (drums ? 12 : 24), 4.2, theme ? 0.044 : 0.066, 'triangle', 1800, 0.012, Math.sin(index * 4) * 0.55);
-    note(root + v + 24, 2.5, 0.013, 'glass', 2150, 0.005, 0.41);
-  }
-  if (theme) {
-    const lead = song.melody.find(([beat]) => beat === index % 64);
-    if (lead) {
-      const [, offset, len] = lead;
-      const pitch = song.tonic + offset + (section === 6 && !raid ? 12 : 0);
-      note(
-        pitch,
-        len + 1,
-        menu ? 0.074 : 0.094,
-        menu ? 'glass' : industrial ? 'brass' : 'wire',
-        menu ? 2220 : 1510,
-        0.035,
-        -0.19
-      );
-      note(pitch + 0.072, len + 0.82, 0.061, industrial ? 'wire' : 'choir', 1240, 0.048, 0.29, 0.019);
+    if (!bar) {
+      // A bell with a slightly inharmonic overtone marks the orbit.
+      note('jade', chord[2] + 12, 16, 0.05, 3200, -0.45);
+      note('sine', chord[2] + 31.4, 9, 0.014, 0, 0.49);
+      noise(4800, 2.3, 0.063, 0.38, 0, 0.28);
     }
   }
-  if (!drums) return;
-  if (n === 0 || n === 8 || n === 6 || (action && [3, 10, 11, 14].includes(n))) {
-    mix.note('sine', 167, 38, 0.43, 0.37, when, 0, 0.003, true);
-    drum(180, 0.27, 0.27);
-    drum(3200, 0.078, 0.056);
+
+  // Stagger the thumb and fingers across opposite sides of the stereo field.
+  const pluck = song.strings.find(([beat]) => beat === n);
+  if (pluck && (!sparse || n === 0)) {
+    const voice = pluck[1],
+      pitch = chord[voice] + (chart || section === 2 ? 12 : 0),
+      pan = voice % 2 ? 0.37 : -0.47;
+    note('qin', pitch, 6, n ? 0.082 : 0.12, 3200, pan);
+    if (n === 0 || n === 10) note('jade', pitch + 12, 3.2, 0.028, 3800, -pan, 0.004, 0.026);
+  }
+  if (!sparse && (bar === 3 || bar === 7) && n === 14 && section % 2 === 1) {
+    chord.forEach((p, i) => note('qin', p + 12, 4, 0.056, 2900, 0.58 - i * 0.34, 0.003, i * step * 0.33));
+  }
+
+  const lead = song.melody.find(([beat]) => beat === index % 128);
+  if (lead && !sparse && (section !== 2 || bar >= 4)) {
+    const [, pitch, len, bend = 0] = lead;
+    const bowed = meridian || bar >= 4 !== (section % 2 === 1);
+    if (chart || section === 5) {
+      note('qin', pitch, len + 2, 0.18, 2900, -0.12, 0.006, 0, bend);
+      note('jade', pitch + 12, len, 0.041, 2700, 0.45, 0.005, 0.032);
+    } else if (bowed) {
+      note('bow', pitch, len + 1, 0.12, 1940, 0.21, 0.061, 0, bend);
+      note('haze', pitch - 12.04, len + 1, 0.059, 780, -0.26, 0.074);
+    } else {
+      note('dizi', pitch, len + 1, 0.099, 3200, -0.13, 0.035, 0, bend);
+      noise(3100, len * step, 0.043, -0.13, 0, 0.021);
+    }
+  }
+  if (chart || (home && ![2, 3, 5, 6].includes(section)) || sparse) return;
+  if (n % 4 === 0 || (tension && [3, 10, 14].includes(n))) {
+    const pulse = n % 4 === 0 ? 0.11 : tension * 0.12;
+    note(meridian ? 'sawtooth' : 'triangle', root, 4, pulse, meridian ? 285 : 510, 0);
+  }
+  // Two hide drums answer in unequal groups. The quieter strokes fill in first.
+  const main = n === 0 || n === 8,
+    reply = n === 6 || n === 12;
+  if (main || reply || (tension && [3, 10, 11, 14].includes(n))) {
+    const level = main ? 0.22 + 0.15 * tension : reply ? 0.13 + 0.14 * tension : 0.21 * tension;
+    const hz = main ? 58 : n % 2 ? 105 : 86,
+      pan = main ? -0.16 : 0.27;
+    mix.note('gu', hz * 2.1, hz, 0.46, level, when, 0, 0.004, true, pan);
+    noise(hz * 4, 0.32, level * 0.9, pan);
+    noise(2800, 0.068, level * 0.29, pan);
   }
   if (n === 4 || n === 12) {
-    drum(1640, 0.28, 0.2);
-    drum(450, 0.34, 0.16, 0.019);
-    note(51, 2.3, 0.099);
+    note('qin', meridian ? 50 : 57, 1.7, 0.087, 2150, -0.27);
+    noise(1400, 0.2, 0.091 + tension * 0.14, 0.12);
   }
-  if (n % 2 || action) drum(8300, n % 4 === 3 ? 0.17 : 0.068, 0.033, 0, ((n % 3) - 1) * 0.39);
-  if ((industrial || action || bar % 4 === 3) && [0, 3, 8, 10, 14].includes(n)) {
-    note(root + 12, 2, 0.055, 'sawtooth', 1240, 0.009, -0.42);
-    note(root + 19, 1.9, 0.043, 'sawtooth', 1160, 0.01, 0.32);
-  }
-  if (bar % 8 === 7 && [7, 10, 12, 13, 14, 15].includes(n)) {
-    const pitch = 180 - n * 4.5;
-    mix.note('sine', pitch, pitch * 0.5, 0.48, 0.24, when, 0, 0.004, true, n / 11 - 0.98);
-    drum(360, 0.31, 0.13);
-  }
+  if (tension && n % 2) noise(6000, n === 15 ? 0.16 : 0.074, 0.048 * tension, ((n % 3) - 1) * 0.41);
 }
 
 // Weather and vehicle texture live on their own gain bus. Only sounds inside
@@ -201,6 +207,21 @@ function sceneSound(mix, g, view) {
     const pan = Math.random() * 1.5 - 0.75;
     mix.nextScene = now + 1.7 + Math.random() * 0.72;
     wind(210 + Math.random() * 100, 4.5, 0.095, pan, 1.38);
+    // The same impeller sound returns at the wells after the Yunxi mission.
+    const filling =
+      g.story.kind === 'capture' && g.story.held && !g.get(g.story.bridge)?.broken && !gridIssue(g.teams[0], 2);
+    const pump = g.actors.find(
+      u =>
+        ((filling && u.id === g.story.targets[0]) || (u.type === 'pump' && u.team >= 0)) &&
+        view.onScreen(u) &&
+        view.sees(g, u)
+    );
+    if (pump) {
+      const x = clamp(((pump.x - view.x) * view.scale * 1.6) / view.w, -1, 1);
+      hum(74, 98, 1.9, 0.077, x, 0.27);
+      wind(460, 2.6, 0.18, x, 0.58);
+      wind(1970, 2.4, 0.087, x, 0.42, 0.31);
+    }
     switch (g.map) {
       case 'junction':
         wind(3800, 4, 0.082, -pan, 0.97);

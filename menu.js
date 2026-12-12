@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.3.3';
+const gameVersion = '0.4.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -27,8 +27,8 @@ const tool = (key, title, symbol) =>
 const teamMark = side =>
   '<svg class="sigil" viewBox="0 0 60 60" fill="currentColor" aria-hidden="true">' +
   (side
-    ? '<path d="M2 13l22 8 6 13 7-15 16-7-11 29-12 11-13-13zM20 4l10 8L40 4l-10 21zM4 29l17 19-9-2zm52 0L39 48l9-2z"/>'
-    : '<path d="M30 4 2 47l17-5 11-19 11 19 17 5zM30 31 17 53l13-7 13 7zM3 26l13-9L3 41zm54 0-13-9 13 24z"/>') +
+    ? '<path fill-rule="evenodd" d="M5 5h50v50H5zm5 5v40h40V10zm4 3h32v5H33v6h11v21H34V30h-8v15H16V24h11v-6H14zm7 16v11h2V29zm16 0v11h2V29z"/>'
+    : '<path d="M30 3 35 10 30 16 25 10zM3 22Q20 23 30 15 40 23 57 22l-6 6H9zM12 31h6v10l12-12 12 12V31h6v18l-8-1-10-10-10 10-8 1zM5 53q12-5 23-1t27-1q-6 9-24 6T5 55z"/>') +
   '</svg>';
 const regularButton = (id, label, symbol = 'next') => go(id, label + icon(symbol), '', 'cta');
 const speakerChip = i =>
@@ -39,18 +39,16 @@ const speakerChip = i =>
   '</small><b>' +
   cast[i][0] +
   '</b></span></div>';
-const wordmark = `<svg class="wordmark" role="img" aria-label="Riftline" viewBox="0 0 524 98" fill-rule="evenodd">
-  <defs>
-    <linearGradient id="titanium" x1="0" y1="0" x2=".08" y2="1"><stop stop-color="#fff"/><stop offset=".42" stop-color="#e5edf0"/><stop offset="1" stop-color="#a5b6bf"/></linearGradient>
-    <linearGradient id="heat" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#ff5626"/><stop offset=".5" stop-color="#ffb53d"/><stop offset="1" stop-color="#ea421b"/></linearGradient>
-  </defs>
-  <g transform="translate(12 13) skewX(-7)" fill="url(#titanium)" stroke="#ffffff" stroke-width=".55">
-    <path d="M0 0h55l10 10v25l-10 10 14 27H47L32 45H19v27H0zm19 16v14h25l3-3v-8l-3-3z"/>
-    <path d="M77 0h19v72H77zM109 0h61v16h-42v14h34v16h-34v26h-19zM177 0h66l-5 16h-20v56h-19V16h-22z"/>
-    <path d="M271 0h19v55h38v17h-57zM337 0h19v72h-19zM369 0h19l30 41V0h18v72h-18l-31-41v41h-18z"/>
-    <path d="M448 0h59v16h-40v12h35v15h-35v13h40v16h-59z"/>
+const wordmark = `<svg class="wordmark" role="img" aria-label="Rift Kingdom" viewBox="0 0 540 154">
+  <defs><linearGradient id="gilt" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#fff7dd"/><stop offset=".45" stop-color="#f6dfac"/><stop offset=".83" stop-color="#dab87c"/><stop offset="1" stop-color="#b38548"/>
+  </linearGradient></defs>
+  <g fill="url(#gilt)" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="600">
+    <text x="279" y="52" font-size="61" letter-spacing="18">RIFT</text>
+    <text x="270" y="139" font-size="93" textLength="528" lengthAdjust="spacingAndGlyphs">KINGDOM</text>
   </g>
-  <path d="M277 0l-38 45 12-2-25 55 44-52-13 3z" fill="url(#heat)"/>
+  <path d="M7 35h129l9-4m388 4H404l-9-4" stroke="#e7c58b"/>
+  <path d="m134 35 9-4 9 4-9 4zm272 0-9-4-9 4 9 4z" fill="#8ce1c7"/>
 </svg>`;
 const progressDefaults = {
   completed: {},
@@ -94,13 +92,13 @@ function homeMenu() {
     ['settings', 'Settings'],
   ];
   return `<div class="landing">
-    <div class="mast">${wordmark}<div><em></em><span>THE FRACTURE WAR</span><em></em></div></div>
+    <div class="mast">${wordmark}<div><em></em><span>THE JADE MANDATE</span><em></em></div></div>
     <nav id="primary-menu" aria-label="Main menu">${items
       .map(([id, title], i) =>
         go(id, '<span>' + title + '</span><i>' + glyph('chevron') + '</i>', '', i === 0 ? 'focused' : '')
       )
       .join('')}</nav>
-    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V${gameVersion}</div>
+    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFT KINGDOM <span>/</span> V${gameVersion}</div>
       <div class="utilities">${tool('sound', 'Toggle sound', settings.sound ? 'sound' : 'mute')}${tool('fullscreen', 'Fullscreen', document.fullscreenElement ? 'window' : 'fullscreen')}</div>
     </footer></div>`;
 }
@@ -159,7 +157,7 @@ function campaignScreen() {
       return go(
         'mission-' + n,
         '<span>' +
-          pad((n % 4) + 1) +
+          pad(n + 1) +
           '</span><div><b>' +
           v.name +
           '</b><small>' +
@@ -172,17 +170,17 @@ function campaignScreen() {
       );
     })
     .join('');
-  return `${heading('Campaign', 'Operation ' + pad((i % 4) + 1) + ' / 04')}
+  return `${heading('The Jade Mandate', 'Operation ' + pad(i + 1) + ' / ' + pad(missions.length))}
   <div class="operation shell-content" style="--team:${factions[side].color}">
     <section class="campaign-list">
-      ${segments('campaign', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, side, 'faction-switch')}
-      <div class="arc"><small>${factions[side].name}</small><h3>${arc[0]}</h3><p>${arc[1]}</p></div>
+      ${segments('campaign', { 0: teamMark(0) + 'Act I', 1: teamMark(1) + 'Act II' }, side, 'faction-switch')}
+      <div class="arc"><small>${side ? 'Meridian defectors' : factions[0].name}</small><h3>${arc[0]}</h3><p>${arc[1]}</p></div>
       <div class="mission-cards">${list}</div>
       <div class="difficulty"><small>Difficulty</small>${segments('difficulty', diffOptions, missionDifficulty)}</div>
     </section>
     <section class="brief">
       <div class="mission-art">${figure('mission ' + i, 1120, 630)}
-        <div class="film-label"><span></span>${maps[m.map].name} &nbsp; / &nbsp; OP ${pad((i % 4) + 1)}</div>
+        <div class="film-label"><span></span>${maps[m.map].name} &nbsp; / &nbsp; OP ${pad(i + 1)}</div>
         <h3>${m.name}</h3>
       </div>
       <div class="story-text"><div>${speakerChip(m.voice)}${tool('replay-brief', 'Replay briefing', 'sound')}</div><p>“${m.intro}”</p></div>
@@ -269,7 +267,7 @@ function settingsScreen() {
       <div class="cap"><b>${icon('sound')} Audio</b></div>
       ${toggle('sound', 'Master audio', settings.sound)}
       ${slider('music', 'Music')}${slider('effects', 'Effects')}${slider('ambience', 'Ambience')}${slider('voices', 'Radio')}
-      <small>Soundtrack</small>${segments('track', { auto: 'Adaptive', 0: 'Surface', 1: 'Slipstream', 2: 'Foundry', 3: 'Overload' }, settings.track)}
+      <small>Soundtrack</small>${segments('track', { auto: 'Adaptive', ...score.map(s => s.name) }, settings.track)}
       ${toggle('subtitles', 'Radio subtitles', settings.subtitles)}
       ${toggle('cinematics', 'Mission introductions', settings.cinematics, !settings.motion)}
       <div class="cap"><b>${icon('save')} Progress</b></div>
@@ -440,7 +438,7 @@ function manualScreen() {
         )
       )
       .join('')}</div></section>
-      <section class="spec" style="--team:${factions[side].color}">${segments('bookside', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, side, 'faction-switch')}
+      <section class="spec" style="--team:${factions[side].color}">${segments('bookside', { 0: teamMark(0) + factions[0].short, 1: teamMark(1) + factions[1].short }, side, 'faction-switch')}
       <div class="spec-image">${perk ? icon(bookEntry) : unitPicture(d.icon || bookEntry, side, 600, 400)}</div>
       <small>${d.role || 'Command power'}</small><h3>${displayName(d, side)}</h3><p>${(side && d.emberDesc) || d.desc}</p>
       <div class="spec-values">${Object.entries(values)
@@ -539,6 +537,7 @@ function confirmation(title, text, next, back, label = 'Confirm') {
   return `<div class="confirm"><small>Command decision</small><h2>${title}</h2><p>${text}</p><div>${go(back, 'Cancel', 'back', 'outline')}${regularButton(next, label)}</div></div>`;
 }
 function armyName(army) {
+  if (game.mission) return escapeText(game.options.names[army.id]);
   if (army.raiders)
     return game.story.kind === 'raid' ? raidName(game.arena) : game.options.training ? 'Outpost' : 'Raiders';
   return escapeText(game.options.names?.[army.id] || cast[army.commander][0]) + (army.human ? '' : ' · AI');
@@ -548,7 +547,7 @@ function debriefScreen() {
     win = wonBattle(),
     m = game.mission,
     id = game.options.mission;
-  const next = m && win && id % 4 < 3;
+  const next = m && win && id + 1 < missions.length;
   return `<div class="shell-content debrief">
     <section class="outcome ${win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${m?.name || escapeText(game.arena.name)}</small>
     <h2>${replay?.incomplete ? 'Replay stopped' : t.withdrew ? 'Withdrew' : win ? 'Victory' : game.result.alliance === -1 ? 'Draw' : 'Defeat'}</h2><p>${t.withdrew ? 'Your army left the battlefield.' : game.result.reason}</p>

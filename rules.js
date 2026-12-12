@@ -2,19 +2,19 @@
 
 const factions = [
   {
-    name: 'Aster Union',
-    short: 'Aster',
+    name: 'Shanhe Works',
+    short: 'Shanhe',
     color: '#5dd9ff',
-    motto: 'Reach them first.',
+    motto: 'Leave the keys with the people.',
     detail:
       'Swift units and regenerating barriers. Hover scouts cross water. Reduce incoming damage with the Aegis field.',
     bonus: '12% faster movement · 12% rechargeable shields',
   },
   {
-    name: 'Ember Directorate',
-    short: 'Ember',
+    name: 'Meridian Combine',
+    short: 'Meridian',
     color: '#ff775c',
-    motto: 'Hold the line.',
+    motto: 'One grid. One seal.',
     detail:
       'Heavily armored divisions and sustained damage. Siege crawlers ignite their targets. Trigger Overdrive to accelerate attacks.',
     bonus: '15% tougher units · 10% more damage',
@@ -280,7 +280,7 @@ const types = {
     925,
     14,
     -30,
-    'Union transit',
+    'Shanhe transit',
     'Build a pair, then order ground units onto either gate. They emerge at the other end. Both gates need power.',
     { requires: 'lab', faction: 0, limit: 2 }
   ),
@@ -291,7 +291,7 @@ const types = {
     1250,
     17,
     -30,
-    'Directorate salvage',
+    'Meridian salvage',
     'While powered, recover 30% of the cost of any vehicle, ship or aircraft lost within 520 units. Multiple yards cannot claim the same wreck.',
     { requires: 'lab', faction: 1, aura: 520 }
   ),
@@ -358,7 +358,7 @@ const types = {
     0,
     0,
     'Shield node',
-    'Protects the Tidemother. Destroy both to remove the shield.',
+    'Protects Xuanwu. Destroy both to remove the shield.',
     { raid: true, targets: 'any', range: 185, damage: 40, delay: 1.25 }
   ),
   shard: structure(
@@ -369,11 +369,11 @@ const types = {
     0,
     0,
     'Shield node',
-    'Protects the Hollow Crown. Destroy both to remove the shield.',
+    'Protects Taotie. Destroy both to remove the shield.',
     { raid: true, targets: 'any', range: 185, damage: 40, delay: 1.25 }
   ),
   tidemother: troop(
-    'Tidemother',
+    'Xuanwu',
     null,
     null,
     285,
@@ -382,11 +382,11 @@ const types = {
     0,
     40,
     'Marine colossus',
-    'A floating archive. Its wakes sweep through a line of three zones. Move perpendicular to the warning.',
+    'A rogue floodgate keeper. Its wakes sweep through three zones. Move perpendicular to the warning.',
     { raid: true, domain: 'hover', damage: 85, range: 264, delay: 1.3, splash: 65, targets: 'any', sight: 610 }
   ),
   crown: troop(
-    'Hollow Crown',
+    'Taotie',
     null,
     null,
     259,
@@ -395,7 +395,7 @@ const types = {
     0,
     32,
     'Crystal colossus',
-    'A moving foundry with a volatile core. Leave the violet circles before they burst.',
+    'A walking foundry that devours entire seams of ore. Leave the violet circles before they burst.',
     { raid: true, damage: 90, range: 248, delay: 1.24, splash: 64, targets: 'any', sight: 640 }
   ),
   ranger: troop(
@@ -460,7 +460,7 @@ const types = {
     6,
     112,
     'Scout',
-    'Detects hidden units and deals extra damage to infantry. Aster models traverse water.',
+    'Detects hidden units and deals extra damage to infantry. Shanhe models traverse water.',
     { sight: 375, detect: 185, range: 133, damage: 19, delay: 0.75, antiInfantry: 2 }
   ),
   vanguard: troop(
@@ -511,7 +511,7 @@ const types = {
     14,
     45,
     'Siege crawler',
-    'Long-range splash damage. Deploy for extra range. Ember shots inflict burning damage.',
+    'Long-range splash damage. Deploy for extra range. Meridian shots inflict burning damage.',
     { requires: 'lab', damage: 103, range: 282, delay: 2.65, splash: 65, arc: true, demolition: 1.65 }
   ),
   carrier: troop(
@@ -640,7 +640,7 @@ const types = {
     1250,
     20,
     104,
-    'Vale · Arc skiff',
+    'Lin Yue · Arc skiff',
     'Crosses water. Each discharge jumps to two more visible surface enemies near its target. One per army.',
     { domain: 'hover', requires: 'relay', damage: 72, range: 205, delay: 1.35, chain: 2 }
   ),
@@ -653,7 +653,7 @@ const types = {
     1090,
     17,
     69,
-    'Chen · Mobile workshop',
+    'Hu Chengwei · Mobile workshop',
     'Repairs nearby allied vehicles and buildings, including active defenses, at 23 health per second. One per army.',
     { requires: 'relay', heal: 23, range: 172, delay: 1, areaRepair: true, aura: 172 }
   ),
@@ -666,7 +666,7 @@ const types = {
     1350,
     18,
     106,
-    'Pip · Cloaking drone',
+    'Shen Bo · Cloaking drone',
     'Conceals allied ground troops within 160 units. Firing reveals them briefly. Detectors see through the veil. One per army.',
     { domain: 'air', detect: 270, sight: 390, damage: 17, targets: 'any', range: 167, delay: 1.1, aura: 160 }
   ),
@@ -679,7 +679,7 @@ const types = {
     1450,
     23,
     51,
-    'Voss · Shield walker',
+    'Wei Lan · Shield walker',
     'Absorbs 32% of incoming damage for other allied ground troops within 155 units. One per army.',
     { requires: 'relay', damage: 48, range: 145, delay: 1.29, aura: 155 }
   ),
@@ -692,7 +692,7 @@ const types = {
     1275,
     19,
     85,
-    'Roe · Energy harvester',
+    'Guo Min · Energy harvester',
     'Restores 50% of damage dealt to enemy units as health. Excels against heavy vehicles. One per army.',
     { requires: 'relay', damage: 68, antiArmor: 1.32, range: 171, delay: 1.18 }
   ),
@@ -705,7 +705,7 @@ const types = {
     1490,
     23,
     173,
-    'Sen · Storm wing',
+    'Lu Yan · Storm wing',
     'Strikes air or surface enemies. Jumps to a second nearby target on the same level and ignites both. One per army.',
     { domain: 'air', damage: 78, range: 185, delay: 1.67, targets: 'any', chain: 1 }
   ),
@@ -713,8 +713,8 @@ const types = {
 
 const fixedWing = u => u.type === 'fighter' || u.type === 'bomber' || u.type === 'manta';
 const commanders = [
-  ['prism', 'Recon sweeps recharge 50% faster.'],
   ['rig', 'Structures go up 25% faster.'],
+  ['prism', 'Recon sweeps recharge 50% faster.'],
   ['mirage', 'Detectors reach 35% farther.'],
   ['aegir', 'Buildings take 15% less damage.'],
   ['leech', 'Labs research upgrades 40% faster.'],

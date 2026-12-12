@@ -9,18 +9,13 @@ function fleetModel(type, side) {
   const { parts, deck, pod } = modelParts(),
     heavy = type === 'cruiser',
     sub = type === 'sub';
-  const paint = side ? 0xcf2616 : 0x1754bf,
-    trim = side ? 0x791913 : 0x0d2a61;
-  const skin = side ? 0x726d69 : 0xd8dccf,
-    glow = side ? 0xffaf45 : 0x54ebff;
+  const { skin, paint, trim, glow, metal, brass, glass } = hullFinishes[side];
   const dark = 0x1e2735,
-    metal = 0x737f8b,
-    dust = 0xa8afab,
-    hazard = 0xffa52f;
-  // The Union hulls have a narrow catamaran bow. Directorate hulls have a broad chine.
-  const w = sub ? 12 : heavy ? 18 : 15;
+    keelWidth = heavy ? 18 : 14;
+  // Long, split Shanhe bows. A broader chine and squared stern for Meridian.
+  const w = sub ? 12 : side ? keelWidth + 2 : keelWidth;
   const keel = [
-    [-44, -w * 0.69],
+    [-44, -w * (side ? 0.92 : 0.67)],
     [-26, -w],
     [17, -w],
     [side ? 44 : 36, -w * 0.56],
@@ -28,7 +23,7 @@ function fleetModel(type, side) {
     [side ? 44 : 36, w * 0.56],
     [17, w],
     [-26, w],
-    [-44, w * 0.69],
+    [-44, w * (side ? 0.92 : 0.67)],
   ];
   if (sub) {
     const outline = [
@@ -54,8 +49,8 @@ function fleetModel(type, side) {
         dark,
         [
           [-34, 5 * s],
-          [-45, s * 22],
-          [-51, s * 21],
+          [-39, s * 26],
+          [-51, s * 24],
           [-44, s * 3],
         ],
         paint
@@ -65,55 +60,160 @@ function fleetModel(type, side) {
         4,
         metal,
         [
-          [27, 6 * s],
-          [19, 21 * s],
-          [12, 21 * s],
-          [14, 5 * s],
+          [31, 6 * s],
+          [side ? 20 : 6, 25 * s],
+          [side ? 8 : -2, 22 * s],
+          [12, 5 * s],
         ],
         skin
       );
-      pod(29, 6 * s, 14, 2, 9, 2, glow);
+      pod(30, 6 * s, 15, 2, 9, 2, glow);
+      deck(
+        10,
+        16,
+        trim,
+        [
+          [39, s * 4],
+          [32, s * 8],
+          [20, s * 10],
+          [31, s * 5],
+        ],
+        brass,
+        0.52
+      );
+      deck(
+        4,
+        10,
+        trim,
+        [
+          [-27, 6 * s],
+          [-42, 15 * s],
+          [-48, 21 * s],
+          [-44, 12 * s],
+        ],
+        brass,
+        0.74
+      );
     }
     pod(-9, 0, 20, 9, 11, 8, metal, skin, 0.74);
-    pod(-9, 0, 15, 6, 19, 1, trim);
-    pod(-4, 0, 3, 2, 20, 6, metal, glow);
-    for (let i = 0; i < 4; i++) pod(8 + 4 * i, 0, 2, 9, 12, 1, dark);
+    pod(-9, 0, 15, 6, 19, 2, brass, trim);
+    pod(-4, 0, 3, 2, 21, 6, metal, glow);
+    for (let i = 0; i < 5; i++) {
+      const x = -27 + 11 * i;
+      deck(
+        11,
+        15,
+        trim,
+        [
+          [x - 8, 0],
+          [x, -7],
+          [x + 5, 0],
+          [x, 7],
+        ],
+        i === 0 ? brass : paint,
+        0.84
+      );
+    }
   } else {
     deck(-3, 3, dark, keel, metal, 1.025);
     deck(3, 7, paint, keel, trim, 1);
-    deck(7, 9, metal, keel, skin, 0.96);
+    deck(7, 9, brass, keel, skin, 0.96);
     const inset = keel.map(([x, y]) => [x * 0.9, y * 0.74]);
     deck(9, 9.6, trim, inset, 0x414954, 1);
     for (const s of [-1, 1]) {
       const y = (w + 1) * s;
       if (!side || heavy) {
-        pod(-6, y, 68, 7, 1, 6, trim, paint);
+        const spar = [
+          [-43, y],
+          [-24, y + 6 * s],
+          [17, y + 3 * s],
+          [40, y - 4 * s],
+          [7, y - 6 * s],
+          [-30, y - 5 * s],
+        ];
+        deck(1, 6, trim, spar, paint);
         pod(-28, y, 26, 6, 7, 3, metal, skin);
         pod(-35, y, 8, 5, 10, 1, trim);
         pod(14, y, 20, 6, 7, 2, skin, paint);
       }
-      for (let i = 0; i < 4; i++) pod(-27 + i * 12, (w - 1.8) * s, 10, 3, 9, 1.8, trim, i === 2 ? skin : paint);
+      for (let i = 0; i < 4; i++) {
+        const x = -26 + i * 12;
+        deck(
+          8,
+          14,
+          trim,
+          [
+            [x - 8, y + 3 * s],
+            [x + 3, y + 2 * s],
+            [x + 8, y - 6 * s],
+            [x - 4, y - 5 * s],
+          ],
+          i === 0 ? brass : paint,
+          0.83
+        );
+      }
+      deck(
+        6,
+        21,
+        trim,
+        [
+          [-46, y],
+          [-35, y + 3 * s],
+          [-29, y - 5 * s],
+          [-42, y - 4 * s],
+        ],
+        paint,
+        0.64
+      );
+      pod(-40, y, 9, 3, 20, 2, brass, brass);
       pod(-41, 8 * s, 7, 6, 6, 5, trim);
       pod(-42, 8 * s, 3, 4, 11, 1, glow);
       for (let i = 0; i < 3; i++) pod(-30 + i * 5, 8 * s, 3.5, 6, 10, 1.6, metal, trim);
-      pod(15, 9 * s, 6, 4, 9, 2, paint, hazard);
-      pod(0, 12 * s, 17, 3, 9, 3, dark, paint);
+      pod(15, 9 * s, 6, 4, 9, 2, paint, brass);
+      pod(0, 12 * s, 17, 3, 9, 3, dark, glass);
+      // Twin raised eyebrows and a lit eye on each side of the prow.
+      deck(
+        6,
+        14,
+        trim,
+        [
+          [21, 11 * s],
+          [36, 12 * s],
+          [49, 5 * s],
+          [33, 7 * s],
+        ],
+        skin
+      );
+      pod(35, s * 11, 6, 3, 12, 3, brass, glow);
+      deck(
+        14,
+        21,
+        paint,
+        [
+          [44, 6 * s],
+          [39, 9 * s],
+          [25, 14 * s],
+          [33, 9 * s],
+        ],
+        brass,
+        0.78
+      );
     }
     pod(-4, 0, 39, 22, 9, 5, metal, paint);
     pod(-5, 0, 31, 19, 14, 4, skin, trim);
-    pod(-2, 0, 19, 16, 18, 4, trim, skin);
-    pod(2, 0, 14, 18, 22, 3, glow, dark, 0.92);
-    pod(1, 0, 15, 19, 25, 3, skin, paint);
-    pod(-5, 0, 10, 12, 27, 4, trim, metal);
-    pod(-5, 0, 4, 3, 31, heavy ? 12 : 7, skin, hazard);
+    pod(-2, 0, 22, 18, 18, 4, glass, skin);
+    pod(-2, 0, 23, 19, 22, 3, glow, dark, 0.92);
+    solarRoof(parts, side, -2, 25, 32, heavy ? 35 : 30, 6);
     if (heavy) {
-      pod(-5, 0, 3, 20, 38, 2, metal, skin);
-      pod(-4, 0, 3, 6, 42, 2, dark, glow);
+      pod(-5, 0, 17, 15, 30, 5, skin, brass);
+      pod(-5, 0, 16, 14, 35, 4, glass, trim);
+      solarRoof(parts, side, -5, 39, 24, 25, 5);
+      pod(-5, 0, 3, 4, 44, 7, brass, glow);
       for (const s of [-1, 1]) {
-        pod(-14, 5 * s, 7, 7, 18, 10, metal, skin);
-        pod(-14, 5 * s, 5, 5, 28, 2, paint, dark);
+        pod(-17, 6 * s, 7, 7, 15, 10, metal, skin);
+        pod(-17, 6 * s, 5, 5, 25, 2, paint, dark);
       }
-    }
+    } else pod(-5, 0, 3, 4, 30, 7, brass, glow);
     for (const x of heavy ? [26, -34] : [27]) {
       const direction = x > 0 ? 1 : -1;
       pod(x, 0, 16, 15, 9.7, 4, trim, metal);
@@ -124,7 +224,7 @@ function fleetModel(type, side) {
         pod(x + direction * 16, s * 3, 4, 4, 15.2, 4, trim, glow);
       }
     }
-    pod(44, 0, 7, 6, 9, 1.5, paint, skin);
+    pod(46, 0, 10, 7, 8, 6, paint, brass);
   }
   const model = { parts };
   fleetMeshes.set(key, model);

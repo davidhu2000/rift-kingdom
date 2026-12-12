@@ -3,14 +3,14 @@
 // Each sequence starts over the objective and cuts to a live view of the landing zone.
 // Flights belong to the renderer only. The simulation and its random stream stay at frame zero.
 const slates = [
-  ['North relay', '06:21', 'fighter'],
-  ['Eastern depot', '08:45', 'dropship'],
-  ['Strait blockade', '11:18', 'bomber'],
-  ['Resonance array', '05:52', 'fighter'],
-  ['South pump field', '16:07', 'dropship'],
-  ['Meridian complex', '22:41', 'fighter'],
-  ['Evacuation zone', '03:26', 'dropship'],
-  ['The vent', '04:54', 'bomber'],
+  ['North aqueduct', '06:21', 'dropship'],
+  ['Salt miners’ depot', '08:45', 'dropship'],
+  ['Nine Banners blockade', '11:18', 'fighter'],
+  ['Seizure spires', '05:52', 'fighter'],
+  ['Council wells', '16:07', 'dropship'],
+  ['Provincial archive', '22:41', 'fighter'],
+  ['Evacuation runway', '03:26', 'dropship'],
+  ['Mandate core', '04:54', 'dropship'],
 ];
 let intro = null;
 const blankInput = { selected: new Set(), hover: null };
@@ -19,7 +19,8 @@ function openSequence() {
     m = game.mission;
   const [site, local, craft] = slates[id],
     [speaker, words] = m.start;
-  const target = game.story.vent || (game.story.depot ? game.get(game.story.depot) : objective(game).target);
+  const story = game.story;
+  const target = story.vent || game.get(story.bridge || story.depot || story.targets[0]) || objective(game).target;
   const overlay = $('cinema');
   overlay.style.setProperty('--team', factions[game.teams[0].side].color);
   intro = {
@@ -44,7 +45,7 @@ function openSequence() {
     '<div class="movie-title"><small>' +
     factions[game.teams[0].side].short +
     ' · Operation ' +
-    pad((id % 4) + 1) +
+    pad(id + 1) +
     '</small><h2>' +
     m.name +
     '</h2><b>' +

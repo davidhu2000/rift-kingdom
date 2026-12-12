@@ -23,6 +23,7 @@ const roomProtocol = (() => {
   function setup(o, begin) {
     if (
       !fields(o, begin ? launch : settings) ||
+      o.rulesVersion !== gameOptions.rulesVersion ||
       o.mission !== null ||
       !known(maps, o.map) ||
       !known(modes, o.difficulty) ||

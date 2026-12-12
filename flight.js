@@ -1,5 +1,73 @@
 'use strict';
 
+// The blue and vermilion panels accept player paint. Jade glass and bronze stay fixed.
+const hullFinishes = [
+  {
+    skin: 0xfff6da,
+    paint: 0x1a59c8,
+    trim: 0x122f70,
+    metal: 0xaabbb9,
+    brass: 0xedac55,
+    glass: 0x0b968c,
+    glow: 0x6cffe1,
+  },
+  {
+    skin: 0x463d40,
+    paint: 0xe73723,
+    trim: 0x791924,
+    metal: 0x978674,
+    brass: 0xffc065,
+    glass: 0xc96314,
+    glow: 0xffaf45,
+  },
+];
+
+// Shared solar collectors. Shanhe's hinged panels curl up at the corners.
+// Meridian keeps a flat crown with a square brass seal down the middle.
+function solarRoof(parts, side, x, z, length, width, rise) {
+  const { paint, trim, brass, skin } = hullFinishes[side];
+  const quad = (color, a, b, c, d) => parts.push([color, a, b, c], [color, a, c, d]);
+  for (const s of [-1, 1]) {
+    const point = (u, v, h) => [x + (length * u) / 2, (width * s * v) / 2, z + rise * h];
+    if (side) {
+      const plate = (color, l, r, b, t, h) =>
+        quad(color, point(l, b, h), point(r, b, h), point(r, t, h), point(l, t, h));
+      quad(trim, point(-1, 1, 0), point(1, 1, 0), point(0.84, 0.74, 1), point(-0.84, 0.74, 1));
+      quad(paint, point(-1, 0, 0), point(-1, 1, 0), point(-0.84, 0.74, 1), point(-0.84, 0, 1));
+      quad(paint, point(1, 0, 0), point(1, 1, 0), point(0.84, 0.74, 1), point(0.84, 0, 1));
+      plate(paint, -0.84, 0.84, 0, 0.74, 1);
+      plate(skin, -0.54, 0.54, 0, 0.58, 1.02);
+      plate(brass, -0.44, 0.43, 0.34, 0.5, 1.04);
+      plate(brass, -0.44, -0.28, 0.1, 0.36, 1.04);
+      plate(brass, -0.12, 0.05, 0.09, 0.24, 1.04);
+      plate(brass, 0.24, 0.43, 0, 0.36, 1.04);
+      continue;
+    }
+    const rim = u => point(u, 1, Math.abs(u) === 1 ? 1.03 : 0);
+    const ridge = u => point(u * 0.74, 0.08, 1);
+    for (const u of [-1, 1]) {
+      quad(trim, point(u, 1, -0.15), point(0.65 * u, 1, -0.15), rim(0.65 * u), rim(u));
+      quad(paint, ridge(u), ridge(0.65 * u), rim(0.65 * u), rim(u));
+      quad(brass, rim(u), rim(0.65 * u), point(0.65 * u, 1, -0.22), point(u, 1, 0.81));
+      quad(trim, point(0.72 * u, 0, -0.2), ridge(u), rim(u), point(0.95 * u, 1, -0.2));
+      quad(skin, ridge(0.5 * u), ridge(0.65 * u), rim(0.65 * u), rim(0.5 * u));
+    }
+    quad(paint, ridge(-0.5), ridge(0.5), rim(0.5), rim(-0.5));
+    quad(brass, rim(-0.65), rim(0.65), point(0.65, 1, -0.22), point(-0.65, 1, -0.22));
+    quad(brass, ridge(-1), ridge(1), point(0.76, 0, 1.12), point(-0.76, 0, 1.12));
+    for (let i = -1; i <= 1; i++) {
+      const p = i * 0.24;
+      quad(
+        trim,
+        point(p - 0.06, 0.23, 0.89),
+        point(p + 0.06, 0.23, 0.89),
+        point(p + 0.06, 0.78, 0.27),
+        point(p - 0.06, 0.78, 0.27)
+      );
+    }
+  }
+}
+
 // Lightweight 3D models for wings in flight. Bake each heading and roll into
 // a small transparent tile on demand, then share it across the whole squadron.
 const flightMeshes = new Map();
@@ -9,14 +77,9 @@ function airframe(type, side) {
   const bomber = type === 'bomber',
     ray = type === 'manta',
     fast = !bomber && !ray;
-  const skin = side ? 0x615c5b : 0xe0dfd4,
-    paint = side ? 0xcf2718 : 0x1c54b6;
-  const flank = side ? 0x8e1d13 : 0x153777,
-    metal = 0x798490,
-    carbon = 0x313745,
-    edge = 0x171e2a;
-  const window = side ? 0xff6815 : 0x0583ac,
-    lit = side ? 0xffaf45 : 0x54ebff;
+  const { skin, paint, trim: flank, metal, glass: window, glow: lit, brass } = hullFinishes[side];
+  const carbon = 0x2a303b,
+    edge = 0x141923;
   const parts = [],
     vents = [];
   function panel(color, ...v) {
@@ -44,37 +107,42 @@ function airframe(type, side) {
     }
     panel(metal, ...prev);
   }
-  const span = ray ? 53 : bomber ? 49 : side ? 42 : 38;
+  const span = ray ? 50 : bomber ? 45 : side ? 40 : 37;
   for (const s of [-1, 1]) {
-    // Swept planform with an armored leading edge, flaps and luminous tips.
     const wing = (color, ...points) => panel(color, ...points.map(([x, y, z]) => [x, y * s, z]));
-    const a = [ray ? 34 : bomber ? 29 : side ? 14 : 22, 3, 3],
-      b = [ray ? 0 : bomber ? -15 : side ? -9 : -21, span, 0];
-    const c = [ray ? -25 : bomber ? -25 : -27, span - 2, 0],
-      d = [-34, 4, 0];
-    const root = [-7, 8, 5],
-      tip = [b[0] - 1, span - 6, 2.5];
-    wing(carbon, a, b, c, d);
-    wing(metal, a, b, [b[0], span, -2], [a[0], 3, 0]);
-    wing(paint, a, b, tip, root);
-    wing(skin, root, tip, c, d);
-    wing(flank, tip, b, c);
-    wing(skin, [a[0] - 5, 6, 4.1], [b[0] + 4, span - 7, 2.1], [b[0] + 2, span - 6, 2.5], [-1, 11, 5]);
-    wing(paint, [-9, 12, 5.2], tip, [c[0], span - 6, 1], [-26, 15, 3]);
-    wing(flank, [-20, 18, 3.72], [c[0] + 2, span - 7, 2], [c[0], span - 6, 1], [-26, 15, 3.2]);
-    wing(lit, [b[0] + 2.5, span - 3, 2.2], [b[0], span + 1, 1.4], [c[0], span - 2, 1.5], [c[0] + 3, span - 5, 1.7]);
-    wing(0xffad2e, [-9, 16, 5.6], [-16, 25, 5.1], [-18, 25, 5.1], [-11, 16, 5.6]);
-    if (side && !ray) {
-      wing(metal, [1, 22, 2.7], [-10, span, 2], [-12, span - 4, 2.6], [-4, 20, 4]);
-      wing(paint, [-11, span - 2, 2], [-19, span - 1, 1.5], [-28, span + 3, 5], [-12, span + 2, 4]);
+    // A folded kite wing with individually swept vanes. The outer hinge turns
+    // forward on the survey craft and rises like a crane's wrist on the others.
+    const shoulder = [ray ? 33 : bomber ? 26 : 23, 4, 3],
+      hinge = [ray ? 19 : side ? 6 : 1, span - 8, side ? 4 : 9],
+      tip = [ray ? 17 : side ? -4 : -16, span, side ? 4 : 16],
+      wrist = [ray ? -6 : -14, span - 11, 5],
+      root = [-11, 7, 6];
+    const underside = ([x, y, z]) => [x, y, z - 2.5];
+    wing(flank, ...[shoulder, hinge, wrist, root].map(underside));
+    wing(flank, ...[hinge, tip, wrist].map(underside));
+    wing(paint, shoulder, hinge, wrist, root);
+    wing(skin, root, wrist, [-25, span - 18, 1], [-32, 5, 0]);
+    wing(metal, shoulder, hinge, [hinge[0], hinge[1], hinge[2] - 3], [shoulder[0], 4, 0]);
+    wing(skin, shoulder, hinge, [hinge[0] - 5, hinge[1], hinge[2] + 0.2], [shoulder[0] - 9, 5, 5]);
+    wing(brass, [shoulder[0] - 11, 6, 5.5], wrist, [wrist[0] - 3, wrist[1], 5], [shoulder[0] - 15, 7, 5.5]);
+    wing(paint, hinge, tip, wrist);
+    wing(lit, hinge, tip, underside(tip), underside(hinge));
+    for (let j = 0; j < 3; j++) {
+      const x = (ray ? -15 : -25) - j * 5,
+        y = span - 2 - j * 6,
+        z = side ? 4 : 10 - j * 3;
+      const end = [x, y, z],
+        start = [wrist[0] + 5, wrist[1] - 4 * j, 6];
+      wing(j === 1 ? skin : paint, start, end, [x + 3, y - 5, z - 2], [-18, span - 20 - 3 * j, 3]);
+      wing(j === 1 ? brass : flank, start, [x - 1, y + 1, z], end);
     }
-    for (let j = 0; j < 4; j++) {
-      const k = 17 + j * 2.4;
-      wing(flank, [-16, k, 4.34], [-16, k + 1, 4.34], [-23, k + 1, 3.5], [-23, k, 3.5]);
-    }
-    if (ray) {
-      wing(paint, [6, 38, 3], [15, 49, 7], [-24, 52, 2], [-32, 42, 4]);
-      wing(lit, [12, 48, 7], [15, 49, 7], [-24, 52, 2], [-19, 50, 3]);
+    if (side) {
+      wing(skin, [8, 13, 6], [4, span - 7, 5], [-6, span - 8, 6], [-10, 12, 6]);
+      wing(brass, [6, 20, 6.4], [4, span - 10, 6.5], [1, span - 10, 6.5], [3, 20, 6.4]);
+      wing(brass, [4, span - 10, 6.5], [-6, span - 10, 6.5], [-6, span - 13, 6.5], [3, span - 13, 6.5]);
+    } else if (fast) {
+      wing(paint, [32, 3, 3], [16, 20, 7], [20, 7, 3]);
+      wing(brass, [29, 6, 4], [16, 20, 7], [16, 17, 6.7]);
     }
     const y = (bomber ? 15 : ray ? 18 : 10) * s;
     for (const k of bomber ? [y, y * 1.72] : [y]) {
@@ -108,15 +176,14 @@ function airframe(type, side) {
     }
     const yy = Math.abs(y);
     if (!ray) {
-      wing(skin, [-26, yy, -2], [-30, yy + 13, 4], [-42, yy + 17, 4], [-36, yy, 2]);
-      const fin = [-38, yy + 7, fast ? 19 : 15];
-      wing(side ? paint : 0x164792, [-12, yy, 6], [-31, yy + 6, fin[2]], fin, [-32, yy, 4]);
-      wing(metal, [-31, yy + 6, fin[2]], [-31, yy + 6.9, fin[2] - 1], [-12, yy + 1, 6], [-12, yy, 6]);
-      wing(0xffb838, [-30, yy + 5.6, fin[2] - 1], [-31, yy + 6, fin[2]], fin, [-37, yy + 6, fin[2] - 1.7]);
+      const fin = [side ? -37 : -46, yy + 9, fast ? 20 : 15];
+      wing(skin, [-20, yy, -2], [-33, yy + 12, 5], [-45, yy + 13, 7], [-36, yy, 2]);
+      wing(paint, [-12, yy, 6], [-29, yy + 6, fin[2]], fin, [-32, yy, 4]);
+      wing(brass, [-28, yy + 5, fin[2] - 2], [-29, yy + 6, fin[2]], fin, [fin[0] + 3, yy + 8, fin[2] - 2]);
     }
   }
   const w = bomber ? 11 : ray ? 10 : 7.4,
-    nose = bomber ? 42 : ray ? 36 : 53;
+    nose = bomber ? 42 : ray ? 38 : side ? 46 : 55;
   hull(0, [
     [-37, 1, 0, 1],
     [-25, w, -5, 6, paint],
@@ -130,7 +197,7 @@ function airframe(type, side) {
     [25, w * 0.77, -5, 7, skin],
     [nose - 8, w * 0.34, -2, 4, skin],
     [nose - 6, w * 0.26, -2, 3, paint],
-    [nose, 0.3, 0, 1, skin],
+    [nose, side ? 2 : 0.3, 0, 2, brass],
   ]);
   hull(0, [
     [2, 0.7, 8, 9],

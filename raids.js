@@ -3,24 +3,24 @@
 // Co-operative raids share the simulation, commands and win state in both
 // solo and network matches. A shield phase precedes the moving encounter.
 const raidComms = {
-  tideStart: [5, 'The Tidemother controls both shores. Take out the two shield pylons. I marked both on your map.'],
-  crownStart: [4, 'The Hollow Crown is drawing power from two crystal pylons. Bring them down before you engage it.'],
+  tideStart: [5, 'Xuanwu once kept these channels clear. Now it floods the villages. Disable both pylons to break its shield.'],
+  crownStart: [4, 'Meridian left Taotie running when they stripped this mine. Cut the two crystal pylons before it eats the valley.'],
   raidFirst: [2, 'One pylon down. I can see straight through to the second one.'],
-  tideOpen: [5, 'The shield is gone. The Tidemother is on the move. Keep clear of those blue wakes.'],
-  crownOpen: [4, 'There it goes. The Crown is awake. Move your squads out of the marked zones.'],
+  tideOpen: [5, 'The shield is gone. Xuanwu is on the move. Keep clear of those blue wakes.'],
+  crownOpen: [4, 'There it goes. Taotie is awake. Move your squads out of the marked zones.'],
   raidHalf: [3, 'It is calling in reserves. Finish this before they overrun the base.'],
   tideFinal: [5, 'The current is breaking up. Watch for a second wave.'],
   crownFinal: [4, 'The crystal is fracturing. We have it now. Keep moving.'],
   raidTime: [1, 'One minute before overload. Give it everything you have.'],
-  raidWin: [2, 'No more echoes. We did it. That signal is finally ours.'],
+  raidWin: [2, 'The council has the controls again. First round at the dock is on me.'],
   raidLoss: [3, 'The network is lost. Pull everyone back.'],
 };
 const raidType = arena => (arena.islands ? 'tidemother' : 'crown');
 const raidName = arena => types[raidType(arena)].name;
 const raidInfo = arena =>
   arena.islands
-    ? 'Sink both tide pylons to expose the Tidemother. Aircraft, ships and hovercraft can reach it. Move across the blue wake before it breaks.'
-    : 'Destroy both crystal pylons. The Hollow Crown advances once its shield fails. Move out of violet circles before they collapse.';
+    ? 'Sink both tide pylons to expose Xuanwu. Aircraft, ships and hovercraft can reach it. Move across the blue wake before it breaks.'
+    : 'Destroy both crystal pylons. Taotie advances once its shield fails. Move out of violet circles before they collapse.';
 function startRaid(g, coop) {
   const { story: s, options: o } = g,
     t = g.teams[1];

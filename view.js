@@ -60,7 +60,16 @@ function landscape(image, game) {
   const canvas = surface(WIDTH, HEIGHT),
     ctx = canvas.getContext('2d');
   ctx.drawImage(image, 0, 0, WIDTH, HEIGHT);
-  ctx.fillStyle = game.map === 'basin' ? '#42263824' : '#05344312';
+  ctx.fillStyle = {
+    valley: '#0254481f',
+    basin: '#47253a2b',
+    sound: '#0244451d',
+    frost: '#16427120',
+    junction: '#15153536',
+    caldera: '#610f1421',
+    atoll: '#e0851312',
+    hollow: '#220e4633',
+  }[game.map];
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   let seed = 337;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -68,7 +77,7 @@ function landscape(image, game) {
     const x = rand() * WIDTH,
       y = rand() * HEIGHT;
     if (game.nav.terrain[indexAt(x, y)]) continue;
-    const tint = rand() > 0.5 ? '#fbef9b6e' : '#123c273c';
+    const tint = rand() > 0.5 ? '#fff3cf5c' : '#0f262837';
     for (let j = 0; j < 3; j++) {
       const px = x + rand() * 5;
       line(ctx, px, y, px + rand() * 2 - 1, y - rand() * 2.8, tint, 0.75);
@@ -199,6 +208,21 @@ class Battlefield {
     this.backdrop = null;
     this.map = landscape(this.images[game.map], game);
     dressTerrain(this.map.getContext('2d'), game);
+    if (game.arena.bridges) {
+      // Blend a stretch of the river through the gap in a collapsed span.
+      this.riverGap = surface(160, 222);
+      const c = this.riverGap.getContext('2d');
+      c.drawImage(this.map, 1485, 240, 83, 196, 0, 0, 160, 222);
+      c.globalCompositeOperation = 'destination-in';
+      for (const mask of [c.createLinearGradient(0, 0, 0, 222), c.createLinearGradient(0, 0, 160, 0)]) {
+        mask.addColorStop(0, 'transparent');
+        mask.addColorStop(0.18, '#000');
+        mask.addColorStop(0.8, '#000');
+        mask.addColorStop(1, 'transparent');
+        c.fillStyle = mask;
+        c.fillRect(0, 0, 160, 222);
+      }
+    }
     const mapCtx = this.minimap.getContext('2d');
     mapCtx.imageSmoothingQuality = 'high';
     mapCtx.drawImage(this.map, 0, 0, 600, 400);
@@ -503,27 +527,15 @@ class Battlefield {
       if (u.type === 'bridge' && u.broken) {
         ctx.save();
         ctx.translate(u.x, u.y);
-        for (let i = -6; i <= 6; i++) {
-          const col = i % 2 ? '#1e4e53' : '#215359';
-          oval(ctx, i * 9, 3, 34, 49 + 5 * Math.cos(i), col);
-          line(ctx, i * 10, -8 + Math.sin(i) * 16, i * 10 - 4, 9 + Math.sin(i) * 10, '#67acbb87', 2);
+        ctx.drawImage(this.riverGap, -80, -102);
+        stamp(ctx, 'foam', 7, 14 + 12 * Math.sin(t * 1.4), 102, 113, 0.34);
+        for (const side of [-1, 1]) {
+          ctx.scale(side, 1);
+          stamp(ctx, 'ruin', 72, -24 + side * 4, 80, 83);
+          stamp(ctx, 'scrap', 71, 19 - 5 * side, 67, 64);
+          stamp(ctx, 'foam', 54, 48, 50, 38, 0.5 + 0.2 * Math.cos(t * 3 + side));
+          ctx.scale(side, 1);
         }
-        for (const s of [-1, 1])
-          for (let i = 0; i < 6; i++) {
-            const x = (70 + 8 * Math.sin(i)) * s,
-              y = (i - 2.5) * 14;
-            shape(
-              ctx,
-              [
-                [x, y - 14],
-                [x + 18 * s, y - 3],
-                [x - 3, y + 8],
-              ],
-              '#665a43',
-              '#32241f',
-              2
-            );
-          }
         ctx.restore();
       }
     for (const a of this.scars)
@@ -690,8 +702,10 @@ class Battlefield {
         }
       }
       if (u.type === 'hq' || u.type === 'relay' || u.type === 'hangar') {
-        const x = b.x + b.w * (u.type === 'hq' ? 0.75 : 0.72),
-          y = b.y + b.h * (u.type === 'hq' ? 0.11 : 0.28);
+        const [dx, dy] =
+          u.type === 'hq' ? (u.side ? [0.55, 0.02] : [0.7, 0.03]) : u.type === 'relay' ? [0.85, 0.21] : [0.32, 0.03];
+        const x = b.x + b.w * dx,
+          y = b.y + b.h * dy;
         if (Math.sin(t * 4 + u.id) > 0.12) {
           light(ctx, x, y, 7, '#ff4316');
           oval(ctx, x, y, 1.65, 1.65, '#fff4bf');
@@ -798,8 +812,8 @@ class Battlefield {
       ctx.restore();
       return;
     }
-    const px = u.x + (water ? -0.026 : -0.12) * b.w * (u.facing === 1 ? -1 : 1),
-      py = b.y + b.h * (water ? 0.31 : 0.51);
+    const px = u.x + (water ? 0.04 : 0.05) * b.w * (u.facing === 1 ? -1 : 1),
+      py = b.y + b.h * (water ? 0.16 : 0.21);
     light(ctx, px, py, 46 + Math.sin(t * 6) * 7, color, 0.88);
     const mid = b.y + b.h * 0.51;
     if (u.immune) {
@@ -1542,7 +1556,7 @@ function dressTerrain(ctx, g) {
     valley: 'oak',
     basin: 'cactus',
     sound: 'palm',
-    junction: 'blocks',
+    junction: 'conduit',
     caldera: 'ash',
     frost: 'icepine',
     atoll: 'palm',
@@ -1550,6 +1564,66 @@ function dressTerrain(ctx, g) {
   }[g.map];
   const clear = (x, y, r) =>
     !g.actors.some(u => near({ x, y }, u, r + u.radius)) && !g.ore.some(o => near({ x, y }, o, r + o.radius));
+  // Map x, y, width and optional annex. Sites without an annex are orbital lifts.
+  const settlements = {
+    valley: [
+      [144, 300, 221, 'terrace'],
+      [358, 184, 151],
+      [1388, 185, 178, 'terrace'],
+      [1248, 842, 216, 'cabin'],
+    ],
+    basin: [
+      [276, 175, 236, 'tanks'],
+      [749, 241, 150],
+      [1420, 164, 208, 'market'],
+      [755, 784, 211, 'conduit'],
+    ],
+    sound: [
+      [91, 112, 183],
+      [1419, 118, 203, 'market'],
+      [97, 896, 202, 'tanks'],
+      [1423, 926, 184],
+    ],
+    frost: [
+      [103, 222, 198, 'tanks'],
+      [1380, 112, 151],
+      [151, 928, 185],
+      [1392, 931, 225, 'cabin'],
+    ],
+    junction: [
+      [49, 448, 170, 'conduit'],
+      [1388, 129, 214],
+      [1490, 573, 166, 'lamp'],
+      [103, 882, 233, 'market'],
+    ],
+    caldera: [
+      [175, 141, 198],
+      [1415, 132, 220, 'conduit'],
+      [151, 944, 209, 'conduit'],
+      [1403, 939, 184],
+    ],
+    atoll: [
+      [113, 112, 186, 'market'],
+      [1305, 95, 163],
+      [292, 973, 178],
+      [1312, 970, 204, 'tanks'],
+    ],
+    hollow: [
+      [108, 205, 205, 'tanks'],
+      [1390, 177, 172],
+      [193, 892, 174],
+      [1412, 884, 236, 'conduit'],
+    ],
+  }[g.map];
+  for (const [x, y, w, annex] of settlements) {
+    props.push([x * 2, y * 2, annex ? g.map : 'lift', w]);
+    if (annex) props.push([x * 2 + (x < 768 ? 1 : -1) * w * 0.54, y * 2 + 12, annex, w * 0.49]);
+  }
+  for (const [x, y] of g.arena.bridges || [])
+    for (const side of [-1, 1]) {
+      const pier = x * 2 + side * (y < 512 ? 140 : 148);
+      props.push([pier, y * 2 - (y < 512 ? 54 : 63), 'lamp', 35], [pier, y * 2 + 42, 'lamp', 35]);
+    }
   for (let i = 0; i < 1700; i++) {
     const x = rand() * WIDTH,
       y = rand() * HEIGHT;
@@ -1575,10 +1649,10 @@ function dressTerrain(ctx, g) {
       [-205, -73, 'tanks', 53],
       [-56, -111, 'lamp', 32],
       [108, 105, 'boxes', 38],
-      [-13, 154, 'blocks', 53],
-      [48, -97, 'tent', 58],
+      [-13, 154, 'conduit', 53],
+      [48, -97, 'market', 58],
       [227, 56, 'lamp', 27],
-      [232, 75, 'blocks', 43],
+      [232, 75, 'conduit', 43],
     ]) {
       const p = local(x, y);
       if (g.nav.free(p.x, p.y) && clear(p.x, p.y, w * 0.26)) props.push([p.x, p.y, k, w]);
@@ -1593,7 +1667,7 @@ function dressTerrain(ctx, g) {
             [-80, 6, city ? 'lamp' : 'cabin', city ? 36 : 86],
             [-139, 28, foliage, 67],
             [67, -8, foliage, 69],
-            [42, 44, 'truck', 47],
+            [42, 44, 'market', 48],
             [-85, 38, 'bush', 27],
           ]
         : u.type === 'pump'
@@ -1601,10 +1675,10 @@ function dressTerrain(ctx, g) {
               [58, 4, 'tanks', 48],
               [-55, 24, 'boxes', 41],
               [62, -43, 'lamp', 31],
-              [-58, -41, foliage, 46],
+              [-58, -41, forest ? 'terrace' : g.map, 66],
             ]
           : [
-              [52, 23, 'blocks', 40],
+              [52, 23, 'conduit', 40],
               [-54, 4, 'boxes', 34],
             ];
     stamp(ctx, 'paving', u.x, u.y, 221, 105, 0.46);
@@ -1636,7 +1710,7 @@ function dressTerrain(ctx, g) {
       [416, 660, 'oak', 75],
       [404, 671, 'fir', 66],
       [447, 659, 'rock', 44],
-      [543, 642, 'shed', 76],
+      [531, 647, 'terrace', 82],
       [568, 632, 'fir', 93],
       [608, 530, 'oak', 96],
       [598, 502, 'fir', 78],
@@ -1683,5 +1757,6 @@ function dressTerrain(ctx, g) {
       h = (w * img.height) / img.width;
     contact(ctx, x + w * 0.09, y, w * 0.71, h * 0.21, 0.51);
     stamp(ctx, k, x, y - h * 0.39, w, h);
+    if (k === 'lamp') light(ctx, x, y - h * 0.55, w * 0.92, '#ff8f32', 0.5);
   }
 }
