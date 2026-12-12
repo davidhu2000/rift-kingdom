@@ -127,6 +127,7 @@ const assetFiles = {
   specialists:'assets/specialists.png',effects:'assets/effects.png',
   props:'assets/props.png',ground:'assets/ground.png',
   frontier:'assets/frontier.png',cast:'assets/cast.png',union:'assets/union.png',directorate:'assets/directorate.png',
+  atoll:'assets/atoll.png',hollow:'assets/hollow.png',
   valley:'assets/valley.png',basin:'assets/basin.png',junction:'assets/junction.png',sound:'assets/sound.png',frost:'assets/frost.png',caldera:'assets/caldera.png',
   buildings:'assets/structures.png',units:'assets/units.png',ember:'assets/ember.png',legion:'assets/legion.png',
   industry:'assets/infrastructure.png',blue:'assets/vanguard.png',red:'assets/furnace.png',

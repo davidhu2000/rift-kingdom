@@ -117,7 +117,8 @@ function aiProduce(g,t,units){
   ai.train=g.time+mode.plan*0.62;
   const count=type=>units.filter(u=>u.type===type).length+units.reduce((n,u)=>n+(u.queue?.filter(j=>j.type===type).length||0),0);
   if(count('harvester')<Math.max(1,Math.min(4,(t.ready.refinery||0)+1)))g.train(id,'harvester');
-  if(!count('engineer')&&g.actors.some(u=>types[u.type].strategic&&!g.allied(id,u.team)))g.train(id,'engineer');
+  const technicians=g.options.mode==='control'&&g.arena.islands?2:1;
+  if(count('engineer')<technicians&&g.actors.some(u=>types[u.type].strategic&&!g.allied(id,u.team)||u.broken))g.train(id,'engineer');
   const island=g.arena.islands,ready=t.ready;
   if(island&&ready.barracks&&ready.factory&&!count('carrier'))g.train(id,'carrier');
   const signature=commanders[t.commander][0];
@@ -164,6 +165,14 @@ function claimNeutral(g,t,units){
         !(g.mission&&g.story.targets.includes(b.id)&&b.team<0)&&g.nav.path(u,b).length);
       if(site)break;
     }
+    if(g.options.mode==='control'&&g.arena.islands&&site?.type!=='uplink'&&near(u,t.home,720)){
+      const remote=closest(u,g.actors,v=>v.type==='uplink'&&!claimed.has(v.id)&&!g.allied(t.id,v.team)&&g.visible(v,t.id));
+      const ferry=units.find(v=>v.type==='carrier'&&!v.dropSite&&!v.landingSite&&carrying(v)<5&&near(v,t.home,650));
+      if(remote&&ferry){
+        claimed.add(remote.id);ferry.dropSite=remote.id;ferry.embarkAt=g.time;
+        giveOrder(g,[u],'enter',ferry,ferry);continue;
+      }
+    }
     if(!site)continue;
     claimed.add(site.id);
     giveOrder(g,[u],'capture',site,site);
@@ -178,11 +187,26 @@ function navalOrders(g,t,units,target){
       giveOrder(g,[u],'attackMove',p);
     }
     if(u.type!=='carrier'||!active(u))continue;
+    const drop=g.get(u.dropSite);
+    if(drop&&!u.landingSite){
+      if(u.passengers.some(i=>g.get(i)?.type==='engineer')){
+        const berth=g.nav.nearest(drop.x,drop.y,'land');
+        if(berth>=0){
+          u.landingSite=centerOf(berth);giveOrder(g,[u],'move',u.landingSite);
+          continue;
+        }
+      }
+      if(g.time-u.embarkAt<15)continue;
+      u.dropSite=null;
+    }
     if(u.landingSite){
       if(near(u,u.landingSite,105)||!u.order){
         const passengers=u.passengers.map(i=>g.get(i)).filter(Boolean);
         if(unload(g,u)){
-          giveOrder(g,passengers.filter(r=>!r.inside&&r.type!=='spy'),'attackMove',target);
+          const team=passengers.filter(r=>!r.inside&&r.type!=='spy');
+          giveOrder(g,team.filter(isFighter),'attackMove',drop||target);
+          if(drop)giveOrder(g,team.filter(u=>u.type==='engineer'),'capture',drop,drop);
+          u.dropSite=null;
           if(passengers.some(r=>r.type==='spy'))t.ai.spyAt=0;
           u.landingSite=null;
           giveOrder(g,[u],'move',t.home);

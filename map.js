@@ -167,6 +167,11 @@ const iceCoast = [
   [425,633,635],[450,566,681],[498,533,919],[541,499,959],[586,436,1068],
   [631,415,1092],[695,406,1050],[749,406,1051],[791,382,1106],[873,339,1184],[1024,245,1265],
 ];
+const atollCoast=[
+  [0,324,666],[60,338,662],[140,316,683],[216,337,661],[344,322,665],[426,326,685],
+  [500,317,671],[584,329,683],[650,324,659],[751,320,673],[814,313,659],[900,335,679],
+  [987,319,685],[1070,335,662],[1144,321,672],[1250,337,661],[1340,318,668],[1410,323,677],[1536,324,667],
+];
 const maps = {
   valley: {
     name:'Twin Crossing', description:'Green valleys split by a river. Two repairable bridges control the route east.', weather:'Breeze',
@@ -210,6 +215,20 @@ const maps = {
     uplinks:[[768,277],[768,720]],pumps:[[533,512],[1008,512]],depots:[[306,512],[1230,512]],
     crates:[[597,326],[944,698],[595,688],[962,318]],
   },
+  atoll:{
+    name:'Beacon Atoll',description:'Opposing coasts and a contested island. Cross by air or ferry engineers to the island uplink.',weather:'Golden tide',naval:true,islands:true,horizontal:true,
+    spawns:[[496,177],[1041,824]],teams:[[378,190],[1165,814],[1139,185],[381,816]],
+    deposits:[[196,171],[633,119],[894,168],[1361,214],[117,788],[609,836],[878,900],[1292,750]],
+    uplinks:[[758,504],[765,249],[770,762]],pumps:[[92,241],[1434,836]],
+    depots:[[1450,161],[182,882]],crates:[[667,502],[848,498],[289,281],[1209,724],[1095,261],[427,716]],
+  },
+  hollow:{
+    name:'Nightglass',description:'Two winding roads flank a vast fissure. Hold the rim to support both routes.',weather:'Drifting spores',
+    spawns:[[281,476],[1241,496]],teams:[[313,305],[1217,656],[316,657],[1213,307]],
+    deposits:[[116,343],[502,241],[1077,248],[1379,352],[133,590],[482,734],[1027,731],[1396,573]],
+    uplinks:[[739,171],[796,814]],pumps:[[444,463],[1088,508]],depots:[[538,574],[979,389]],
+    crates:[[226,238],[1316,737],[601,301],[937,678],[757,891],[760,100]],
+  },
 };
 function terrainType(map,x,y) {
   if (x<12 || x>1524 || y<12 || y>1012) return 1;
@@ -227,6 +246,12 @@ function terrainType(map,x,y) {
       if (y>=425 && (inRiver(x,y,iceCoast)||ellipse(881,493,75,65))) return 2;
       return Number(y<69 || ellipse(0,0,523,151)||ellipse(1536,0,603,123)||ellipse(0,0,174,432)||ellipse(1536,0,166,442)||ellipse(0,1024,262,229)||ellipse(1536,1024,294,201));
     case 'junction': return Number(y<68||y>943||x<78||x>1451||ellipse(0,1024,225,259)||ellipse(1536,0,344,171)||ellipse(1536,1024,166,216));
+    case 'atoll':
+      if(ellipse(759,504,141,63))return 0;
+      if(inRiver(y,x,atollCoast))return 2;
+      return Number(y<51||y>969||ellipse(0,0,266,148)||ellipse(1304,0,283,108)||ellipse(125,1024,384,117)||ellipse(1442,1024,310,132));
+    case 'hollow':
+      return Number(y<70||y>934||x<38||x>1495||ellipse(759,479,194,211)||ellipse(0,0,206,282)||ellipse(1536,0,243,275)||ellipse(0,1024,301,285)||ellipse(1536,1024,239,300));
     case 'caldera': return Number(x<61||x>1463||y<59||y>925||ellipse(767,484,118,88)||ellipse(0,0,310,204)||ellipse(1536,0,252,207)||ellipse(0,1024,234,244)||ellipse(1536,1024,245,235));
   }
 }

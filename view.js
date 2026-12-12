@@ -359,6 +359,14 @@ class Battlefield {
         light(ctx,1538+Math.sin(i*79)*99+q*68,978+Math.cos(i*84)*55-q*153,3+q*5,'#ff641a',1-q);
       }
     }
+    if(g.map==='hollow'&&this.onScreen({x:1536,y:956},570)){
+      light(ctx,1536,1253,236+Math.sin(t*1.8)*26,'#13dcff',.36);
+      light(ctx,1696,735,136+Math.sin(t*2)*12,'#b555ff',.41);
+      for(let i=0;i<56;i++){
+        const q=(t*(.12+i%7*.01)+i*.319)%1,theta=t*.54+i*9;
+        light(ctx,1518+Math.cos(theta)*q*346,1290-q*690+Math.sin(theta)*62,5+i%7,i%3?'#2be8ff':'#c670ff',Math.sin(q*Math.PI)*.84);
+      }
+    }
     if(maps[g.map].naval||g.map==='valley'){
       for(let i=0;i<800;i++){
         const x=(i*183.71+t*(4+i%6))%WIDTH,y=(i*97.13+t*13)%HEIGHT;
@@ -808,7 +816,7 @@ class Battlefield {
   }
   illuminate(ctx,g,actors,t){
     const mode=settings.lighting;
-    const local={valley:.03,basin:.10,sound:.05,junction:.78,frost:.08,caldera:.56};
+    const local={valley:.03,basin:.10,sound:.05,junction:.78,frost:.08,caldera:.56,atoll:.08,hollow:.39};
     const night=mode==='theater'?local[g.map]:mode==='night'?1:mode==='cycle'?(1-Math.cos(g.time*Math.PI/120))/2:0;
     if(night<.15)return;
     const overlay=this.lightMask,c=overlay.getContext('2d'),scale=this.scale*.5;
@@ -875,6 +883,13 @@ class Battlefield {
     const cold=this.terrain==='frost',rain=this.terrain==='junction',hot=this.terrain==='caldera',dust=this.terrain==='basin';
     if(rain){
       ctx.fillStyle='#14263b17';ctx.fillRect(0,0,this.w,this.h);
+    }
+    if(this.terrain==='hollow'){
+      for(let i=0;i<75;i++){
+        const y=(i*167.3+t*(10+i%21))%(this.h+55);
+        const x=(i*73.82+18*Math.sin(t*.65+i)+this.w)%this.w;
+        light(ctx,x,this.h+20-y,3+i%5,i%2?'#39fff8':'#c48dff',.25+.21*Math.sin(t*1.8+i));
+      }
     }
     if(cold||rain||hot||dust){
       const count=rain?320:cold?175:70;
@@ -991,8 +1006,8 @@ function dressTerrain(ctx,g){
   const props=[];
   let seed=3914;
   const rand=()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
-  const forest=g.map==='valley',snow=g.map==='frost',city=g.map==='junction',coast=g.map==='sound';
-  const foliage={valley:'oak',basin:'cactus',sound:'palm',junction:'blocks',caldera:'ash',frost:'icepine'}[g.map];
+  const forest=g.map==='valley',snow=g.map==='frost',city=g.map==='junction',coast=g.arena.islands;
+  const foliage={valley:'oak',basin:'cactus',sound:'palm',junction:'blocks',caldera:'ash',frost:'icepine',atoll:'palm',hollow:'rock'}[g.map];
   const clear=(x,y,r)=>!g.actors.some(u=>near({x,y},u,r+u.radius))&&!g.ore.some(o=>near({x,y},o,r+o.radius));
   for(let i=0;i<1700;i++){
     const x=rand()*WIDTH,y=rand()*HEIGHT;
@@ -1000,7 +1015,7 @@ function dressTerrain(ctx,g){
     const w=24+rand()*125;
     if(forest||coast)stamp(ctx,'grass',x,y,w,w*.61,rand()*.25);
     if(city)stamp(ctx,'paving',x,y,w,w*.67,rand()*.27);
-    if(i%7||snow||city||!clear(x,y,37))continue;
+    if(i%7||snow||city||g.map==='hollow'||!clear(x,y,37))continue;
     const small=11+rand()*14;
     stamp(ctx,forest||coast?'bush':'cactus',x,y,small,small*.63,.54);
   }

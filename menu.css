@@ -373,3 +373,6 @@
 .army-finish .cta{flex:1}
 @media(max-width:940px){.deploy-grid{grid-template-columns:1fr;max-width:675px}.start-map button{font-size:13px;min-width:56px;min-height:30px;padding:3px 6px}.deploy-grid p{min-height:0}}
 @media(max-width:550px){.ai-picks{grid-template-columns:1fr 1fr}.tactic-set button{padding:5px 7px}.start-map button i{display:none}.keyline{gap:.7em}.start-map button{min-width:40px}.deploy-grid .cap small{letter-spacing:1px}}
+
+@media(min-width:801px){.setup .map-tile{aspect-ratio:1.43}.setup .map-tile span{font-size:clamp(14px,1.32vw,21px)}}
+@media(max-width:620px){.setup .map-tiles{grid-template-columns:1fr 1fr}.setup .map-tile{aspect-ratio:2.05}}
