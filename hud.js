@@ -244,7 +244,7 @@ function tab(key, open = true) {
         '" data-tip="' +
         tipAttr(tipFor(k)) +
         '">' +
-        unitPicture(d.icon || k, side, 190, 132) +
+        unitPicture(d.icon || k, side, 190, 132, seat) +
         '<div><b>' +
         name +
         '</b><span>' +
@@ -357,7 +357,7 @@ function updateQueue(force) {
           '" data-tip="' +
           tipAttr(displayName(types[type], u.side) + ' · ' + game.label(u) + '|Click to cancel and return credits.') +
           '">' +
-          unitPicture(types[type].icon || type, u.side, 100, 76) +
+          unitPicture(types[type].icon || type, u.side, 100, 76, seat) +
           '<div></div><span>' +
           (u.paused ? 'Ⅱ' : i > 0 ? i + 1 : '') +
           '</span></button>'
@@ -540,7 +540,7 @@ function drawSelection(force = false) {
   ].join('|');
   if (force || signature !== lastSelection) {
     lastSelection = signature;
-    portrait($('portrait').querySelector('canvas'), u.type, u.side);
+    portrait($('portrait').querySelector('canvas'), u.type, u.side, u.team);
     $('count').textContent = units.length > 1 ? '×' + units.length : '';
     $('role').textContent =
       units.length > 1
@@ -577,7 +577,7 @@ function drawSelection(force = false) {
                 displayName(types[k], u.side) + (hasRiders ? ' · On board' : '|Click to select this unit type.')
               ) +
               '">' +
-              unitPicture(k, u.side, 78, 57) +
+              unitPicture(k, u.side, 78, 57, u.team) +
               '<span>' +
               n +
               '</span></button>'
@@ -622,7 +622,7 @@ function renderGroups() {
         ' units|Double-tap to focus."><b>' +
         key +
         '</b>' +
-        unitPicture(troops[0].type, troops[0].side, 80, 58) +
+        unitPicture(troops[0].type, troops[0].side, 80, 58, seat) +
         '<span>' +
         troops.length +
         '</span></button>'
@@ -696,7 +696,7 @@ function initFieldReport() {
           : 'harvester';
         return (
           '<button>' +
-          unitPicture(portrait, watching ? item.side : 0, 120, 88) +
+          unitPicture(portrait, watching ? item.side : 0, 120, 88, watching ? item.id : undefined) +
           '<div><b>' +
           name +
           '</b><span></span><em></em></div></button>'

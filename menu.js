@@ -9,8 +9,8 @@ const pad = n => String(n).padStart(2, '0');
 const currency = n => Math.floor(n).toLocaleString('en-US');
 const figure = (name, w = 240, h = w) =>
   '<canvas data-picture="' + name + '" width="' + w + '" height="' + h + '"></canvas>';
-const unitPicture = (type, side, w = 154, h = 118) =>
-  '<canvas data-sprite="' + type + ' ' + side + '" width="' + w + '" height="' + h + '"></canvas>';
+const unitPicture = (type, side, w = 154, h = 118, owner) =>
+  `<canvas data-sprite="${type} ${side}${owner == null ? '' : ' ' + owner}" width="${w}" height="${h}"></canvas>`;
 const go = (action, label, symbol = '', cls = '', disabled = false) =>
   '<button class="' +
   cls +
