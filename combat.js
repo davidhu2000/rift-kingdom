@@ -24,7 +24,7 @@ function pairedGate(g, gate) {
   if (!ready(gate) || !g.teams[gate.team].online) return null;
   return g.list(gate.team, 'gate').find(u => u !== gate && ready(u));
 }
-const reach = u => (types[u.type].range || 0) + (u.deployed ? 106 : 0);
+const reach = u => (types[u.type].range || 0) + (u.deployed ? 106 : 0) + (u.type === 'qilin' && u.energized ? 50 : 0);
 const canCarry = (u, v) =>
   !!v?.passengers &&
   u !== v &&
@@ -511,6 +511,11 @@ function interact(g, u, o, dt) {
     if (carrying(v)) unload(g, v, true);
     v.team = u.team;
     v.side = u.side;
+    if (v.type === 'plant' || v.type === 'sunwell') {
+      v.type = powerBuilding(u.side);
+      v.linked = false;
+      v.gridParent = null;
+    }
     v.hp = v.max;
     v.queue = [];
     v.repair = false;
@@ -633,7 +638,7 @@ function fire(g, u, v) {
     splash: d.splash || 0,
     arc: d.arc,
     burn: (u.type === 'siege' && u.side === 1) || u.type === 'manta',
-    chain: d.chain,
+    chain: u.type === 'qilin' && u.energized ? 1 : d.chain,
     drain: u.type === 'leech',
     heavy: firepower >= 49,
   });
@@ -802,7 +807,11 @@ function operate(g, u, dt) {
     const cadence = d.areaRepair ? 20 : 4;
     if (g.frame % cadence === u.id % cadence) specialistAura(g, u, d);
   }
-  if (g.time - u.hitAt > 7 && u.barrier) u.shield = Math.min(u.barrier, u.shield + dt * u.barrier * 0.16);
+  if (u.shield < u.barrier) {
+    const wait = u.energized ? (t.tech.resonance ? 1 : 3) : 7;
+    if (g.time - u.hitAt > wait)
+      u.shield = Math.min(u.barrier, u.shield + dt * u.barrier * (u.energized ? 0.25 : 0.16));
+  }
   if (g.time - u.hitAt > 6 && (u.rank === 3 || u.type === 'titan')) u.hp = Math.min(u.max, u.hp + dt * 9);
   if (u.scripted) {
     if (g.story.kind === 'convoy') driveConvoy(g, u, dt);

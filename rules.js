@@ -7,8 +7,8 @@ const factions = [
     color: '#5dd9ff',
     motto: 'Leave the keys with the people.',
     detail:
-      'Swift units and regenerating barriers. Hover scouts cross water. Reduce incoming damage with the Aegis field.',
-    bonus: '12% faster movement · 12% rechargeable shields',
+      'Send Sun Kites out from your Sunwells to extend construction and recharge shields. Park a Wooden Ox to build a forward base, then bring in a Qilin to guard the line.',
+    bonus: 'Mobile grid · Sky Loom · Shield recharge',
   },
   {
     name: 'Meridian Combine',
@@ -57,12 +57,32 @@ const rulesets = {
   survival: ['Last stand', 'Survive ten escalating waves. Keep at least one allied headquarters online.'],
 };
 
+const GRID_REACH = 440,
+  GRID_RADIUS = 210,
+  OX_RADIUS = 225;
+const powerBuilding = side => (side ? 'plant' : 'sunwell');
+const worksResearch = ['mirrors', 'joinery', 'resonance'];
+const worksUnits = ['kite', 'ox', 'qilin'];
 const categories = {
   base: [
     'Construction',
     'structures',
-    ['plant', 'barracks', 'refinery', 'factory', 'relay', 'lab', 'hangar', 'dock', 'nexus'],
+    [
+      'sunwell',
+      'loom',
+      'lantern',
+      'plant',
+      'barracks',
+      'refinery',
+      'factory',
+      'relay',
+      'lab',
+      'hangar',
+      'dock',
+      'nexus',
+    ],
   ],
+  works: ['Sky Loom', 'network', [...worksResearch, ...worksUnits]],
   defense: ['Fortifications', 'hold', ['wall', 'tower', 'antiair', 'bunker', 'gate', 'forge']],
   infantry: ['Personnel', 'army', ['ranger', 'engineer', 'spy', 'strider']],
   motor: [
@@ -88,8 +108,14 @@ const categories = {
   tech: ['Research', 'research', ['drills', 'optics', 'armor', 'servos', 'flux', 'mastery']],
 };
 const structures = [...categories.base[2], ...categories.defense[2]];
-const troops = [...categories.infantry[2], ...categories.motor[2], ...categories.air[2], ...categories.fleet[2]];
-const techs = categories.tech[2];
+const troops = [
+  ...worksUnits,
+  ...categories.infantry[2],
+  ...categories.motor[2],
+  ...categories.air[2],
+  ...categories.fleet[2],
+];
+const techs = [...worksResearch, ...categories.tech[2]];
 const MAX_QUEUE = 8,
   MAX_CAP = 90,
   BUILD_RADIUS = 320,
@@ -131,6 +157,50 @@ const types = {
     'Builds your base, generates 6 credits per second and provides 20 unit slots.',
     { cap: 20, sight: 410 }
   ),
+  sunwell: structure(
+    'Sunwell',
+    111,
+    920,
+    350,
+    8,
+    125,
+    'Shanhe · Grid source',
+    'Starts a power line. Link Lanterns and parked Sun Kites within 440. Nearby Shanhe shields recover faster. Silk Mirrors adds 30 power per Sunwell.',
+    { faction: 0, grid: true, sight: 460 }
+  ),
+  loom: structure(
+    'Sky Loom',
+    136,
+    1180,
+    550,
+    10,
+    -20,
+    'Shanhe · Research and fabrication',
+    'Weave Silk Mirrors for Sun Kites and learn Cloud Joinery for Wooden Oxen. Combine both to research Jade Resonance and build Qilin guardians.',
+    { faction: 0, requires: 'sunwell', cap: 8 }
+  ),
+  lantern: structure(
+    'Lantern',
+    69,
+    540,
+    150,
+    4,
+    -5,
+    'Shanhe · Power relay',
+    'Extends a line by 440. Build near a Sunwell, a lit Lantern or a linked Sun Kite. A broken line goes dark until reconnected.',
+    { faction: 0, grid: true, requires: 'sunwell', sight: 460 }
+  ),
+  district: structure(
+    'District',
+    148,
+    1800,
+    0,
+    0,
+    0,
+    'Yunxi · Civilian district',
+    'Heat this district by parking a linked Sun Kite or building a powered node within 210.',
+    { neutral: true }
+  ),
   plant: structure(
     'Power Plant',
     110,
@@ -139,7 +209,8 @@ const types = {
     8,
     125,
     'Energy',
-    'Generates 125 power. An overloaded grid slows production and disables powered defenses.'
+    'Generates 125 power. An overloaded grid slows production and disables powered defenses.',
+    { faction: 1 }
   ),
   barracks: structure(
     'Barracks',
@@ -397,6 +468,45 @@ const types = {
     'Crystal colossus',
     'A walking foundry that devours entire seams of ore. Leave the violet circles before they burst.',
     { raid: true, damage: 90, range: 248, delay: 1.24, splash: 64, targets: 'any', sight: 640 }
+  ),
+  kite: troop(
+    'Sun Kite',
+    null,
+    'loom',
+    70,
+    260,
+    290,
+    6,
+    123,
+    'Shanhe · Flying relay',
+    'Stops to relay power. Park within 440 of a live node to extend the line, recharge shields and build within 210, even across water. Moving breaks its link.',
+    { faction: 0, requiresTech: ['mirrors'], grid: true, domain: 'air', sight: 460 }
+  ),
+  ox: troop(
+    'Wooden Ox',
+    null,
+    'loom',
+    82,
+    810,
+    620,
+    11,
+    65,
+    'Shanhe · Mobile construction',
+    'Park on land to build within 225 without an existing base. Nearby structures build 50% faster. Extra Oxen do not stack.',
+    { faction: 0, requiresTech: ['joinery'], sight: 320 }
+  ),
+  qilin: troop(
+    'Qilin',
+    null,
+    'loom',
+    77,
+    720,
+    1060,
+    16,
+    76,
+    'Shanhe · Grid guardian',
+    'Crosses water. On a live line its arc reaches a second target and gains 50 range. Defends against both ground and air.',
+    { faction: 0, requiresTech: ['resonance'], domain: 'hover', damage: 64, range: 167, delay: 1.25, targets: 'any' }
   ),
   ranger: troop(
     'Ranger',
@@ -729,6 +839,21 @@ function inRoster(type, side, commander) {
 }
 
 const research = {
+  mirrors: ['Silk Mirrors', 280, 7, 'Unlocks Sun Kites. Each Sunwell supplies 30 more power.', 'kite'],
+  joinery: [
+    'Cloud Joinery',
+    390,
+    9,
+    'Unlocks the Wooden Ox for remote construction. Build faster wherever it parks.',
+    'ox',
+  ],
+  resonance: [
+    'Jade Resonance',
+    740,
+    14,
+    'Unlocks the Qilin guardian. Shielded Shanhe units on the grid start recharging just one second after taking a hit.',
+    'qilin',
+  ],
   drills: ['Deep extraction', 700, 18, 'Harvesters carry 50% more and load faster.', 'harvester'],
   optics: ['Sensor mesh', 600, 14, 'Units and structures gain 25% longer vision.', 'relay'],
   armor: ['Ceramic shell', 1000, 22, 'Mobile units take 20% less damage.', 'vanguard'],
@@ -738,6 +863,9 @@ const research = {
 };
 for (const [id, [name, cost, time, desc, icon]] of Object.entries(research))
   types[id] = { name, cost, time, desc, icon, role: 'Research', research: true, source: 'lab', unique: true };
+
+for (const key of worksResearch) Object.assign(types[key], { faction: 0, source: 'loom', role: 'Shanhe · Research' });
+types.resonance.requiresTech = ['mirrors', 'joinery'];
 
 const powers = {
   scan: {

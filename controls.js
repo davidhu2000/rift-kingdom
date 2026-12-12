@@ -48,6 +48,7 @@ function select(objects, append = false, toggle = false) {
         hangar: 'air',
         hq: 'base',
         lab: 'tech',
+        loom: 'works',
       }[units[0].type];
       if (category && !compact()) tab(category, false);
     }
@@ -499,6 +500,7 @@ $('closeTray').onclick = () => aside.classList.remove('open');
 $('chat-input').addEventListener('focus', () => keys.clear());
 $('convoy').onclick = () => dispatch({ act: 'convoy' });
 $('objective').onclick = () => {
+  if (game.story.kind === 'dawn' && !replay) return focusDawn();
   const p = objective(game, seat).target;
   if (p) {
     focusAt(p);
@@ -561,7 +563,7 @@ window.addEventListener('keydown', e => {
   else if (key === 'i') nextIdle();
   else if (key === 'j') nextIdle('harvester');
   else if (key === 'o') nextIdle('production');
-  else if (key === 'b') tab('base');
+  else if (key === 'b') tab(e.shiftKey && !game.teams[seat].side ? 'works' : 'base');
   else if (key === 't') tab('infantry');
   else if (key === 'y') tab('tech');
   else if (key === '+' || key === '=') view.zoom(1.23);

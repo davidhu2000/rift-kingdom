@@ -10,27 +10,33 @@ const cast = [
 ];
 
 const campaigns = [
-  ['The River Oath', 'Three strangers share a cup of river water and promise to answer the next distress call.'],
+  ['The River Oath', 'An engineer, a councilwoman and a free captain swear to answer the next distress call.'],
   ['The Broken Seal', 'Take command of a defecting Meridian fleet. Return the keys to the worlds that built the grid.'],
 ];
 
 const missions = [
   {
-    name: 'A Borrowed Grid',
+    name: 'The Dying Sun',
     map: 'valley',
-    kind: 'capture',
+    kind: 'dawn',
     enemy: 'Meridian Recovery',
     voice: 0,
     intro:
-      'I’m Hu Chengwei. I built colonies for the Meridian Combine until they cut off a town for missing a payment. Today Yunxi hired my new outfit, Shanhe Works. That’s me and a borrowed tug.',
-    task: 'Build a second Power Plant. Repair the north bridge and hold its uplink for 75 seconds.',
-    hint: 'Place a Power Plant near your HQ. Select an Engineer and click the broken north bridge. Escort the Engineer across to claim the uplink. Keep two plants and the bridge working. Train replacement Engineers at the Barracks.',
-    bonus: 'Keep your first engineer alive',
-    start: [1, 'The rice terraces are drying out. Give us one more power plant and I can run the pumps in reverse.'],
-    update: [0, 'Hear that? Gravity does half the work. Keep the line open while the upper reservoirs fill.'],
+      'I’m Hu Chengwei. I built colonies for Meridian until they cut off a town over a debt. This morning they turned Yunxi’s orbital mirrors away from the sun. I still know how to catch the light.',
+    task: 'Keep a Sun Kite connected and heat two districts for 40 seconds before the freeze.',
+    hint: 'Build a Sunwell near the Lantern at HQ and a Sky Loom. Research Silk Mirrors, then send a Sun Kite to each district you want to heat. Leave the Kites in place. If a line breaks, build a Lantern between the two ends.',
+    bonus: 'Finish with all three districts warm',
+    start: [
+      1,
+      'Frost on the clinic windows, Hu. Build a Sunwell near your workshop. We can still reach two districts before the pipes freeze.',
+    ],
+    update: [
+      0,
+      'The first district is warm. Leave that line in place. Send another Sun Kite while I keep Meridian busy.',
+    ],
     end: [
       2,
-      'Lin poured three cups from the first tap. I pledged my ship, she pledged her crews, and Hu pledged his tug. Then he asked if he could borrow it another week.',
+      'Lin melted the frost on a peach blossom and let it fall into our cups. The three of us made a promise. Whoever calls next, we go.',
     ],
   },
   {

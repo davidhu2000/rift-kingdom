@@ -4,9 +4,9 @@ const lessons = [
   ['Move your scout', 'Select the blue Skimmer. Send it to the gold marker below your base.'],
   [
     'Power the grid',
-    'Choose Power Plant in Construction. Place it on clear land near your headquarters.',
+    'Choose Sunwell in Construction. Place it on clear land near your headquarters.',
     'base',
-    'plant',
+    'sunwell',
   ],
   [
     'Start mining',
@@ -51,7 +51,7 @@ function teach(g) {
     t = g.teams[0];
   const complete = [
     () => g.list(0).some(u => !u.building && near(u, s.beacon, 73)),
-    () => t.ready.plant,
+    () => t.ready.sunwell,
     () => t.mined >= 300,
     () => t.ready.barracks,
     () => g.get(s.pump).team === 0,

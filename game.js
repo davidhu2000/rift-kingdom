@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 4,
+  rulesVersion: 5,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -372,6 +372,48 @@ class Match {
       }
     return result;
   }
+  // A breadth-first walk from every working Sunwell keeps the links deterministic.
+  // Omit the moving Kite for previews so it can't use its own downstream relays.
+  gridLinks(team, omit) {
+    const links = new Map();
+    if (!this.teams[team].online || this.teams[team].side) return links;
+    const relays = [];
+    for (const u of this.actors) {
+      if (u === omit || u.team !== team || !types[u.type].grid || !active(u) || u.disabled > this.time || u.moving)
+        continue;
+      if (u.type === 'sunwell') links.set(u, null);
+      else relays.push(u);
+    }
+    for (const source of links.keys())
+      for (const next of relays) if (!links.has(next) && near(source, next, GRID_REACH)) links.set(next, source.id);
+    return links;
+  }
+  gridSource(team, p, movingKite) {
+    const nodes = movingKite?.linked ? this.gridLinks(team, movingKite).keys() : this.actors;
+    return closest(p, nodes, u => u.team === team && u.linked && near(u, p, GRID_REACH));
+  }
+  updateGrid() {
+    const grids = this.teams.map(t => this.gridLinks(t.id));
+    for (const u of this.actors) {
+      const nodes = grids[u.team];
+      if (types[u.type].grid) {
+        u.linked = nodes.has(u);
+        u.gridParent = nodes.get(u) ?? null;
+      } else if (u.type === 'district') {
+        const source = closest(u, grids[0].keys(), v => near(u, v, GRID_RADIUS));
+        u.linked = !!source;
+        u.gridParent = source?.id ?? null;
+      }
+      if (!u.building && u.barrier) {
+        u.energized = false;
+        for (const node of nodes.keys())
+          if (near(u, node, GRID_RADIUS)) {
+            u.energized = true;
+            break;
+          }
+      }
+    }
+  }
   recount() {
     for (const t of this.teams) {
       t.count = t.cap = t.supply = t.demand = t.queued = 0;
@@ -393,18 +435,23 @@ class Match {
       else t.demand -= d.power;
     }
     for (const t of this.teams) {
+      if (t.ready.sunwell) {
+        t.ready.plant = t.ready.sunwell;
+        if (t.tech.mirrors) t.supply += 30 * t.ready.sunwell;
+      }
       t.cap = Math.min(MAX_CAP, t.cap);
       const online = t.demand <= t.supply && t.blackout <= this.time;
       if (t.online !== online && (t.supply || t.demand))
         this.message(
           t.id,
           online ? 'power' : 'low',
-          online ? 'Grid restored' : 'Power low · build a Power Plant',
+          online ? 'Grid restored' : 'Power low · build ' + types[powerBuilding(t.side)].name,
           t.home,
           5
         );
       t.online = online;
     }
+    this.updateGrid();
   }
   requirement(team, type, ignoreCost = false) {
     const t = this.teams[team],
@@ -417,7 +464,10 @@ class Match {
     if (type === 'dock' && !maps[this.map].naval) return 'Requires navigable sea';
     if (type === 'nexus' && !this.options.superpowers) return 'Strategic powers disabled';
     if (d.building && !t.ready.hq && !t.ready.depot) return 'Requires a headquarters';
-    for (const req of [d.requires, d.source]) if (req && !t.ready[req]) return 'Requires ' + types[req].name;
+    for (const req of [d.requires, d.source])
+      if (req && !t.ready[req]) return 'Requires ' + types[req === 'plant' ? powerBuilding(t.side) : req].name;
+    const missing = d.requiresTech?.filter(key => !t.tech[key]);
+    if (missing?.length) return 'Research ' + missing.map(key => types[key].name).join(' and ');
     if (
       d.unique &&
       this.actors.some(u => u.team === team && u.hp > 0 && (u.type === type || u.queue?.some(j => j.type === type)))
@@ -479,7 +529,12 @@ class Match {
       d = types[u.type];
     const speed = t.online ? 1 : 0.36;
     if (u.progress < 1) {
-      const v = Math.min(1 - u.progress, (dt * speed * (t.commander === 0 ? 1.25 : 1)) / d.time);
+      const assisted =
+        !t.side &&
+        this.nearby(u, OX_RADIUS).some(
+          v => v.type === 'ox' && v.team === u.team && active(v) && !v.moving && v.disabled <= this.time
+        );
+      const v = Math.min(1 - u.progress, (dt * speed * (t.commander === 0 ? 1.25 : 1) * (assisted ? 1.5 : 1)) / d.time);
       u.progress += v;
       u.hp = Math.min(u.max, u.hp + u.max * 0.82 * v);
       if (u.progress >= 1) {
@@ -487,7 +542,14 @@ class Match {
         this.recount();
         if (u.type === 'refinery') this.spawn(u, 'harvester');
         if (u.type === 'gate' && t.ready.gate === 2) this.message(u.team, 'arch', 'Slipgate link online', u);
-        else this.message(u.team, 'built', d.name + ' complete', u, 0.45);
+        else
+          this.message(
+            u.team,
+            u.type === 'sunwell' ? 'well' : u.type === 'loom' ? 'loom' : 'built',
+            d.name + ' complete',
+            u,
+            0.45
+          );
         if (u.type === 'nexus')
           for (const other of this.teams)
             if (this.hostile(other.id, u.team)) this.message(other.id, 'surgeAlert', 'Enemy Nexus online', u);
@@ -513,16 +575,32 @@ class Match {
     if (spec.research) {
       t.tech[job.type] = true;
       t.upgrades.push(job.type);
+      if (job.type === 'mirrors') this.recount();
       this.message(u.team, 'research', spec.name + ' online', u);
     } else {
       const unit = this.spawn(u, job.type);
       if (!unit) return;
-      this.message(u.team, 'newunit', this.label(unit) + ' ready', unit, 1.5);
+      this.message(u.team, unit.type === 'kite' ? 'kiteReady' : 'newunit', this.label(unit) + ' ready', unit, 1.5);
       t.trained++;
       t.queued--;
       t.count++;
     }
     u.queue.shift();
+  }
+  buildReach(u, type) {
+    if (!active(u)) return 0;
+    if (type === 'lantern') return u.linked ? GRID_REACH : 0;
+    if (u.type === 'kite') return u.linked ? GRID_RADIUS : 0;
+    if (u.type === 'ox') return !u.moving && u.disabled <= this.time ? OX_RADIUS : 0;
+    if (
+      !u.building ||
+      types[u.type].defense ||
+      u.type === 'pump' ||
+      u.type === 'uplink' ||
+      (u.type === 'lantern' && !u.linked)
+    )
+      return 0;
+    return type === 'dock' ? 565 : BUILD_RADIUS;
   }
   placement(team, type, p, deploy = null) {
     const d = types[type];
@@ -531,18 +609,12 @@ class Match {
       radius = type === 'wall' ? 23 : d.width * 0.41;
     if (
       !deploy &&
-      !this.actors.some(
-        u =>
-          u.team === team &&
-          u.building &&
-          active(u) &&
-          !types[u.type].defense &&
-          u.type !== 'pump' &&
-          u.type !== 'uplink' &&
-          near(p, u, dock ? 565 : BUILD_RADIUS)
-      )
+      !this.actors.some(u => {
+        const radius = u.team === team && this.buildReach(u, type);
+        return radius && near(p, u, radius);
+      })
     )
-      return 'Outside construction range';
+      return type === 'lantern' ? 'Place within 440 of a live power line' : 'Outside construction range';
     if (!deploy && this.options.fog && !dock && !this.vision[team]?.lit[fogIndex(p)]) return 'Scout this area first';
     if (dock && (this.nav.terrain[indexAt(p.x, p.y)] !== 2 || this.nav.nearest(p.x, p.y, 'land', 10) < 0))
       return 'Place in shallow coastal water';

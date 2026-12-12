@@ -8,8 +8,9 @@ let lastSelection = '',
   tipTimer,
   confirmSell = 0;
 const catalogTabs = Object.entries(categories);
-const hotkeys = { base: 'B', infantry: 'T', tech: 'Y', scan: 'Z', drop: 'X', field: 'C', strike: 'N' };
+const hotkeys = { base: 'B', works: 'Shift + B', infantry: 'T', tech: 'Y', scan: 'Z', drop: 'X', field: 'C', strike: 'N' };
 const commands = {
+  works: ['network', 'Sky Loom', '⇧B', 'Open research and production at this Sky Loom.'],
   move: [
     'move',
     'Move',
@@ -181,7 +182,8 @@ function onGameEvent(e) {
   view.effect(e);
 }
 function tab(key, open = true) {
-  if (!categories[key]) return;
+  const side = game.teams[seat].side;
+  if (!categories[key] || (key === 'works' && side)) return;
   ui.tab = key;
   if (open && compact()) aside.classList.add('open');
   else if (!open) aside.classList.remove('open');
@@ -220,11 +222,11 @@ function tab(key, open = true) {
   }
   for (const btn of bar.children) {
     btn.setAttribute('aria-pressed', btn.dataset.tab === key);
-    btn.hidden = btn.dataset.tab === 'fleet' && !maps[game.map].naval;
+    btn.hidden = (btn.dataset.tab === 'works' && side !== 0) || (btn.dataset.tab === 'fleet' && !maps[game.map].naval);
   }
-  const side = game.teams[seat].side;
   $('category-title').firstElementChild.textContent = title;
-  $('category-title').querySelector('small').textContent = factions[side].short;
+  $('category-title').querySelector('small').textContent =
+    key === 'works' ? 'Research + build' : factions[side].short;
   const list = $('catalog');
   list.dataset.category = key;
   list.innerHTML = cards
@@ -236,6 +238,7 @@ function tab(key, open = true) {
     .map(k => {
       const d = types[k],
         name = displayName(d, side);
+      if (key === 'works') return loomCard(k, d, side);
       return (
         '<button class="card" data-type="' +
         k +
@@ -258,6 +261,13 @@ function tab(key, open = true) {
   list.scrollTop = 0;
   updateCards();
 }
+function loomCard(k, d, side) {
+  const badge = d.research ? icon({ mirrors: 'scan', joinery: 'repair', resonance: 'field' }[k]) : unitPicture(k, side, 190, 132, seat);
+  const prerequisite = k === 'resonance' ? '<small>Both studies</small>' : '';
+  return `<button class="card ${d.research ? 'blueprint' : 'project'}" data-type="${k}" aria-label="${d.name}" data-tip="${tipAttr(tipFor(k))}">
+    ${badge}<div>${prerequisite}<b>${d.name}</b><span>${icon('cash')}${currency(d.cost)}<time>${d.time}s</time></span></div><em></em>
+  </button>`;
+}
 function updateCards() {
   const t = game.teams[seat];
   const counts = {};
@@ -272,13 +282,14 @@ function updateCards() {
       error = game.requirement(seat, type);
     const blocked = !!error && error !== 'Insufficient credits',
       complete = t.tech[type];
-    const state = [error, counts[type], ui.build === type].join(',');
+    const state = [error, counts[type], ui.build === type, !!complete].join(',');
     if (card.dataset.state === state) continue;
     card.dataset.state = state;
     card.classList.toggle('locked', blocked && !complete);
     card.classList.toggle('poor', !!error && !blocked);
     card.classList.toggle('chosen', ui.build === type);
     card.classList.toggle('complete', !!complete);
+    card.classList.toggle('queued', !!counts[type]);
     card.dataset.tip = tipFor(type) + (error ? '|' + error : '');
     card.querySelector('em').innerHTML = complete
       ? icon('check')
@@ -369,6 +380,12 @@ function updateQueue(force) {
   entries.forEach(
     ({ job }, i) => ($('queue').children[i].querySelector('div').style.width = clamp(job.progress * 100, 0, 100) + '%')
   );
+  if (ui.tab === 'works') {
+    for (const card of $('catalog').querySelectorAll('.queued')) {
+      const order = entries.find(e => e.type === card.dataset.type);
+      if (order) card.style.setProperty('--progress', Math.floor(order.job.progress * 100) + '%');
+    }
+  }
 }
 $('queue').onclick = e => {
   const b = e.target.closest('button');
@@ -449,10 +466,12 @@ $('powers').onclick = e => {
 function selectionActions(units) {
   const u = units[0],
     d = types[u.type];
+  if (u.type === 'district') return [];
   if (u.team !== seat || u.scripted || replay) return ['intel'];
   if (u.building) {
     if (!active(u)) return ['cancel'];
     const buttons = [];
+    if (u.type === 'loom' && !game.teams[seat].side) buttons.push('works');
     if (troops.some(k => types[k].source === u.type)) buttons.push('rally', 'primary');
     if (carrying(u)) buttons.push('unload');
     if (u.queue.length) buttons.push('pause');
@@ -518,6 +537,16 @@ function drawSelection(force = false) {
   }
   const u = units[0],
     d = types[u.type];
+  const gridStatus = units.length === 1 && active(u) && (u.team === seat || u.type === 'district')
+    ? {
+      kite: u.moving ? 'In transit' : u.linked ? 'Grid linked' : 'No link',
+      lantern: u.linked ? 'Grid linked' : 'No link',
+      sunwell: u.linked ? 'Grid source' : 'Offline',
+      district: u.linked ? 'Heated' : 'Freezing',
+      ox: u.moving ? 'In transit' : 'Build +50%',
+      qilin: u.energized ? 'Energized' : 'Off grid',
+    }[u.type]
+    : '';
   const hp = units.reduce((s, v) => s + v.hp, 0),
     max = units.reduce((s, v) => s + v.max, 0);
   const groups = [...new Set(units.map(v => v.type))];
@@ -537,10 +566,11 @@ function drawSelection(force = false) {
     !!u.queue?.length,
     active(u),
     u.type,
+    gridStatus,
   ].join('|');
   if (force || signature !== lastSelection) {
     lastSelection = signature;
-    portrait($('portrait').querySelector('canvas'), u.type, u.side, u.team);
+    portrait($('portrait').querySelector('canvas'), u.type === 'district' ? districtArt[u.district] : u.type, u.side, u.team);
     $('count').textContent = units.length > 1 ? '×' + units.length : '';
     $('role').textContent =
       units.length > 1
@@ -555,6 +585,7 @@ function drawSelection(force = false) {
               ? rankName[u.rank] + ' · ' + u.kills + ' kills'
               : d.role;
     $('name').textContent = groups.length > 1 ? units.length + ' units' : game.label(u);
+    if (gridStatus) $('role').textContent = gridStatus;
     const actions = selectionActions(units);
     $('actions').innerHTML = actions.map(k => actionButton(k, u)).join('');
     $('actions').classList.toggle('dense', actions.length > 6);
@@ -600,6 +631,11 @@ function drawSelection(force = false) {
 }
 $('actions').onclick = e => {
   const key = e.target.closest('button')?.dataset.order;
+  if (key === 'works') {
+    cancelMode();
+    tab(key);
+    return;
+  }
   if (key) action(key);
 };
 $('squad').onclick = e => {
@@ -672,7 +708,93 @@ function updateReplayBar() {
     (row.querySelector('time').textContent = timing(scrub.value * STEP) + ' / ' + timing(replay.time));
   scrub.onchange = () => seekReplay(+scrub.value);
 }
+const districtArt = ['clinic', 'foundry', 'garden'];
+function initDawn() {
+  const orders = $('orders'),
+    dawn = game.story.kind === 'dawn';
+  orders.classList.toggle('dawn', dawn);
+  $('freeze')?.remove();
+  $('districts')?.remove();
+  $('objective').dataset.tip = 'Locate objective|Click to focus the camera.';
+  if (!dawn) return;
+  orders.insertAdjacentHTML('beforeend', `<div id="freeze" class="plate"><small>Frost in</small><time></time></div>
+    <div id="districts" class="plate" role="group" aria-label="Heat two districts">
+    ${game.story.targets.map((id, i) => {
+      const district = game.get(id);
+      return `<button data-site="${id}">
+        ${unitPicture(districtArt[i], 0, 84, 72)}
+        <div><b>${escapeText(district.title.split(' ').pop())}</b><span></span></div>${icon('power')}
+      </button>`;
+    }).join('')}</div>`);
+  drawAssets($('districts'));
+  $('districts').onclick = e => {
+    const button = e.target.closest('button');
+    const district = game.get(Number(button?.dataset.site));
+    if (!district) return;
+    aside.classList.remove('open');
+    if (button.classList.contains('send') && selectedKite()) {
+      issue(district);
+      return;
+    }
+    focusAt(district);
+    view.effect({ kind: 'ping', ...point(district) });
+  };
+}
+function selectedKite() {
+  if (replay || ui.build || ui.power || ui.selected.size !== 1) return;
+  const u = selected()[0];
+  // The shortcut must never pull a relay out of an existing line.
+  if (u?.type === 'kite' && u.team === seat && !u.order && !game.actors.some(v => v.gridParent === u.id)) return u;
+}
+function focusDawn() {
+  const task = objective(game, seat);
+  if (task.type) {
+    cancelMode();
+    tab(task.category);
+    $('catalog').querySelector(`[data-type="${task.type}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (types[task.type].building) view.home();
+    return;
+  }
+  aside.classList.remove('open');
+  if (task.unit) {
+    select([task.unit]);
+    if (!view.onScreen(task.unit)) focusAt(task.unit);
+    return;
+  }
+  if (task.target) {
+    focusAt(task.target);
+    view.effect({ kind: 'ping', ...point(task.target) });
+  }
+}
+function updateDawn(task) {
+  const s = game.story, left = Math.max(0, Math.ceil(s.deadline - game.time));
+  const kite = selectedKite();
+  $('freeze').querySelector('time').textContent = timing(left);
+  $('freeze').classList.toggle('urgent', left <= 60);
+  $('districts').style.setProperty('--thaw', Math.min(100, s.held * 100 / s.holdTime) + '%');
+  for (const button of $('districts').children) {
+    const district = game.get(+button.dataset.site),
+      reward = ['Wisp', 'Qilin', '1,000'][district.district],
+      send = !!kite && !district.linked,
+      status = district.linked ? 'Heated' : send ? 'Send Kite' : district.litOnce ? 'Unlinked' : '+' + reward;
+    if (button.dataset.status === status) continue;
+    const action = (send ? 'Send Sun Kite to ' : 'Locate ') + district.title;
+    button.dataset.status = status;
+    button.classList.toggle('warm', district.linked);
+    button.classList.toggle('send', send);
+    button.setAttribute('aria-label', action + (district.linked ? ' · Heated' : ' · Freezing'));
+    button.dataset.tip = action + '|First heat grants ' + reward + (district.district === 2 ? ' credits.' : '.');
+    button.querySelector('span').textContent = status;
+  }
+  if (replay) return;
+  const pick = task.unit && !kite;
+  if (pick) $('objective').querySelector('b').textContent = 'Select Sun Kite';
+  $('objective').classList.toggle('prompt', !!pick);
+  $('objective').dataset.tip = 'Show me|' + task.text;
+  guideCard(task);
+}
 function initFieldReport() {
+  initDawn();
   const panel = $('field-report'),
     watching = !!replay || game.teams[seat].out;
   panel.hidden = game.story.kind !== 'convoy' && !watching;
@@ -780,6 +902,7 @@ function updateHud(force = false) {
       ? 'Full battlefield · ' + game.teams.filter(t => !t.out).length + ' remain'
       : 'Allied vision'
     : task.label;
+  if (game.story.kind === 'dawn') updateDawn(task);
   if (game.story.kind === 'convoy') {
     const current = game.story.hold ? 'Resume convoy' : 'Hold convoy';
     if ($('convoy').textContent !== current) $('convoy').textContent = current;
@@ -838,11 +961,14 @@ function guideLesson(task) {
       audio.speak('school' + step, 5);
     };
   }
+  guideCard(task, step === 7);
+}
+function guideCard(task, cueAttack = false) {
   let hint;
   if (task.type && !ui.build) {
     const showCard = ui.tab === task.category && (!compact() || aside.classList.contains('open'));
     hint = showCard ? '[data-type="' + task.type + '"]' : '[data-tab="' + task.category + '"]';
-  } else if (step === 7)
+  } else if (cueAttack)
     hint = ui.action
       ? null
       : selected().some(isFighter)

@@ -22,7 +22,8 @@ const defaultSettings = {
 };
 // Reuse preferences and workshop maps. Old campaign states and replays use different rules.
 const storageKey = key =>
-  (['settings', 'nickname', 'difficulty', 'skirmish', 'layouts'].includes(key) ? 'riftline.2.' : 'riftkingdom.1.') + key;
+  (['settings', 'nickname', 'difficulty', 'skirmish', 'layouts'].includes(key) ? 'riftline.2.' : 'riftkingdom.1.') +
+  key;
 function recall(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(storageKey(key))) ?? fallback;
@@ -137,6 +138,11 @@ const audio = {
     if (!units.length || performance.now() < this.replyAt) return;
     const lead = units[0];
     if (lead.building) return;
+    if (worksUnits.includes(lead.type)) {
+      this.replyAt = performance.now() + 1500;
+      this.speak(lead.type + (action === 'move' ? 1 : action === 'choose' ? 0 : 2), 1);
+      return;
+    }
     const commander = types[lead.type].commander;
     if (commander != null) {
       this.replyAt = performance.now() + 1400;

@@ -153,13 +153,24 @@ function covertOrders(g, t, units, target) {
     ai.spyAt = g.time + 3;
   }
 }
+function gridPost(g, t, target) {
+  const type = g.options.mode === 'control' ? 'uplink' : 'pump';
+  return closest(t.home, g.actors, u => u.type === type && g.visible(u, t.id)) || target;
+}
 // Computer players use the same economy, visibility, build ranges and orders
 // as people. Their starting intelligence includes the other landing zones.
 function computerBuild(g, t, type, focus) {
   if (g.requirement(t.id, type)) return false;
-  const hubs = g.active(t.id, 'hq');
+  const lantern = type === 'lantern',
+    expansion = type === 'refinery' && t.ready.refinery && tacticalAI(g, t);
+  const hubs = lantern ? g.active(t.id).filter(u => u.building && u.linked) : g.active(t.id, 'hq');
+  if (lantern) {
+    if (!hubs.length) return false;
+    const post = gridPost(g, t, focus);
+    if (!hubs.some(u => near(u, post, GRID_RADIUS))) focus = post;
+  }
   if (!hubs.length || (types[type].defense && t.style === 'fortify')) hubs.push(...g.active(t.id, 'depot'));
-  if (type === 'refinery' && t.ready.refinery && tacticalAI(g, t)) {
+  if (expansion) {
     const ore = closest(
       t.home,
       g.ore,
@@ -167,24 +178,35 @@ function computerBuild(g, t, type, focus) {
     );
     if (ore) {
       focus = ore;
+      const ox = g.active(t.id, 'ox')[0];
+      if (ox && !ox.order && !near(ox, ore, OX_RADIUS) && canReachFront(g, ox, ore)) {
+        giveOrder(g, [ox], 'move', ore);
+        return true;
+      }
+      if (ox?.order?.mode === 'move' && near(ox.order, ore, 30)) return true;
       hubs.push(
         ...g
           .active(t.id)
           .filter(
-            u => u.building && !types[u.type].defense && ['depot', 'factory', 'plant', 'barracks'].includes(u.type)
+            u =>
+              g.buildReach(u, type) &&
+              ['depot', 'factory', 'plant', 'sunwell', 'loom', 'lantern', 'barracks', 'ox'].includes(u.type)
           )
       );
     }
   }
   const hub = closest(focus, hubs);
   if (!hub) return false;
-  const dock = type === 'dock',
-    radius = dock ? 565 : BUILD_RADIUS;
+  const radius = g.buildReach(hub, type);
   const facing = simAngle(focus.y - hub.y, focus.x - hub.x);
-  const preferred = types[type].defense ? 290 : type === 'refinery' && t.ready.refinery && tacticalAI(g, t) ? 260 : 146;
+  const preferred = types[type].defense ? 290 : expansion ? 260 : 146;
   for (let n = 0; n < 270; n++) {
     const a = facing + (n % 2 ? -1 : 1) * (n % 38) * 0.166;
-    const r = dock ? radius - 55 * Math.floor(n / 38) : clamp(preferred + ((n % 7) - 3) * 48, 105, radius);
+    const r = lantern
+      ? radius - 40 - (n % 4) * 55
+      : type === 'dock'
+        ? radius - 55 * Math.floor(n / 38)
+        : clamp(preferred + ((n % 7) - 3) * 48, 105, radius);
     const p = { x: hub.x + simCos(a) * r, y: hub.y + simSin(a) * r };
     if (!g.placement(t.id, type, p) && !g.build(t.id, type, p)) return true;
   }
@@ -197,28 +219,19 @@ function planBase(g, t, target, units) {
   const mode = modes[t.difficulty];
   if (g.time < ai.plan) return;
   ai.plan = g.time + mode.plan;
-  const program = ['plant', 'barracks', 'refinery', 'factory', 'relay', 'tower'];
-  if (t.style === 'air') program.push('hangar', 'plant', 'lab', 'hangar');
-  if (t.style === 'fortify') program.push('tower', 'antiair', 'plant', 'tower');
+  const power = powerBuilding(t.side);
+  const program = [power, 'barracks', 'refinery', 'factory'];
+  if (!t.side && !g.mission) program.push('loom', 'lantern');
+  program.push('relay', 'tower');
+  if (t.style === 'air') program.push('hangar', power, 'lab', 'hangar');
+  if (t.style === 'fortify') program.push('tower', 'antiair', power, 'tower');
   if (t.style === 'fortify' && tacticalAI(g, t)) program.push('bunker');
   if (naval) program.push('dock', 'hangar', 'antiair');
   if (t.style === 'rush') program.push('factory');
-  program.push(
-    'plant',
-    'lab',
-    'refinery',
-    'hangar',
-    'antiair',
-    'tower',
-    'plant',
-    'factory',
-    'nexus',
-    'tower',
-    'antiair'
-  );
-  if (t.side && !g.mission) program.splice(program.indexOf('nexus'), 0, 'forge');
-  if ((!t.online && t.blackout < g.time) || (t.supply - t.demand < 30 && count('plant') < 5)) {
-    if (!units.some(u => u.type === 'plant' && !active(u))) computerBuild(g, t, 'plant', t.home);
+  program.push(power, 'lab', 'refinery', 'hangar', 'antiair', 'tower', power, 'factory', 'nexus', 'tower', 'antiair');
+  if (!g.mission) program.splice(program.indexOf('nexus'), 0, t.side ? 'forge' : 'lantern');
+  if ((!t.online && t.blackout < g.time) || (t.supply - t.demand < 30 && count(power) < 5)) {
+    if (!units.some(u => u.type === power && !active(u))) computerBuild(g, t, power, t.home);
     return;
   }
   if (
@@ -234,6 +247,7 @@ function planBase(g, t, target, units) {
   )
     return;
   if (ai.armorUntil > g.time && count('tower') < 2 && computerBuild(g, t, 'tower', target)) return;
+  if (tacticalAI(g, t) && count('ox') && count('refinery') === 1 && computerBuild(g, t, 'refinery', target)) return;
   const requests = {};
   for (const type of program) {
     requests[type] = (requests[type] || 0) + 1;
@@ -246,7 +260,30 @@ function planBase(g, t, target, units) {
   }
   if (t.cap - t.count < 7 && t.cap < MAX_CAP) computerBuild(g, t, 'barracks', target);
 }
-function aiProduce(g, t, units) {
+function runLoom(g, t, units, target, count) {
+  const project = ['mirrors', 'kite', 'joinery', 'ox', 'resonance', 'qilin'].find(k => !t.tech[k] && !count(k));
+  if (
+    project &&
+    t.online &&
+    t.credits > types[project].cost + 200 &&
+    !units.some(u => u.type === 'loom' && u.queue.length)
+  )
+    g.train(t.id, project);
+  // A fixed line supplies the outpost. Only the last span moves with the front.
+  const kite = units.find(u => u.type === 'kite' && active(u) && !u.order);
+  const front = closest(target, units, u => active(u) && isFighter(u) && (u.target || u.order?.mode === 'attackMove'));
+  const gap = units.find(u => u.type === 'lantern' && active(u) && !u.linked);
+  const goal = gap || front || gridPost(g, t, target);
+  const root = closest(goal, units, u => u.building && u.linked);
+  if (!root) return;
+  const guardian = units.find(u => u.type === 'qilin' && active(u) && !u.target && !u.order && near(u, t.home, 465));
+  if (guardian && !near(guardian, root, GRID_RADIUS)) giveOrder(g, [guardian], 'attackMove', root);
+  if (!kite) return;
+  const f = Math.min(1, (GRID_REACH - 40) / Math.max(1, dist(root, goal)));
+  const p = { x: root.x + (goal.x - root.x) * f, y: root.y + (goal.y - root.y) * f };
+  if (!kite.linked || !near(kite, p, 90)) giveOrder(g, [kite], 'move', p);
+}
+function aiProduce(g, t, units, target) {
   const { id, ai } = t;
   if (g.time < ai.train) return;
   const mode = modes[t.difficulty];
@@ -265,6 +302,13 @@ function aiProduce(g, t, units) {
     g.train(id, 'engineer');
   const island = g.arena.islands,
     ready = t.ready;
+  if (!g.mission && !t.side && ready.loom) {
+    runLoom(g, t, units, target, count);
+    // Leave enough for the Ox's expansion and first guardian once a defense is in place.
+    const expanding = tacticalAI(g, t) && count('ox') && count('refinery') === 1;
+    const guarding = t.tech.resonance && !count('qilin');
+    if (t.count >= 12 && t.credits < 1300 && (expanding || guarding)) return;
+  }
   if (island && ready.barracks && ready.factory && !count('carrier')) g.train(id, 'carrier');
   if (
     island &&
@@ -591,7 +635,7 @@ function advanceSquad(g, t, squad, objective) {
   const air = style === 'air',
     rush = style === 'rush';
   if (air || rush || (squad.length >= 9 && ai.wave % 2)) {
-    const priority = air ? ['nexus', 'hangar', 'factory', 'refinery'] : ['refinery', 'plant'];
+    const priority = air ? ['nexus', 'hangar', 'factory', 'refinery'] : ['refinery', 'plant', 'sunwell'];
     const secondary = closest(
       objective,
       contacts,
@@ -634,7 +678,7 @@ function think(g, t) {
   scoutReport(g, t);
   planBase(g, t, target, units);
   covertOrders(g, t, units, target);
-  aiProduce(g, t, units);
+  aiProduce(g, t, units, target);
   claimNeutral(g, t, units);
   if (tactical) fieldOrdersAI(g, t, units);
   const army = units.filter(

@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.4.0';
+const gameVersion = '0.5.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -69,7 +69,7 @@ let screenPage = '',
   bookSide = 0,
   bookEntry = 'vanguard',
   archiveTab = 'saves';
-const battleSetup = { ...gameOptions, ...recall('skirmish', {}) };
+const battleSetup = { ...gameOptions, ...recall('skirmish', {}), rulesVersion: gameOptions.rulesVersion };
 let missionDifficulty = recall('difficulty', 'standard'),
   dialogPrevious = '',
   lastScroll = 0;
@@ -236,7 +236,7 @@ function setupScreen(online = false) {
     arena = arenaFor(o);
   return `${heading(online ? 'Host match' : 'Skirmish', online ? net.label : 'Custom battle')}
     <div class="shell-content setup">
-      <section class="map-select">
+      <section class="map-select" style="--team:${factions[selected].color}">
         <div class="cap"><b>Battlefield</b><div class="map-tools"><small>${arena.weather} ${arena.naval ? ' &nbsp; / &nbsp; Naval' : ''}</small>${go('workshop', 'Edit map', 'editor')}</div></div>
         <div class="map-tiles">${Object.entries(maps)
           .map(([k, a]) => mapTile(k, a, k === o.map))
@@ -319,6 +319,7 @@ const manualKeys = [
   ['Tactical pause / execute', 'K / Enter'],
   ['Undo planned order', 'Ctrl or ⌘ + Z'],
   ['Cancel / pause', 'Esc / P'],
+  ['Sky Loom · Shanhe', 'Shift + B'],
   ['Quick save / load', 'F5 / F9'],
   ['Chat / ping', 'Enter / Alt + click'],
   ['Match roster and connection', 'Backtick / signal bars'],
@@ -337,6 +338,16 @@ function manualScreen() {
         'refinery',
         'Fund the base',
         'Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Build more harvesters at the Factory.',
+      ],
+      [
+        'sunwell',
+        'Carry sunlight',
+        'Shanhe Sunwells power Lanterns and stationary Sun Kites within 440. Chain them across a river to build on the far bank. Moving a Kite interrupts every link that depends on it.',
+      ],
+      [
+        'loom',
+        'Master the Sky Loom',
+        'Press Shift + B as Shanhe. Silk Mirrors unlocks Sun Kites. Cloud Joinery unlocks Wooden Oxen for remote construction. Research both to learn Jade Resonance and field Qilin guardians.',
       ],
       [
         'plant',
@@ -392,7 +403,7 @@ function manualScreen() {
   if (manualTab === 'roster' || manualTab === 'research') {
     const tech = manualTab === 'research',
       catalog = tech
-        ? [...techs, ...Object.keys(powers)]
+        ? [...techs.filter(k => inRoster(k, bookSide)), ...Object.keys(powers)]
         : [
             'hq',
             ...structures,
@@ -420,9 +431,9 @@ function manualScreen() {
       Cost: d.cost ? currency(d.cost) : 0,
       Time: d.time && d.time + ' s',
       Cooldown: d.cooldown && d.cooldown + ' s',
-      Requires: [d.source, d.requires]
+      Requires: [d.source, d.requires, ...(d.requiresTech || [])]
         .filter(Boolean)
-        .map(k => types[k].name)
+        .map(k => types[k === 'plant' ? powerBuilding(side) : k].name)
         .join(' + '),
     };
     body = `<div class="book"><section><div class="catalog-index">${catalog

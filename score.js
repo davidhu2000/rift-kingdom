@@ -207,12 +207,9 @@ function sceneSound(mix, g, view) {
     const pan = Math.random() * 1.5 - 0.75;
     mix.nextScene = now + 1.7 + Math.random() * 0.72;
     wind(210 + Math.random() * 100, 4.5, 0.095, pan, 1.38);
-    // The same impeller sound returns at the wells after the Yunxi mission.
-    const filling =
-      g.story.kind === 'capture' && g.story.held && !g.get(g.story.bridge)?.broken && !gridIssue(g.teams[0], 2);
     const pump = g.actors.find(
       u =>
-        ((filling && u.id === g.story.targets[0]) || (u.type === 'pump' && u.team >= 0)) &&
+        ((u.type === 'district' && u.linked) || (u.type === 'pump' && u.team >= 0)) &&
         view.onScreen(u) &&
         view.sees(g, u)
     );
