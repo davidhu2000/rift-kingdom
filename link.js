@@ -3,9 +3,67 @@
 const roomAlphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const randomCode=(size=6)=>Array.from(crypto.getRandomValues(new Uint8Array(size)),x=>roomAlphabet[x%roomAlphabet.length]).join('');
 const localFile=location.protocol==='file:';
+
+// A tab keeps its seat through short Wi-Fi drops and browser stream resets.
+// Reopen explicitly so even a fatal EventSource error gets a retry.
+function lanPort(path,opened){
+  let stream,deadline,retry,ready=false,closed=false,failed=false;
+  let pending=Promise.resolve(),seq=0,last=0;
+  function lost(){
+    if(closed)return;
+    failed=true;
+    net.disconnected();
+  }
+  function listen(){
+    deadline??=setTimeout(lost,4000);
+    stream=new EventSource(path+(ready?'?after='+last:''));
+    stream.onopen=()=>{
+      clearTimeout(deadline);deadline=null;
+      if(!ready){ready=true;opened();}
+    };
+    stream.onmessage=event=>{
+      const n=Number(event.lastEventId);
+      if(n<=last)return;
+      if(n!==last+1){lost();return;}
+      last=n;
+      net.receive(JSON.parse(event.data));
+    };
+    stream.onerror=()=>{
+      stream.close();
+      if(!closed)retry=setTimeout(listen,250);
+    };
+  }
+  async function send(body,leaving){
+    if(failed)return;
+    const until=performance.now()+4000;
+    while(performance.now()<until){
+      try{
+        const signal=AbortSignal.timeout(Math.max(1,Math.min(1200,Math.ceil(until-performance.now()))));
+        const response=await fetch(path,{method:'POST',body,keepalive:leaving,signal});
+        if(response.ok)return;
+        if(response.status<500)break;
+      }catch{}
+      if(closed)return;
+      await new Promise(resolve=>setTimeout(resolve,160));
+    }
+    lost();
+  }
+  listen();
+  return {
+    postMessage(data){
+      const body=JSON.stringify({...data,seq:++seq}),leaving=data.type==='bye';
+      pending=pending.then(()=>send(body,leaving));
+    },
+    close(){
+      closed=true;
+      clearTimeout(deadline);clearTimeout(retry);
+      stream.close();
+    },
+  };
+}
 const net={
-  active:false,room:null,port:null,id:randomCode(16),hostId:null,players:[],options:null,mySide:null,
-  get owner(){return this.hostId===this.id;},
+  active:false,room:null,port:null,id:null,hostId:null,players:[],options:null,mySide:null,
+  get owner(){return !!this.hostId&&this.hostId===this.id;},
   get invite(){return localFile?this.room:(this.origin||location.origin)+'/#join='+this.room;},
   get size(){return cooperative(this.options.mode)||this.options.format==='duel'?2:4;},
   get seats(){
@@ -23,8 +81,10 @@ const net={
     this.connect(randomCode(),true);
   },
   connect(code,owner){
+    if(this.room)return;
     const name=this.name;
     remember('nickname',name);
+    this.id=randomCode(16);
     this.room=code;this.active=false;this.hostId=owner?this.id:null;
     this.lobbyChat=[];this.draft='';this.origin=null;
     this.players=[{id:this.id,name,seat:0,ready:owner,side:owner?this.mySide??battleSetup.side:battleSetup.side,commander:battleSetup.commander}];
@@ -43,22 +103,12 @@ const net={
       this.port.onmessage=e=>this.receive(e.data);
       opened();
     }else{
-      const path='/rooms/'+code+'/'+this.id;
-      const stream=new EventSource(path);
-      let pending=Promise.resolve();
-      this.port={postMessage:data=>{
-        const body=JSON.stringify(data);
-        pending=pending.then(()=>fetch(path,{method:'POST',body})).then(r=>{if(!r.ok)throw Error();})
-          .catch(()=>{if(this.room===code)this.disconnected();});
-      },close:()=>stream.close()};
+      this.port=lanPort('/rooms/'+code+'/'+this.id,opened);
       if(owner)fetch('/invite').then(r=>r.ok?r.text():'').then(origin=>{
         if(!/^http:\/\/[0-9.]+:\d+$/.test(origin))return;
         this.origin=origin;
         if($('invite'))$('invite').value=this.invite;
       }).catch(()=>{});
-      stream.onmessage=event=>this.receive(JSON.parse(event.data));
-      stream.onopen=opened;
-      stream.onerror=()=>this.disconnected();
     }
   },
   broadcast(type,data={}){
