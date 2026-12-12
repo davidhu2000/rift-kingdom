@@ -401,6 +401,11 @@ class Match {
       for(const u of this.nearby(pos,p.radius))if(this.allied(team,u.team)&&!u.building)u[t.side?'overdrive':'aegis']=this.time+18;
       voice=t.side?'rage':'shield';
     }else{
+      if(team===0&&this.story.kind==='collapse'&&near(pos,this.story.vent,180)){
+        if(!this.story.targets.every(id=>this.allied(team,this.get(id)?.team)))return 'Secure both rim uplinks before targeting the crater';
+        // The uplinks transmit the order at cast time, before the strike arrives.
+        a.linked=true;
+      }
       voice=t.side?'sun':'ion';
       this.hazards.push({...a,side:t.side,until:this.time+4.25});
       for(const other of this.teams)if(this.hostile(team,other.id))this.message(other.id,'incoming','Incoming energy surge',pos);

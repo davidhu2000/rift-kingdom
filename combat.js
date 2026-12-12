@@ -502,8 +502,7 @@ function updateShots(g,dt){
   for(const h of g.hazards){
     if(h.until>g.time)continue;
     g.effect('surge',h,{side:h.side,radius:h.radius,raid:h.raid});
-    if(h.team===0&&g.story.kind==='collapse'&&near(h,g.story.vent,180)&&g.story.targets.every(id=>g.get(id)?.team===0))
-      g.story.collapsed=true;
+    if(h.linked)g.story.collapsed=true;
     for(const v of g.nearby(h,h.radius)){
       if(!g.hostile(h.team,v.team))continue;
       const factor=1-0.5*dist(h,v)/h.radius;

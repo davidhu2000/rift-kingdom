@@ -89,7 +89,7 @@ const missions = [
     name: 'Into the Furnace', map: 'caldera', kind: 'collapse', voice: 3,
     intro: 'The machines at the crater answer to a man who sounds like me. They are obeying the last order I gave before the flood. Bring everyone home. It is time to let them stop.',
     task: 'Control both rim uplinks, then cast Sunfall into the crater.',
-    hint: 'Capture both marked uplinks with engineers. Build a Relay, a Lab and a Nexus to charge Sunfall. With both uplinks connected, target the glowing crater using Sunfall. Keep your grid online.',
+    hint: 'Use engineers to secure both marked uplinks. Your ally’s uplinks count too. Build a Relay, a Lab and a Nexus to charge Sunfall. With both uplinks connected, target the glowing crater using Sunfall. Keep your grid online.',
     bonus: 'Preserve both starting refineries',
     start: [5, 'Two uplinks, one on each side of the vent. I can fly a team over their lines.'],
     update: [4, 'Both channels are open. Use Sunfall on the heart of the crater. I will hold the link.'],

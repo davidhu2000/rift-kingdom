@@ -348,7 +348,7 @@ function tickObjective(g){
   if(s.kind==='survival'){waveTick(g);return;}
   if(g.mission){
     if(!g.list(0,'hq').length){g.finish(1,'Your headquarters fell.');return;}
-    const owned=s.targets.filter(id=>g.get(id)?.team===0).length;
+    const owned=s.targets.filter(id=>g.allied(0,g.get(id)?.team)).length;
     switch(s.kind){
       case 'capture':
         if(owned){
@@ -410,7 +410,7 @@ function objective(g,team=0){
   if(g.options.training)return lessonPlan(g);
   if(g.options.mode==='raid')return raidGoal(g);
   const s=g.story,t=g.teams[team],sites=s.targets.map(i=>g.get(i)).filter(Boolean);
-  const goal=sites.find(u=>u.team!==team)||sites[0],enemy=g.nearestEnemy(team,t.home);
+  const goal=sites.find(u=>!g.allied(team,u.team))||sites[0],enemy=g.nearestEnemy(team,t.home);
   const centers=g.actors.filter(u=>u.type==='uplink');
   const focus=goal||enemy||t.home;
   const name=g.mission?.name||rulesets[g.options.mode][0];
@@ -433,7 +433,9 @@ function objective(g,team=0){
       return summary(s.wave<s.maxWaves?'Wave '+(s.wave+1)+' / '+s.maxWaves+' in '+timing(Math.ceil(s.nextWave-g.time)):'Final wave · '+left+' left',s.kind==='defense'?sites[0]:g.teams[1].home);
     }
     case 'collapse':{
-      const n=sites.filter(u=>u.team===0).length;
+      const pulse=g.hazards.find(h=>h.linked);
+      if(pulse)return summary('Sunfall linked · '+timing(Math.ceil(pulse.until-g.time)),s.vent);
+      const n=sites.filter(u=>g.allied(0,u.team)).length;
       return n===2?summary(t.ready.nexus?'Cast Sunfall into crater':'Build a Nexus for Sunfall',s.vent):summary('Secure rim uplinks · '+n+' / 2',goal,sites);
     }
     case 'control':return summary('Signal · '+signal(g,t.alliance)+' / 300',closest(t.home,centers,u=>!g.allied(team,u.team))||centers[0],centers);
