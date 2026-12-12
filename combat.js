@@ -267,10 +267,11 @@ function interact(g,u,o,dt) {
       if(v.hp<v.max)return;
     }
   }else if(o.mode==='capture'&&!g.allied(u.team,v.team)){
-    if(!types[v.type].strategic&&v.hp>v.max/2){nextOrder(u);return;}
+    if(!types[v.type].strategic&&(v.hp>v.max/2||v.team<0)){nextOrder(u);return;}
     u.work+=dt;
     if(u.work<1.6)return;
     if(v.team>=0)g.message(v.team,'destroy',g.label(v)+' captured',v);
+    if(carrying(v))unload(g,v,true);
     v.team=u.team;v.side=u.side;v.hp=v.max;v.queue=[];v.repair=false;v.paused=false;
     v.disabled=0;v.progress=1;v.target=0;v.rally=null;
     g.teams[u.team].captured++;

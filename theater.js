@@ -28,7 +28,12 @@ function openSpot(g,type,goal,radius=420,domain='land'){
 }
 function station(g,team,type,pos,params={}){
   const domain=type==='dock'?'sea':unitDomain(type,g.teams[team]?.side);
-  const p=openSpot(g,type,pos,type==='dock'?685:415,domain);
+  let p=openSpot(g,type,pos,type==='dock'?685:415,domain);
+  if(!p&&g.frame>0&&!types[type].building){
+    // Keep reinforcements arriving even when the intended zone is fenced off.
+    const cell=g.nav.nearest(pos.x,pos.y,domain);
+    if(cell>=0)p=centerOf(cell);
+  }
   if(!p)throw new Error('No free site for '+type+' on '+g.map);
   return Object.assign(g.create(team,type,p.x,p.y),params);
 }
