@@ -214,6 +214,7 @@ function endGame() {
   if (waitingEnd || !game?.result) return;
   waitingEnd = true;
   if (replay) seat = replay.seat || 0;
+  updateObjectives();
   const won = wonBattle();
   if (!replay) storeDebrief();
   renderScreen('debrief');
@@ -328,6 +329,7 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
   }
   ui.selected = new Set(saved?.selection || game.list(seat, 'vanguard').map(u => u.id));
   $('map-name').textContent = game.arena.name;
+  expandObjectives(true);
   initFieldReport();
   initRaidHud();
   tab('base', false);

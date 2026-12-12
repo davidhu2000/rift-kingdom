@@ -52,6 +52,10 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 
 ## Build and command
 
+- **Objectives** in the upper left check off as you play. The counter tracks required steps. Bonuses appear separately. Temporary conditions, such as keeping two districts heated, uncheck if the line goes down. Click the heading to collapse or reopen the list.
+- **Move a building** by selecting it and choosing **Move** or pressing **M**. Click a green site within another structure’s or builder’s construction range. Right-click or press **Esc** to cancel. Relocation is free and keeps health, construction progress, garrisons, production queues and rally points. Mission landmarks and neutral sites stay fixed.
+- **Assign group** saves the selected units under a number from **1–9**. You can also use **Ctrl + 1** to save Group 1. Press **1** or click its numbered portrait to recall it. Press the number twice to jump to the group. With nothing selected, **Ctrl + 1** clears that slot. Your groups stay private in multiplayer and are included in local saves.
+
 **Shanhe Works** can move its power network across the battlefield. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Shen Zhao builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** covers 27 unit types, 18 constructible structures and nine research projects.
 
 ### Shanhe’s Sky Loom
@@ -78,6 +82,7 @@ A powered **Sunwell** starts a line. **Lanterns** and stationary **Sun Kites** p
 | Action | Input |
 | --- | --- |
 | Select, add, select same type | Click or box drag, Shift, double-click |
+| Move a building | Select it, press M, then click a green site |
 | Issue a contextual order, queue a waypoint | Click or right-click a target, hold Shift to queue |
 | Move, attack move, change formation | M, Shift + A, Q. After M or Shift + A, drag to set facing and match the slowest unit's pace. |
 | Patrol, guard, stop, hold position, seek | R, Shift + D, Shift + S, G, E |
@@ -134,7 +139,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.5 keeps settings, workshop layouts, campaign unlocks and honors from 0.4. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
+Version 0.6 supports 0.5 saves and replays. All multiplayer participants need the same version. Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
 Three manual slots, a quick save and an optional once-a-minute autosave live in browser storage. Changing browser, profile, address or local file location may separate your saves. Replays record orders, including multiplayer host changes. Scrub the timeline, switch viewpoints or toggle the eye to reveal the entire map. The battle report lets you compare units, credits mined and losses inflicted over time.
 

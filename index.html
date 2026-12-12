@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="menu.css">
   <link rel="stylesheet" href="presence.css">
   <link rel="stylesheet" href="shanhe.css">
+  <link rel="stylesheet" href="groups.css">
+  <link rel="stylesheet" href="objectives.css">
 </head>
 <body>
   <div id="game" hidden>
@@ -40,20 +42,33 @@
       <section id="field" aria-label="Battlefield">
         <canvas id="world" aria-label="Select a unit, then click a destination or enemy. Drag to select a group."></canvas>
         <div id="orders">
-          <button class="objective plate" id="objective" data-tip="Locate objective|Click to focus the camera.">
-            <i data-icon="objective"></i>
-            <span><small></small><b></b></span>
-            <i data-icon="locate"></i>
-          </button>
-          <button id="intel" class="plate" data-tip="Mission details" aria-label="Mission details"><i data-icon="info"></i></button>
-          <button id="convoy" class="plate" hidden></button>
+          <div id="directive">
+            <button class="objective plate" id="objective" data-tip="Locate objective|Click to focus the camera.">
+              <i data-icon="objective"></i>
+              <span><small></small><b></b></span>
+              <i data-icon="locate"></i>
+            </button>
+            <button id="intel" class="plate" data-tip="Mission details" aria-label="Mission details"><i data-icon="info"></i></button>
+            <button id="convoy" class="plate" hidden></button>
+          </div>
+          <section class="plate" id="objectives" aria-label="Objectives">
+            <button id="objectives-toggle" aria-controls="objective-list" aria-expanded="true">
+              <small>Objectives</small>
+              <span id="objective-meter" aria-hidden="true"></span>
+              <b id="objective-count" aria-live="polite"></b>
+              <i data-icon="down"></i>
+            </button>
+            <ol id="objective-list"></ol>
+          </section>
+          <div id="powers"></div>
         </div>
-        <button id="raid-hud" class="plate" hidden aria-label="Locate colossus"></button>
-        <div id="messages" role="status" aria-live="polite"></div>
-        <div id="radio" hidden></div>
-        <section id="coach" class="plate" hidden aria-live="polite"></section>
-        <div id="powers"></div>
-        <div id="groups"></div>
+        <div id="dispatches">
+          <button id="raid-hud" class="plate" hidden aria-label="Locate colossus"></button>
+          <div id="radio" hidden></div>
+          <section id="coach" class="plate" hidden aria-live="polite"></section>
+          <div id="messages" role="status" aria-live="polite"></div>
+        </div>
+        <div id="groups" role="group" aria-label="Saved groups"></div>
         <div id="mode" class="plate" hidden><span></span><button aria-label="Cancel command"><i data-icon="close"></i></button></div>
         <div id="zoom" class="plate">
           <button id="chat" aria-label="Chat" data-tip="Chat · Enter" hidden><i data-icon="chat"></i></button>
@@ -66,7 +81,18 @@
           <button id="portrait" aria-label="Center on selection" data-tip="Center on selection · Space"><canvas width="180" height="152"></canvas><span id="count"></span></button>
           <div id="readout"><small id="role"></small><b id="name"></b><div id="health"><div></div></div><span id="hp"></span></div>
           <div id="actions"></div>
-          <div id="squad"></div>
+          <div id="selection-tools">
+            <div id="group-tool" hidden>
+              <button class="plate" id="assign-group" aria-controls="group-picker" aria-expanded="false" data-tip="Assign group · Ctrl + 1–9|Choose a number to store this selection. Press it once to select, twice to center.">
+                <i data-icon="army"></i><b>Assign group</b><i data-icon="plus"></i>
+              </button>
+              <div class="plate" id="group-picker" role="group" aria-label="Assign group" hidden>
+                <small>Assign group</small><span>Ctrl + 1–9</span>
+                <div id="group-slots"></div>
+              </div>
+            </div>
+            <div id="squad"></div>
+          </div>
         </section>
         <div id="chat-log" hidden></div>
         <form id="chat-form" hidden><input id="chat-input" autocomplete="off" maxlength="150" placeholder="Message commanders"><button type="submit" aria-label="Send"><i data-icon="next"></i></button></form>
@@ -111,6 +137,7 @@
   <script src="combat.js"></script>
   <script src="training.js"></script>
   <script src="theater.js"></script>
+  <script src="objectives.js"></script>
   <script src="raids.js"></script>
   <script src="commanders.js"></script>
   <script src="sprites.js"></script>

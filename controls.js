@@ -96,11 +96,15 @@ function selectMatching() {
   }
   select(game.list(seat).filter(u => kinds.has(u.type) && !u.scripted && !u.inside));
 }
+function groupMembers(key) {
+  return (ui.groups.get(key) || []).map(id => game.get(id)).filter(u => u?.team === seat && u.hp > 0);
+}
 function controlGroup(key, assign = false, add = false) {
-  const members = (ui.groups.get(key) || []).map(id => game.get(id)).filter(u => u?.team === seat && u.hp > 0);
+  const members = groupMembers(key);
+  showGroupPicker(false);
   if (assign) {
     const squad = selected().filter(u => u.team === seat && !u.scripted);
-    if (add && !squad.length) return;
+    if (!squad.length && (add || ui.selected.size)) return;
     if (add && members.some(u => u.building !== squad[0].building)) {
       notify('Keep buildings and units in separate groups');
       return;
@@ -109,16 +113,21 @@ function controlGroup(key, assign = false, add = false) {
       const ids = new Set((add ? members.concat(squad) : squad).map(u => u.id));
       ui.groups.set(key, [...ids]);
       notify('Group ' + key + ' · ' + ids.size + ' assigned');
-    } else ui.groups.delete(key);
-    lastGroup = null;
+    } else if (ui.groups.delete(key)) notify('Group ' + key + ' cleared');
+    lastGroup = { key, time: -Infinity };
     renderGroups();
     return;
   }
-  const units = members.filter(active);
-  if (!units.length) return;
-  select(units, add);
-  if (lastGroup?.key === key && performance.now() - lastGroup.time < 420) focusSelection();
+  const units = members.filter(u => !u.inside);
+  if (!units.length) {
+    if (members.length) notify('Group ' + key + ' is aboard');
+    else if (!$('group-tool').hidden) notify('Group ' + key + ' empty · Ctrl + ' + key + ' assigns this selection');
+    return;
+  }
+  const center = lastGroup?.key === key && performance.now() - lastGroup.time < 420;
   lastGroup = { key, time: performance.now() };
+  select(units, add);
+  if (center) focusSelection();
 }
 function action(key) {
   const units = selected(),
@@ -539,12 +548,16 @@ window.addEventListener('keydown', e => {
   }
   const key = e.key.toLowerCase();
   // Shift turns the top number row into punctuation on many layouts.
-  const group = /^Digit[1-9]$/.test(e.code) ? e.code.slice(-1) : /^[1-9]$/.test(key) ? key : null;
+  const group = /^(Digit|Numpad)[1-9]$/.test(e.code) ? e.code.slice(-1) : /^[1-9]$/.test(key) ? key : null;
+  if (!$('group-picker').hidden && !group && !['shift', 'control'].includes(key)) {
+    showGroupPicker(false);
+    if (key === 'escape') return;
+  }
   if (e.ctrlKey && !group) return;
   if (group || /^f[1-4]$/.test(key)) {
     e.preventDefault();
     if (!e.repeat) {
-      if (group) controlGroup(group, e.ctrlKey, e.shiftKey);
+      if (group) controlGroup(group, e.ctrlKey || !$('group-picker').hidden, e.shiftKey);
       else cameraMark(key.toUpperCase(), e.shiftKey);
     }
     return;

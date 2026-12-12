@@ -310,10 +310,12 @@ const manualKeys = [
   ['Center last alert', 'L'],
   ['Save / recall camera', 'Shift + F1–F4 / F1–F4'],
   ['Assign / recall group', 'Ctrl + 1–9 / 1–9'],
+  ['Center a group', 'Press its number twice'],
   ['Append units to group', 'Ctrl + Shift + 1–9'],
   ['Add group to selection', 'Shift + 1–9'],
   ['Minimap command', 'Right-click or Shift + A then click'],
   ['Move / attack move', 'M / Shift + A'],
+  ['Move a building', 'Select it, press M, choose a site'],
   ['Change formation', 'Q'],
   ['Move in formation', 'M or Shift + A, then drag to face'],
   ['Patrol / guard', 'R / Shift + D'],
@@ -336,13 +338,18 @@ function manualScreen() {
   let body = '';
   if (manualTab === 'controls')
     body = `<div class="keys">${manualKeys.map(([a, b]) => '<div><span>' + a + '</span><b>' + b + '</b></div>').join('')}</div>
-    <p class="touch-note">Touch controls · Tap a unit, then tap a destination or target. Drag to pan. Hold briefly and drag to select a group. Pinch to zoom. Tap the bottom icons to open production.</p>`;
+    <p class="touch-note">Touch controls · Tap a unit, then tap its destination. Drag to pan. Hold and drag to select units. Tap Assign group and choose a number. Tap the numbered portrait to recall a group, or double-tap to center it. Select a building and tap Move to choose a new site.</p>`;
   if (manualTab === 'field') {
     const lessons = [
       [
         'refinery',
         'Fund the base',
         'Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Build more harvesters at the Factory.',
+      ],
+      [
+        'factory',
+        'Move a building',
+        'Select a building, tap Move or press M, then choose a green site within range of another builder or structure. Moving is free and preserves health, construction and queued orders. Check your power lines afterward.',
       ],
       [
         'sunwell',
@@ -565,7 +572,7 @@ function debriefScreen() {
     id = game.options.mission;
   const next = m && win && id + 1 < missions.length;
   return `<div class="shell-content debrief">
-    <section class="outcome ${win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${m?.name || escapeText(game.arena.name)}</small>
+    <section class="outcome ${win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${m?.name || escapeText(game.arena.name)}${m ? ' &nbsp; · &nbsp; ' + $('objective-count').textContent + ' objectives' : ''}</small>
     <h2>${replay?.incomplete ? 'Replay stopped' : t.withdrew ? 'Withdrew' : win ? 'Victory' : game.result.alliance === -1 ? 'Draw' : 'Defeat'}</h2><p>${t.withdrew ? 'Your army left the battlefield.' : game.result.reason}</p>
     ${m && win ? `<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus ? 'star' : 'close')}${m.bonus}</p>` : ''}
     ${battleHonors()}

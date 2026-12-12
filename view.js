@@ -271,7 +271,7 @@ class Battlefield {
       const portrait = this.w < this.h * 0.84;
       const zoom = portrait ? this.w / 820 : Math.max(this.h / 1070, Math.min(0.43, this.h / 860));
       this.scale = clamp(zoom, this.fit, this.normal);
-      this.center(base.x + (portrait ? 180 : 65), base.y - 39);
+      this.center(base.x + (portrait ? 180 : 65), base.y - (portrait ? 38 : 107));
       return;
     }
     this.center(base.x + (base.x < WIDTH / 2 ? 1 : -1) * (this.w / this.h < 0.9 ? 66 : 115), base.y + 12);
