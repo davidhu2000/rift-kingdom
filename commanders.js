@@ -1,29 +1,66 @@
 'use strict';
 
 const doctrines={
-  balanced:['Adaptive','Reads scouting reports and counters air, armor and fortified positions.'],
-  rush:['Vanguard','Commits early to fast, frequent attacks with mobile units.'],
-  fortify:['Stronghold','Favors extra defenses, then advances behind heavy walkers and siege crawlers.'],
-  air:['Sky wing','Expands flight production and fields mixed squadrons early.'],
-  spy:['Blackout','Sends cloaked infiltrators before an attack to interrupt power.'],
+  balanced:['Adaptive','Scans ahead and adjusts production to the armor, aircraft and defenses it finds.'],
+  rush:['Vanguard','Launches fast, frequent attacks and sends a second group after exposed refineries.'],
+  fortify:['Stronghold','Garrisons the front, then advances in formation with heavy walkers and siege crawlers.'],
+  air:['Sky wing','Expands flight production and sends escorts with bombers to attack exposed facilities.'],
+  spy:['Blackout','Uses infiltrators to shut down the grid and advances during the blackout.'],
 };
+const tacticalAI=(g,t)=>!g.mission&&t.difficulty!=='story';
+
+// Starting zones are public. New bases, docks and production sites must be
+// spotted, and disappear from the contact list after the next clear sweep.
+function frontObjective(g,t){
+  const {id,ai,home}=t;
+  if(g.story.kind==='raid')return raidGoal(g).target;
+  if(g.story.kind==='survival')return g.teams[1].home;
+  const vision=g.vision[id],contacts=Object.values(vision.contacts).filter(b=>!g.teams[b.team].out);
+  const rivals=g.teams.filter(a=>!a.out&&g.hostile(id,a.id));
+  const checked=ai.checked??={};
+  for(const enemy of rivals)if(vision.lit[fogIndex(enemy.home)])checked[enemy.id]=true;
+  const known=contacts.filter(b=>b.type==='hq');
+  for(const a of rivals)if(!checked[a.id])known.push(a.home);
+  if(known.length)return closest(home,known);
+  if(g.options.mode==='elimination'){
+    const lastBase=closest(home,contacts,b=>types[b.type].cost&&!types[b.type].defense);
+    if(lastBase)return lastBase;
+    const builder=closest(home,g.actors,u=>u.type==='builder'&&g.hostile(id,u.team)&&g.visible(u,id));
+    if(builder)return builder;
+  }
+  // A relocated command post needs to be found again. Sweep resources first,
+  // then the rest of the map, including corners a mobile constructor can reach.
+  if(!ai.search||ai.search.until<=g.time||vision.lit[fogIndex(ai.search)]){
+    const nodes=g.ore.length,sector=(ai.sector??0)%(nodes+24);
+    ai.sector=sector+1;
+    const p=sector<nodes?g.ore[sector]:{x:256+512*((sector-nodes)%6),y:256+512*Math.floor((sector-nodes)/6)};
+    ai.search={...point(p),until:g.time+22};
+  }
+  return ai.search;
+}
 function requestHelp(g,player,ally,pos){
   const ai=ally.ai,name=cast[ally.commander][0];
   if(ai.help>g.time){g.message(player,'support',name+' · Regrouping for '+Math.ceil(ai.help-g.time)+'s',pos,3);return;}
-  const patrol=g.list(ally.id).filter(u=>active(u)&&isFighter(u)&&!u.target&&!u.deployed&&u.order?.mode!=='enter'&&
-    (!u.order||u.order.mode==='attackMove')&&g.nav.path(u,pos,u.domain).length).sort((a,b)=>dist2(a,pos)-dist2(b,pos)).slice(0,7);
+  const patrol=g.list(ally.id).filter(u=>active(u)&&isFighter(u)&&!u.target&&!u.deployed&&!u.service&&
+    (!u.order||u.order.mode==='attackMove')&&canReachFront(g,u,pos)).sort((a,b)=>dist2(a,pos)-dist2(b,pos)).slice(0,7);
   if(!patrol.length){g.message(player,'support',name+' · No reserves available',pos,4);return;}
   giveOrder(g,patrol,'attackMove',pos);
   ai.help=g.time+18;
   g.message(player,'support',name+' · Sending '+patrol.length+' to your marker',pos);
 }
+function canReachFront(g,u,p){
+  if(u.domain==='air')return true;
+  if(u.domain==='sea'&&g.nav.nearest(p.x,p.y,'sea',Math.floor(reach(u)/CELL))<0)return false;
+  return !!g.nav.path(u,p,u.domain).length;
+}
 function scoutReport(g,t){
   const {ai,id}=t;
   if(t.difficulty==='story'||g.mission&&t.difficulty==='standard'&&g.time<110)return;
-  let air=0,armor=0,towers=0;
+  let air=0,armor=0,towers=0,ships=0;
   for(const u of g.actors){
     if(!active(u)||!g.hostile(id,u.team)||!g.visible(u,id))continue;
     if(fixedWing(u))air++;
+    if(u.domain==='sea')ships++;
     if(u.type==='vanguard'||u.type==='strider'||u.type==='titan')armor++;
     if(u.type==='tower'||u.type==='bunker'||u.type==='antiair')towers++;
   }
@@ -34,10 +71,18 @@ function scoutReport(g,t){
   }
   if(armor>=4)ai.armorUntil=g.time+52;
   if(towers>=3)ai.fortsUntil=g.time+71;
+  if(ships>=2&&tacticalAI(g,t))ai.fleetUntil=g.time+55;
 }
 function covertOrders(g,t,units,target){
   const {id,ai}=t;
   if(t.style!=='spy'||!t.ready.relay||cooperative(g.story.kind))return;
+  if(ai.infiltrating&&!g.get(ai.infiltrating)){
+    // Own infiltration grants a temporary sweep over the other base.
+    if(g.scans.some(s=>s.team===id&&s.radius>powers.scan.radius&&s.until>g.time+27)){
+      ai.attack=g.time;ai.breach=g.time+18;
+    }
+    ai.infiltrating=null;
+  }
   if(g.time<ai.spyAt)return;
   const spy=units.find(u=>u.type==='spy'&&active(u)&&!u.order);
   if(!spy){
@@ -45,12 +90,13 @@ function covertOrders(g,t,units,target){
     return;
   }
   const door=closest(spy,g.actors,v=>v.building&&g.hostile(id,v.team)&&!types[v.type].defense&&
-    !types[v.type].strategic&&g.visible(v,id));
+    !types[v.type].strategic&&v.type!=='dock'&&g.visible(v,id)&&near(v,spy,410)&&g.nav.path(spy,v).length);
   if(door){
     giveOrder(g,[spy],'infiltrate',door,door);
+    ai.infiltrating=spy.id;
     ai.spyAt=g.time+52;
   }else if(g.arena.islands&&!g.nav.path(spy,target).length){
-    const boat=units.find(v=>v.type==='carrier'&&!v.landingSite&&carrying(v)<6&&near(v,t.home,600));
+    const boat=units.find(v=>isTransport(v)&&!v.landingSite&&!v.dropSite&&carrying(v)<6&&near(v,t.home,600));
     if(boat){
       if(!carrying(boat))boat.embarkAt=g.time;
       giveOrder(g,[spy],'enter',boat,boat);
@@ -66,12 +112,19 @@ function covertOrders(g,t,units,target){
 function computerBuild(g,t,type,focus){
   if(g.requirement(t.id,type))return false;
   const hubs=g.active(t.id,'hq');
-  if(types[type].defense&&t.style==='fortify')hubs.push(...g.active(t.id,'depot'));
+  if(!hubs.length||types[type].defense&&t.style==='fortify')hubs.push(...g.active(t.id,'depot'));
+  if(type==='refinery'&&t.ready.refinery&&tacticalAI(g,t)){
+    const ore=closest(t.home,g.ore,o=>o.stock>2000&&!g.actors.some(v=>v.type==='refinery'&&v.team===t.id&&near(o,v,320)));
+    if(ore){
+      focus=ore;
+      hubs.push(...g.active(t.id).filter(u=>u.building&&!types[u.type].defense&&['depot','factory','plant','barracks'].includes(u.type)));
+    }
+  }
   const hub=closest(focus,hubs);
   if(!hub)return false;
   const dock=type==='dock',radius=dock?565:BUILD_RADIUS;
   const facing=Math.atan2(focus.y-hub.y,focus.x-hub.x);
-  const preferred=types[type].defense?290:146;
+  const preferred=types[type].defense?290:type==='refinery'&&t.ready.refinery&&tacticalAI(g,t)?260:146;
   for(let n=0;n<270;n++){
     const a=facing+(n%2?-1:1)*(n%38)*0.166;
     const r=dock?radius-55*Math.floor(n/38):clamp(preferred+(n%7-3)*48,105,radius);
@@ -88,6 +141,7 @@ function planBase(g,t,target,units) {
   const program=['plant','barracks','refinery','factory','relay','tower'];
   if(t.style==='air')program.push('hangar','plant','lab','hangar');
   if(t.style==='fortify')program.push('tower','antiair','plant','tower');
+  if(t.style==='fortify'&&tacticalAI(g,t))program.push('bunker');
   if(naval)program.push('dock','hangar','antiair');
   if(t.style==='rush')program.push('factory');
   program.push('plant','lab','refinery','hangar','antiair','tower','plant','factory','nexus','tower','antiair');
@@ -96,6 +150,7 @@ function planBase(g,t,target,units) {
     if(!units.some(u=>u.type==='plant'&&!active(u)))computerBuild(g,t,'plant',t.home);
     return;
   }
+  if(tacticalAI(g,t)&&!count('refinery')&&computerBuild(g,t,'refinery',closest(t.home,g.ore,o=>o.stock>0)||t.home))return;
   if(ai.airUntil>g.time&&count('antiair')<(t.difficulty==='standard'?2:3)&&computerBuild(g,t,'antiair',target))return;
   if(ai.armorUntil>g.time&&count('tower')<2&&computerBuild(g,t,'tower',target))return;
   const requests={};
@@ -116,11 +171,15 @@ function aiProduce(g,t,units){
   const mode=modes[t.difficulty];
   ai.train=g.time+mode.plan*0.62;
   const count=type=>units.filter(u=>u.type===type).length+units.reduce((n,u)=>n+(u.queue?.filter(j=>j.type===type).length||0),0);
+  // Do not spend the last working capital on infantry while rebuilding income.
+  if(tacticalAI(g,t)&&!count('refinery')&&t.credits<types.refinery.cost+400)return;
   if(count('harvester')<Math.max(1,Math.min(4,(t.ready.refinery||0)+1)))g.train(id,'harvester');
   const technicians=g.options.mode==='control'&&g.arena.islands?2:1;
   if(count('engineer')<technicians&&g.actors.some(u=>types[u.type].strategic&&!g.allied(id,u.team)||u.broken))g.train(id,'engineer');
   const island=g.arena.islands,ready=t.ready;
   if(island&&ready.barracks&&ready.factory&&!count('carrier'))g.train(id,'carrier');
+  if(island&&tacticalAI(g,t)&&ready.hangar&&t.credits>2300&&!count('dropship')&&
+    units.filter(u=>u.domain==='land'&&isFighter(u)&&near(u,t.home,550)).length>=8)g.train(id,'dropship');
   const signature=commanders[t.commander][0];
   if(t.credits>2750&&!count(signature)&&(!g.mission||t.difficulty==='brutal'))g.train(id,signature);
   if(t.credits>1600&&ready.lab&&!units.find(u=>u.type==='lab'&&u.queue.length)){
@@ -137,7 +196,8 @@ function aiProduce(g,t,units){
     if(t.count+t.queued>=t.cap||t.count>mode.size*5+8)break;
     if(n===0&&t.credits>900){
       const counter=ai.airUntil>g.time?(ready.hangar?'fighter':'ranger'):
-        ai.armorUntil>g.time?'vanguard':ai.fortsUntil>g.time&&!island?'siege':null;
+        ai.fleetUntil>g.time&&ready.dock?(count('sub')<2?'sub':'cruiser'):
+        ai.armorUntil>g.time?'vanguard':ai.fortsUntil>g.time?(island?'bomber':'siege'):null;
       if(counter&&!g.train(id,counter))continue;
     }
     if(t.credits>3500&&ready.lab&&!count('titan')&&!g.train(id,'titan'))continue;
@@ -152,7 +212,7 @@ function claimNeutral(g,t,units){
   if(t.ai.capture>g.time)return;
   t.ai.capture=g.time+12;
   const priorities=g.options.mode==='control'?['uplink','pump','depot']:['pump','uplink','depot'];
-  const claimed=new Set(units.filter(u=>u.order?.mode==='capture').map(u=>u.order.id));
+  const claimed=new Set(g.actors.filter(u=>g.allied(t.id,u.team)&&(u.order?.mode==='capture'||u.dropSite)).map(u=>u.dropSite||u.order.id));
   for(const u of units){
     if(!active(u)||u.type!=='engineer'||u.order)continue;
     const crossing=closest(u,g.actors,b=>b.type==='bridge'&&b.broken&&!claimed.has(b.id));
@@ -167,9 +227,10 @@ function claimNeutral(g,t,units){
     }
     if(g.options.mode==='control'&&g.arena.islands&&site?.type!=='uplink'&&near(u,t.home,720)){
       const remote=closest(u,g.actors,v=>v.type==='uplink'&&!claimed.has(v.id)&&!g.allied(t.id,v.team)&&g.visible(v,t.id));
-      const ferry=units.find(v=>v.type==='carrier'&&!v.dropSite&&!v.landingSite&&carrying(v)<5&&near(v,t.home,650));
+      const ferry=units.find(v=>isTransport(v)&&!v.dropSite&&!v.landingSite&&carrying(v)<5&&near(v,t.home,650));
       if(remote&&ferry){
         claimed.add(remote.id);ferry.dropSite=remote.id;ferry.embarkAt=g.time;
+        if(ferry.order)giveOrder(g,[ferry],'stop');
         giveOrder(g,[u],'enter',ferry,ferry);continue;
       }
     }
@@ -178,15 +239,19 @@ function claimNeutral(g,t,units){
     giveOrder(g,[u],'capture',site,site);
   }
 }
+const isTransport=u=>u.type==='carrier'||u.type==='dropship';
 function navalOrders(g,t,units,target){
   const id=t.id;
+  const contacts=Object.values(g.vision[id].contacts);
+  const escort=units.find(u=>u.type==='carrier'&&u.landingSite&&carrying(u));
   for(const u of units){
-    if(u.domain==='sea'&&!u.order){
-      const dock=closest(u,g.actors,b=>b.type==='dock'&&g.hostile(id,b.team));
-      const p=dock||centerOf(g.nav.nearest(target.x,target.y,'sea'));
-      giveOrder(g,[u],'attackMove',p);
+    if(u.domain==='sea'&&!u.order&&!u.service&&!u.target){
+      const dock=closest(u,contacts,b=>b.type==='dock'&&!g.teams[b.team].out);
+      const goal=escort&&u.type==='cutter'?escort.landingSite:dock||target;
+      const cell=g.nav.nearest(goal.x,goal.y,'sea');
+      if(cell>=0&&!near(u,centerOf(cell),48))giveOrder(g,[u],'attackMove',centerOf(cell));
     }
-    if(u.type!=='carrier'||!active(u))continue;
+    if(!isTransport(u)||!active(u))continue;
     const drop=g.get(u.dropSite);
     if(drop&&!u.landingSite){
       if(u.passengers.some(i=>g.get(i)?.type==='engineer')){
@@ -200,16 +265,26 @@ function navalOrders(g,t,units,target){
       u.dropSite=null;
     }
     if(u.landingSite){
-      if(near(u,u.landingSite,105)||!u.order){
+      if(near(u,u.landingSite,72)||!u.order){
         const passengers=u.passengers.map(i=>g.get(i)).filter(Boolean);
         if(unload(g,u)){
           const team=passengers.filter(r=>!r.inside&&r.type!=='spy');
           giveOrder(g,team.filter(isFighter),'attackMove',drop||target);
           if(drop)giveOrder(g,team.filter(u=>u.type==='engineer'),'capture',drop,drop);
-          u.dropSite=null;
-          if(passengers.some(r=>r.type==='spy'))t.ai.spyAt=0;
-          u.landingSite=null;
+          if(passengers.some(r=>!r.inside&&r.type==='spy'))t.ai.spyAt=0;
+        }
+        if(!carrying(u)){
+          u.landingSite=null;u.dropSite=null;u.retries=0;
           giveOrder(g,[u],'move',t.home);
+        }else if(!u.order){
+          // A blocked shore or a partial unload must not strand the transport.
+          u.retries=(u.retries||0)+1;
+          const goal=u.retries>2?t.home:drop||target;
+          const cell=g.nav.nearest(goal.x,goal.y,'land');
+          if(cell>=0){
+            u.landingSite=centerOf(cell);
+            giveOrder(g,[u],'move',u.landingSite);
+          }
         }
       }
     }else if(carrying(u)>=4||carrying(u)&&g.time>u.embarkAt+28){
@@ -221,11 +296,18 @@ function navalOrders(g,t,units,target){
       u.landingSite=centerOf(cell);
       giveOrder(g,[u],'move',u.landingSite);
     }else if(near(u,t.home,460)){
-      const riders=units.filter(a=>canCarry(a,u)&&isFighter(a)&&!a.order&&!a.inside&&near(a,u,700)).slice(0,5-carrying(u));
+      const boarding=units.filter(a=>a.order?.mode==='enter'&&a.order.id===u.id).length;
+      const seats=types[u.type].seats-carrying(u)-boarding;
+      if(seats<=0)continue;
+      const riders=units.filter(a=>canCarry(a,u)&&isFighter(a)&&!a.service&&!a.order&&!a.deployed&&near(a,u,700))
+        .sort((a,b)=>Number(a.domain==='hover')-Number(b.domain==='hover')||dist2(a,u)-dist2(b,u)).slice(0,seats);
       if(riders.length){
-        if(!u.passengers.length)u.embarkAt=g.time;
+        if(!u.passengers.length&&!boarding)u.embarkAt=g.time;
+        if(u.order&&g.nav.free(u.x,u.y))giveOrder(g,[u],'stop');
         giveOrder(g,riders,'enter',u,u);
       }
+    }else if(!u.order){
+      giveOrder(g,[u],'move',t.home);
     }
   }
 }
@@ -233,7 +315,11 @@ function aiPowers(g,t,target,army){
   const id=t.id,ready=key=>t.powers[key]>=powers[key].cooldown&&g.powerOnline(t,key);
   if(ready('strike')&&g.story.kind!=='countdown'){
     if(ready('scan'))g.cast(id,'scan',target);
-    g.cast(id,'strike',target);
+    if(target!==t.ai.search)g.cast(id,'strike',target);
+  }else if(tacticalAI(g,t)&&ready('scan')&&!g.vision[id].lit[fogIndex(target)]&&
+      (target===t.ai.search||t.ai.attack<g.time+12)&&
+      (!g.powerOnline(t,'strike')||(t.powers.strike||0)<powers.strike.cooldown-powers.scan.cooldown)){
+    g.cast(id,'scan',target);
   }
   if(ready('field')){
     const fighting=army.find(u=>u.hitAt>g.time-3&&u.target);
@@ -244,41 +330,125 @@ function aiPowers(g,t,target,army){
     if(p)g.cast(id,'drop',p);
   }
 }
+
+function rotateForRepairs(g,t,u){
+  if(u.service){
+    const station=g.get(u.service);
+    if(u.hp>=u.max*.83||u.serviceUntil<g.time||!active(station)||!g.allied(u.team,station.team)){
+      giveOrder(g,[u],'stop');
+      u.service=null;
+      u.nextService=g.time+18;
+    }else if(!u.order&&u.stance!=='hold')giveOrder(g,[u],'hold');
+    return;
+  }
+  if(u.hp>u.max*.32||u.nextService>g.time||types[u.type].cost<450&&!u.rank)return;
+  u.nextService=g.time+6;
+  const site=closest(u,g.actors,b=>active(b)&&b.disabled<=g.time&&g.allied(t.id,b.team)&&
+    (b.type==='depot'||b.type==='dock'&&u.domain==='sea'||b.type==='hangar'&&u.domain==='air'||
+     b.type==='rig'&&b!==u&&!b.moving&&u.domain==='land'&&!types[u.type].infantry)&&
+    near(u,b,u.domain==='air'?1450:850)&&canReachFront(g,u,b));
+  if(!site)return;
+  u.service=site.id;
+  u.serviceUntil=g.time+42;
+  giveOrder(g,[u],'move',site);
+}
+
+function reinforceAlly(g,t,army){
+  if(t.ai.assist>g.time||t.ai.help>g.time)return;
+  const base=g.actors.find(b=>b.type==='hq'&&b.team!==t.id&&g.allied(t.id,b.team)&&g.time-b.hitAt<5);
+  if(!base)return;
+  t.ai.assist=g.time+16;
+  const relief=army.filter(u=>!u.target&&!u.order&&!u.deployed&&canReachFront(g,u,base))
+    .sort((a,b)=>dist2(a,base)-dist2(b,base)).slice(0,5);
+  if(!relief.length)return;
+  giveOrder(g,relief,'attackMove',base);
+  g.message(base.team,'support',cast[t.commander][0]+' · Sending '+relief.length+' to defend your HQ',base);
+}
+
+function fieldOrdersAI(g,t,units){
+  for(const u of units){
+    if(!isFighter(u)||!active(u)||u.order?.mode==='enter')continue;
+    rotateForRepairs(g,t,u);
+    if(u.service||u.type!=='siege'||u.order?.mode==='move')continue;
+    // Set up within sight of a static objective. Pack up when a target falls.
+    const building=closest(u,g.nearby(u,380),v=>v.building&&validTarget(g,u,v)&&g.visible(v,t.id));
+    if(building&&!u.deployed)giveOrder(g,[u],'deploy');
+    else if(!building&&u.deployed&&!u.target)giveOrder(g,[u],'deploy');
+  }
+  if(t.style!=='fortify'||t.ai.garrison>g.time)return;
+  t.ai.garrison=g.time+14;
+  const post=closest(t.home,g.actors,b=>active(b)&&carrying(b)<3&&
+    (b.type==='bunker'&&b.team===t.id||b.type==='house'&&(b.team===t.id||b.team<0)&&near(b,t.home,550)));
+  if(!post)return;
+  const guards=units.filter(u=>u.type==='ranger'&&active(u)&&!u.order&&!u.target&&near(u,post,600));
+  if(guards.length)giveOrder(g,guards.slice(0,3-carrying(post)),'enter',post,post);
+}
+
+function advanceSquad(g,t,squad,objective){
+  const {id,style,ai}=t;
+  const contacts=Object.values(g.vision[id].contacts);
+  const air=style==='air',rush=style==='rush';
+  if(air||rush||squad.length>=9&&ai.wave%2){
+    const priority=air?['nexus','hangar','factory','refinery']:['refinery','plant'];
+    const secondary=closest(objective,contacts,b=>priority.includes(b.type)&&!g.teams[b.team].out&&!near(b,objective,100)&&
+      (!air||!contacts.some(a=>a.type==='antiair'&&near(a,b,245))));
+    if(secondary){
+      const wing=squad.filter(u=>air?fixedWing(u):types[u.type].speed>=60&&types[u.type].damage)
+        .slice(0,Math.ceil(squad.length*.45));
+      if(wing.length>=2){
+        giveOrder(g,wing,'attackMove',secondary);
+        squad=squad.filter(u=>!wing.includes(u));
+      }
+    }
+  }
+  if(style==='fortify'||ai.fortsUntil>g.time){
+    const troops=squad.filter(u=>u.domain==='land');
+    if(troops.length>=3){
+      const lead=closest(objective,troops);
+      const facing=Math.atan2(objective.y-lead.y,objective.x-lead.x);
+      giveOrder(g,troops,'attackMove',objective,null,false,facing);
+      squad=squad.filter(u=>u.domain!=='land');
+    }
+  }
+  if(squad.length)giveOrder(g,squad,'attackMove',objective);
+}
 function think(g,t){
   const {id,ai}=t;
   ai.think=g.time+1+(id%3)*0.08;
   if(t.raiders||t.out)return;
   const units=g.list(id),settings=modes[t.difficulty];
-  const target=g.story.kind==='raid'?raidGoal(g).target:g.nearestEnemy(id,t.home)||closest(t.home,g.actors,u=>g.hostile(id,u.team)&&(u.building||u.type==='builder'))
-    ||(g.story.kind==='survival'?g.teams[1].home:null);
-  if(!target)return;
+  const target=frontObjective(g,t),tactical=tacticalAI(g,t);
   for(const u of units)if(u.building&&u.hp<u.max*0.72&&t.credits>520)u.repair=true;
   scoutReport(g,t);
   planBase(g,t,target,units);
   covertOrders(g,t,units,target);
   aiProduce(g,t,units);
   claimNeutral(g,t,units);
-  const army=units.filter(u=>isFighter(u)&&active(u)&&u.domain!=='sea'&&u.order?.mode!=='enter');
+  if(tactical)fieldOrdersAI(g,t,units);
+  const army=units.filter(u=>isFighter(u)&&active(u)&&u.domain!=='sea'&&!u.service&&!u.deployed&&u.order?.mode!=='enter');
   aiPowers(g,t,target,army);
   const threat=closest(t.home,g.actors,u=>g.hostile(id,u.team)&&g.visible(u,id)&&isFighter(u)&&near(u,t.home,515));
   if(threat){
     for(const a of army)if(near(a,t.home,650)&&(!a.order||a.order.mode==='attackMove'&&!a.target))giveOrder(g,[a],'attackMove',threat);
-  }
+  }else if(!g.mission&&g.options.format==='teams')reinforceAlly(g,t,army);
   if(g.arena.islands&&g.time>32)navalOrders(g,t,units,target);
   if(g.story.kind==='survival'||g.time<ai.attack)return;
   const island=g.arena.islands&&!g.nav.path(t.home,target).length;
-  const available=army.filter(u=>!u.order&&!u.target&&(!island||['air','hover'].includes(u.domain)));
-  const reserve=island||t.style==='rush'?0:settings.reserve+(t.style==='fortify'?2:0);
+  const available=army.filter(u=>!u.order&&!u.target&&canReachFront(g,u,target));
+  const desperate=g.time>280&&t.credits<500&&!t.ready.refinery;
+  const reserve=island||t.style==='rush'||ai.breach>g.time||target===ai.search||desperate?0:settings.reserve+(t.style==='fortify'?2:0);
   if(available.length<=reserve){ai.attack=g.time+7;return;}
   const size=Math.min(available.length-reserve,settings.size+Math.floor(ai.wave*1.6));
   const squad=available.sort((a,b)=>dist2(a,target)-dist2(b,target)).slice(0,size);
   let objective=target;
   if(g.options.mode==='control'&&ai.wave%2===0){
-    objective=closest(t.home,g.actors,u=>u.type==='uplink'&&g.hostile(id,u.team))||target;
+    objective=closest(t.home,Object.values(g.vision[id].contacts),u=>u.type==='uplink')||target;
   }else if(g.story.kind==='capture'&&g.get(g.story.targets[0])?.team===0)objective=g.get(g.story.targets[0]);
   else if(ai.wave%3===1&&!island){
     objective=closest(target,g.actors,u=>u.type==='refinery'&&g.hostile(id,u.team)&&g.visible(u,id))||target;
   }
-  giveOrder(g,squad,'attackMove',objective);
-  ai.wave++;ai.attack=g.time+settings.period*(t.style==='rush'?.69:1);
+  if(tactical)advanceSquad(g,t,squad,objective);
+  else giveOrder(g,squad,'attackMove',objective);
+  ai.wave++;
+  ai.attack=g.time+(target===ai.search?12:settings.period*(t.style==='rush'?.69:1));
 }
