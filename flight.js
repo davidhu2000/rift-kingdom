@@ -2,7 +2,7 @@
 
 // Lightweight 3D models for wings in flight. Bake each heading and roll into
 // a small transparent tile on demand, then share it across the whole squadron.
-const vehicleFrames=new Map(),flightMeshes=new Map();
+const flightMeshes=new Map();
 function airframe(type,side){
   const id=type+side;
   if(flightMeshes.has(id))return flightMeshes.get(id);
@@ -86,65 +86,6 @@ function airframe(type,side){
   for(const s of [-1,1])panel(paint,[25,s*w*.7,6],[8,s*w*.7,10],[16,s*w*.88,7.5],[nose-5,s,3]);
   flightMeshes.set(id,{parts,vents});
   return flightMeshes.get(id);
-}
-
-const tileSize=240,tileRadius=tileSize/2;
-function vehicleFrame(u,yaw,roll=0){
-  const turn=(Math.round(yaw*16/Math.PI)%32+32)%32,bank=Math.round(roll*3);
-  const key=u.type+'-'+u.side+'-'+turn+'-'+bank;
-  if(vehicleFrames.has(key))return vehicleFrames.get(key);
-  const {parts,vents=[]}=fixedWing(u)?airframe(u.type,u.side):fleetModel(u.type,u.side);
-  const a=turn*Math.PI/16,r=bank/3;
-  const c=Math.cos(a),s=Math.sin(a),cr=Math.cos(r),sr=Math.sin(r);
-  function project([x,y,z]){
-    const across=y*cr-z*sr,up=y*sr+z*cr,along=x*s+across*c;
-    return [tileRadius+2*(x*c-across*s),tileRadius+2*(along*.7-up*.714),2*(along*.714+up*.7)];
-  }
-  const tile=surface(tileSize,tileSize),ctx=tile.getContext('2d');
-  const pixels=ctx.createImageData(tileSize,tileSize),rgba=pixels.data;
-  const z=new Float32Array(tileSize*tileSize).fill(-Infinity);
-  for(const [color,A,B,C] of parts){
-    const [x,y,h]=project(A),[bx,by,bh]=project(B),[cx,cy,ch]=project(C);
-    const dx=bx-x,dy=by-y,dz=bh-h,ex=cx-x,ey=cy-y,ez=ch-h;
-    const det=dx*ey-dy*ex;
-    if(Math.abs(det)<.02)continue;
-    const left=Math.max(0,Math.floor(Math.min(x,bx,cx))),right=Math.min(tileSize-1,Math.ceil(Math.max(x,bx,cx)));
-    const top=Math.max(0,Math.floor(Math.min(y,by,cy))),bottom=Math.min(tileSize-1,Math.ceil(Math.max(y,by,cy)));
-    const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez;
-    const diffuse=Math.sign(det)*(-.51*nx-.74*ny+.44*det)/Math.hypot(nx,ny,det);
-    const gloss=Math.max(0,diffuse)**18;
-    const light=color===0xffaf45||color===0x54ebff?1.25:.71+.43*diffuse;
-    const red=(color>>16)*light+46*gloss,green=((color>>8)&255)*light+55*gloss,blue=(color&255)*light+62*gloss+6;
-    for(let py=top;py<=bottom;py++)for(let px=left;px<=right;px++){
-      const d=((px-x)*ey-(py-y)*ex)/det,e=((py-y)*dx-(px-x)*dy)/det;
-      if(d<-.001||e<-.001||d+e>1.001)continue;
-      const index=py*tileSize+px,depth=h+d*dz+e*ez;
-      if(depth<z[index])continue;
-      z[index]=depth;
-      const i=index*4;
-      rgba[i]=red;rgba[i+1]=green;rgba[i+2]=blue;rgba[i+3]=255;
-    }
-  }
-  // Fine silhouette and contact shading where hull sections overlap.
-  for(let i=tileSize;i<z.length-tileSize;i++)if(z[i]!==-Infinity){
-    const base=4*i;
-    const gap=Math.max(z[i-1],z[i+1],z[i+tileSize],z[i-tileSize])-z[i];
-    const outer=Math.min(z[i-1],z[i+1],z[i+tileSize],z[i-tileSize])===-Infinity;
-    // Nearby higher surfaces shade the deck. Brighten edges facing the sky.
-    const near=Math.max(z[i-3],z[i-tileSize*3],z[i-tileSize*2-2])-z[i];
-    const ridge=z[i]-Math.min(z[i-1],z[i-tileSize]);
-    const light=outer?.36:gap>4?.56:near>5?.73:ridge>2.2?1.21:1;
-    const grain=Math.imul(i^i>>>5,0x77c9521d)>>>28;
-    for(let k=0;k<3;k++)rgba[base+k]=rgba[base+k]*light+grain*.63-4;
-  }
-  ctx.putImageData(pixels,0,0);
-  const shadow=surface(80,80),shade=shadow.getContext('2d');
-  shade.drawImage(tile,0,0,80,80);
-  shade.globalCompositeOperation='source-in';shade.fillStyle='#07131b';shade.fillRect(0,0,80,80);
-  const frame={tile,shadow,tails:vents.map(project)};
-  if(vehicleFrames.size>144)vehicleFrames.delete(vehicleFrames.keys().next().value);
-  vehicleFrames.set(key,frame);
-  return frame;
 }
 
 // Keep the smoothing state out of save files and deterministic replays.

@@ -289,7 +289,13 @@ class Battlefield {
       ctx.drawImage(f.frame.shadow,u.x-f.size/2+10,u.y-f.size/2+2,f.size,f.size);
       ctx.restore();return;
     }
-    contact(ctx,u.x+u.radius*.24,u.y+u.radius*.12,u.radius*1.6,u.radius*.86,u.domain==='air'?.55:.84);
+    if(modeledRover(u)){
+      const f=onRoad.get(u),w=u.width*1.31;
+      ctx.save();ctx.globalAlpha=.3;
+      ctx.drawImage(f.base.shadow,u.x-w*.468,u.y-w*.439,w,w);
+      ctx.restore();
+      contact(ctx,u.x+1,u.y+5,u.width*.62,u.width*.36,.96);
+    }else contact(ctx,u.x+u.radius*.24,u.y+u.radius*.12,u.radius*1.6,u.radius*.86,u.domain==='air'?.55:.84);
   }
   ring(ctx, u, selected, hover) {
     const color = selected ? armyColor(this.game,u.team,this.local) : '#fff';
@@ -482,6 +488,8 @@ class Battlefield {
     ctx.save();
     if(u.domain==='sea'){
       drawShip(ctx,u,bob,g,this.scale*this.dpr);
+    }else if(modeledRover(u)){
+      drawRover(ctx,u,t,g,this.scale*this.dpr,bob);
     }else if(fixedWing(u)){
       drawAircraft(ctx,u,t);
       if(g.time-u.hitAt<.115)light(ctx,0,0,b.w*.5,'#ffd27f',.57);
@@ -1004,6 +1012,7 @@ class Battlefield {
       if(u.building&&u.type!=='dock'&&u.type!=='wall')this.foundation(ctx,u);
       if(fixedWing(u))prepareFlight(u,dt);
       if(u.domain==='sea')prepareShip(u,dt,t);
+      if(modeledRover(u))prepareRover(u,dt,g);
       this.shadow(ctx,u);
     }
     for(const u of actors){

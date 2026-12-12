@@ -5,23 +5,10 @@ const fleetMeshes=new Map(),afloat=new WeakMap();
 function fleetModel(type,side){
   const key=type+side;
   if(fleetMeshes.has(key))return fleetMeshes.get(key);
-  const parts=[],heavy=type==='cruiser',sub=type==='sub';
+  const {parts,deck,pod}=modelParts(),heavy=type==='cruiser',sub=type==='sub';
   const paint=side?0xcf2616:0x1754bf,trim=side?0x791913:0x0d2a61;
   const skin=side?0x726d69:0xd8dccf,glow=side?0xffaf45:0x54ebff;
   const dark=0x1e2735,metal=0x737f8b,dust=0xa8afab,hazard=0xffa52f;
-  function deck(base,top,color,points,cap=color,taper=.9){
-    const low=points.map(([x,y])=>[x,y,base]);
-    const mx=points.reduce((s,p)=>s+p[0],0)/points.length,my=points.reduce((s,p)=>s+p[1],0)/points.length;
-    const high=points.map(([x,y])=>[mx+(x-mx)*taper,my+(y-my)*taper,top]);
-    for(let i=0;i<points.length;i++){
-      const j=(i+1)%points.length;
-      parts.push([color,low[i],low[j],high[i]],[color,high[i],low[j],high[j]],[cap,[mx,my,top],high[i],high[j]]);
-    }
-  }
-  function pod(x,y,length,width,z,h,color,cap=color,taper=.86){
-    const l=x-length/2,r=x+length/2,b=y+width/2,t=y-width/2,s=Math.min(length,width)*.21;
-    deck(z,z+h,color,[[l+s,t],[r-s,t],[r,t+s],[r,b-s],[r-s,b],[l+s,b],[l,b-s],[l,t+s]],cap,taper);
-  }
   // The Union hulls have a narrow catamaran bow. Directorate hulls have a broad chine.
   const w=sub?12:heavy?18:15;
   const keel=[[-44,-w*.69],[-26,-w],[17,-w],[side?44:36,-w*.56],[54,0],[side?44:36,w*.56],[17,w],[-26,w],[-44,w*.69]];

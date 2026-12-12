@@ -165,8 +165,8 @@ function giveOrder(g,units,action,p=null,target=null,shift=false,bearing=null) {
   return count?'':reason;
 }
 
-function face(u,p){
-  if(fixedWing(u)||u.domain==='sea')u.heading=Math.atan2(p.y-u.y,p.x-u.x);
+function face(u,p,aiming=false){
+  if(!aiming||u.domain==='sea')u.heading=Math.atan2(p.y-u.y,p.x-u.x);
   if(Math.abs(p.x-u.x)>2)u.facing=p.x>u.x?1:-1;
   if(Math.abs(p.y-u.y)>2)u.back=p.y<u.y;
 }
@@ -390,7 +390,7 @@ function fire(g,u,v){
   const delay=d.delay/(1+u.rank*0.09)/(u.overdrive>g.time?1.8:1);
   const firepower=d.damage||(u.passengers||[]).reduce((s,id)=>s+(g.get(id)?.type==='ranger'?17:0),0);
   u.fireAt=g.time+delay;
-  if(!u.building&&!fixedWing(u))face(u,v);
+  if(!u.building&&!fixedWing(u))face(u,v,true);
   if(d.heal){
     v.hp=Math.min(v.max,v.hp+d.heal);
     g.effect('heal',u,{to:point(v),target:v.id});
