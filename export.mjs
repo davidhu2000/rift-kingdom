@@ -1,8 +1,10 @@
-// Bundle a standalone offline game. FFmpeg is optional and reduces the download size.
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+// Inline assets for offline play or keep them cacheable on static hosts with --web.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
 
+const web = process.argv.includes('--web');
+const outputFile = web ? 'dist/web/index.html' : 'dist/Riftline.html';
 const text = path => readFileSync(path, 'utf8');
 const mime = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 const licenses = readdirSync('assets/fonts')
@@ -11,8 +13,12 @@ const licenses = readdirSync('assets/fonts')
   .join('\n');
 
 mkdirSync('dist/cache', { recursive: true });
+if (web) {
+  mkdirSync('dist/web/assets/fonts', { recursive: true });
+  writeFileSync('dist/web/.nojekyll', '');
+}
 const optimize = spawnSync('ffmpeg', ['-version']).status === 0;
-function embed(path, ext) {
+function asset(path, ext) {
   if (ext === 'png' && optimize) {
     const cached = 'dist/cache/' + basename(path, '.png') + '.webp';
     if (!existsSync(cached) || statSync(cached).mtimeMs < statSync(path).mtimeMs) {
@@ -31,18 +37,26 @@ function embed(path, ext) {
         '5',
         cached,
       ]);
-      if (output.status !== 0) return 'data:image/png;base64,' + readFileSync(path).toString('base64');
+      if (output.status !== 0) return publish(path, 'png');
     }
     path = cached;
     ext = 'webp';
   }
-  return 'data:' + mime[ext] + ';base64,' + readFileSync(path).toString('base64');
+  return publish(path, ext);
 }
-const html = text('index.html')
+function publish(path, ext) {
+  if (!web) return 'data:' + mime[ext] + ';base64,' + readFileSync(path).toString('base64');
+  const url = ext === 'webp' ? 'assets/' + basename(path) : path;
+  copyFileSync(path, 'dist/web/' + url);
+  return url;
+}
+let page = text('index.html');
+if (web) page = page.replace('<html ', '<html data-static ').replace('preload="auto"', 'preload="metadata"');
+const source = page
   .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, path) => '<style>' + text(path) + '</style>')
   .replace(/<script src="([^"]+)"><\/script>/g, (_, path) => '<script>\n' + text(path) + '\n</script>')
-  .replace(/assets\/[\w/-]+\.(png|svg|woff2|mp3)/g, embed)
+  .replace(/assets\/[\w/-]+\.(png|svg|woff2|mp3)/g, asset)
   .replace('</head>', () => '<!--\n' + licenses + '\n-->\n</head>');
 
-writeFileSync('dist/Riftline.html', html);
-console.log('Wrote dist/Riftline.html · ' + (Buffer.byteLength(html) / 1048576).toFixed(1) + ' MiB');
+writeFileSync(outputFile, source);
+console.log('Wrote ' + outputFile + ' · ' + (Buffer.byteLength(source) / 1048576).toFixed(1) + ' MiB');

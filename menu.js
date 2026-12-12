@@ -235,7 +235,7 @@ function setupScreen(online = false) {
   if (!Object.hasOwn(formats, o.format)) o.format = Object.keys(formats)[0];
   const selected = online ? (net.mySide ?? o.side) : o.side,
     arena = arenaFor(o);
-  return `${heading(online ? 'Host match' : 'Skirmish', online ? 'Local network' : 'Custom battle')}
+  return `${heading(online ? 'Host match' : 'Skirmish', online ? networkLabel : 'Custom battle')}
     <div class="shell-content setup">
       <section class="map-select">
         <div class="cap"><b>Battlefield</b><div class="map-tools"><small>${arena.weather} ${arena.naval ? ' &nbsp; / &nbsp; Naval' : ''}</small>${go('workshop', 'Edit map', 'editor')}</div></div>

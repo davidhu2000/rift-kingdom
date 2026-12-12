@@ -3,7 +3,9 @@
 const roomAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const randomCode = (size = 6) =>
   Array.from(crypto.getRandomValues(new Uint8Array(size)), x => roomAlphabet[x % roomAlphabet.length]).join('');
-const localFile = location.protocol === 'file:';
+const staticSite = document.documentElement.hasAttribute('data-static');
+const onDevice = staticSite || location.protocol === 'file:';
+const networkLabel = onDevice ? 'Same browser' : 'Local network';
 
 // A tab keeps its seat through short Wi-Fi drops and browser stream resets.
 // Reopen explicitly so even a fatal EventSource error gets a retry.
@@ -91,7 +93,7 @@ const net = {
     return !!this.hostId && this.hostId === this.id;
   },
   get invite() {
-    return localFile ? this.room : (this.origin || location.origin) + '/#join=' + this.room;
+    return onDevice ? this.room : (this.origin || location.origin) + '/#join=' + this.room;
   },
   get size() {
     return cooperative(this.options.mode) || this.options.format === 'duel' ? 2 : 4;
@@ -149,7 +151,7 @@ const net = {
         }, 5200);
       }
     };
-    if (localFile) {
+    if (onDevice) {
       if (!window.BroadcastChannel) {
         this.close();
         toast('Use the LAN edition in this browser.');
@@ -411,7 +413,7 @@ function networkScreen() {
     .toUpperCase()
     .replace(/[^A-Z2-9]/g, '')
     .slice(0, 6);
-  return `${heading('Multiplayer', localFile ? 'Local device' : 'Local network')}<div class="shell-content net-screen">
+  return `${heading('Multiplayer', networkLabel)}<div class="shell-content net-screen">
     <section>
       <small>Command identity</small><input id="nickname" aria-label="Commander name" maxlength="20" autocomplete="nickname" value="${escapeText(net.name)}">
       <div class="cap"><b>Create a match</b></div>
@@ -421,11 +423,11 @@ function networkScreen() {
       <div class="join-form"><input id="room-code" aria-label="Room code" maxlength="6" autocomplete="off" placeholder="Room code" value="${code}">${regularButton('join-room', 'Join')}</div>
     </section>
     <section class="network-info">
-      ${figure('mission 2', 780, 440)}<h3>${localFile ? 'Playing on two devices?' : 'Invite your squad'}</h3>
+      ${figure('mission 2', 780, 440)}<h3>${onDevice ? 'Playing on two devices?' : 'Invite your squad'}</h3>
       ${
-        localFile
-          ? `<p>This offline file connects windows in the same browser. Open another window with this file and enter the host’s room code.</p>
-        <p>For separate devices, download the LAN bundle from the <a href="https://github.com/davidhu2000/riftline/releases/latest" target="_blank" rel="noopener noreferrer">release page</a>. Extract both files and run <code>node server.mjs</code> on one computer. Open the printed network address on each device.</p>`
+        onDevice
+          ? `<p>Room codes here connect tabs in the same browser profile. Open this game in another tab and enter the host’s room code.</p>
+        <p>For separate devices, <a href="https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip" target="_blank" rel="noopener noreferrer">download the LAN bundle</a>. Extract both files and run <code>node server.mjs</code> with Node.js on one computer. Open the printed address on each device on your trusted network.</p>`
           : '<p>Share the room link with players on the same network. Leave the LAN server running during the match. The host chooses the battlefield and rules. Every player picks their own faction.</p>'
       }
     </section></div>`;
@@ -475,6 +477,7 @@ function lobbyScreen() {
     <section>
       <div class="cap"><b>Room code</b><h3 class="code">${net.room}</h3></div>
       <div class="join-form"><input id="invite" readonly aria-label="Invite" value="${escapeText(url)}">${go('copy-code', 'Copy', 'copy', 'outline')}</div>
+      ${staticSite ? `<a href="#join=${net.room}" target="_blank" rel="noopener">Join in another tab on this device</a>` : ''}
       <div class="cap"><b>Commanders</b><small>${net.players.length} / ${net.size}</small></div>
       <div class="players">${spots}</div>
       <p>${teams && !cooperative(o.mode) ? 'Take an A or B seat to pick a team. ' : ''}${net.size > 2 ? 'Empty seats use the host’s army settings.' : ''}</p>

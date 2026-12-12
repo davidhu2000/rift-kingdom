@@ -2,6 +2,8 @@
 
 An original browser RTS about two armies fighting over the memories of a drowned city. Build an industrial base, keep its power grid online, and coordinate ground, air and naval forces in real time.
 
+[**Play Riftline in your browser**](https://www.davidhu.io/riftline/) · [Download the offline game](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline.html) · [Download the LAN edition](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip)
+
 **From a checkout, open [index.html](index.html) directly.** No build, account or network connection is required for solo play. The [Releases page](https://github.com/davidhu2000/riftline/releases) has packaged builds. Download `Riftline.html` and open the downloaded file in a desktop browser.
 
 ![Aster cruisers and aircraft under fire at Azure Strait](docs/azure-strait.jpg)
@@ -79,7 +81,7 @@ Download and extract `Riftline-LAN.zip` from [Releases](https://github.com/david
 
 The relay uses HTTP and in-memory rooms. Keep it on a trusted network. It has no account system or public matchmaking. The menu leaves a live match running. After a brief connection drop, the relay sends missed orders when you reconnect. If a player leaves or stays offline, a computer takes over. If the hosting browser leaves, a remaining player can take over hosting. The Node process must stay up.
 
-The offline file also connects two windows in the same browser profile where the browser allows local-file BroadcastChannel access.
+The website connects tabs in the same browser profile. Host a match and choose **Join in another tab on this device** to open a second seat. The offline file also connects windows where the browser allows local-file BroadcastChannel access. For separate computers, use the LAN edition.
 
 ## Maps, saves and replays
 
@@ -97,3 +99,5 @@ The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated 
 - [link.js](link.js) handles multiplayer. [server.mjs](server.mjs) serves the packaged game and relays room traffic.
 
 Run `node export.mjs` from the repository root to create `dist/Riftline.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
+
+Run `node export.mjs --web` to build a static site in `dist/web/` with separately cached artwork, audio and fonts. To publish that directory to the repository’s Pages branch, run `npx gh-pages@6.3.0 -d dist/web --nojekyll`.
