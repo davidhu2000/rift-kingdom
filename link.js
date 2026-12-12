@@ -81,6 +81,7 @@ function lanPort(path, opened) {
   };
 }
 const net = {
+  quality: onDevice ? 'device' : 'lan',
   active: false,
   room: null,
   port: null,
@@ -380,6 +381,7 @@ const net = {
   close() {
     clearTimeout(this.joinTimer);
     clearInterval(this.background);
+    presence.reset();
     if (this.room) this.broadcast('bye');
     this.port?.close();
     this.port = null;

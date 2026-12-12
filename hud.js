@@ -801,6 +801,7 @@ function updateHud(force = false) {
   }
   updatePowers(force);
   drawSelection(force);
+  presence.update();
 }
 
 function guideLesson(task) {
