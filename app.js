@@ -24,6 +24,7 @@ const ui = {
   tab: 'base',
   action: null,
   build: null,
+  relocate: null,
   power: null,
 };
 const wonBattle = () => !game.teams[seat].withdrew && game.result.alliance === game.teams[seat].alliance;
@@ -37,7 +38,8 @@ const titleFor = g =>
       g.arena.name + ' · ' + (g.story.kind === 'raid' ? raidName(g.arena) : rulesets[g.options.mode][0]);
 
 const retiredMission = meta => meta?.name === 'A Borrowed Grid';
-const currentReplay = item => item?.options.rulesVersion === gameOptions.rulesVersion;
+// 0.6 adds a command. Older peers cannot receive it, but 0.5 recordings still play.
+const currentReplay = item => [5, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
 function latestSave() {
   const slot = recall('resume', null);
   const meta = slot && recall('slot-' + slot + '-meta', null);
@@ -125,7 +127,7 @@ function storeDebrief() {
   if (!net.active && recall('slot-' + latestSave() + '-meta', null)?.seed === game.options.seed)
     remember('resume', null);
   // Orders from a battle resumed under changed rules cannot reproduce its opening.
-  if (game.options.rulesVersion !== gameOptions.rulesVersion) return;
+  if (!currentReplay(game)) return;
   const item = {
     ...meta,
     seat,

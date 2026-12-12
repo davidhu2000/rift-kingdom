@@ -117,6 +117,9 @@ header nav button{min-width:35px;height:35px;font-size:20px;color:#d2dee6}
 #actions button span{font:700 9px/1 Chakra;color:#afbfce;position:absolute;right:3px;bottom:2px}
 #actions button:hover,#actions button[aria-pressed=true]{border-color:var(--team);color:var(--team);background:#233f51}
 #actions button.warning{border-color:var(--red);color:var(--red)}
+#actions button[data-order=relocate]{flex-direction:column;gap:0;font-size:16px;color:var(--team)}
+#actions button[data-order=relocate]:after{content:"Move";font:700 11px/1 Condensed;text-transform:uppercase;letter-spacing:.7px}
+#actions button[data-order=relocate] span{top:2px;bottom:auto}
 #squad{position:absolute;bottom:calc(100% + 7px);left:-1px;display:flex;align-items:center;gap:4px;max-width:min(90vw,690px);overflow-x:auto}
 #squad button,#squad small{background:#111d28ee;font:700 12px Chakra;color:var(--ink);border:1px solid #66819780;box-shadow:var(--shadow);flex:none}
 #squad button{width:48px;height:39px}

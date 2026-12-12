@@ -903,6 +903,8 @@ const powers = {
 };
 const displayName = (def, side) => (side && def.ember) || def.name;
 const active = u => u && u.hp > 0 && u.progress >= 1 && !u.inside;
+const movableBuilding = u =>
+  u?.building && !u.protected && !u.scripted && (u.type === 'hq' || structures.includes(u.type));
 const isFighter = u => !u.building && !u.inside && (types[u.type].damage || types[u.type].heal);
 const unitDomain = (type, side) => (type === 'skimmer' && !side ? 'hover' : types[type].domain || 'land');
 const timing = value => [Math.floor(value / 60), Math.floor(value % 60)].map(n => String(n).padStart(2, '0')).join(':');

@@ -11,7 +11,7 @@ let drag = null,
   mouse = null,
   mapDrag = null;
 function cancelMode() {
-  ui.build = ui.power = ui.action = ui.wall = ui.previewOrder = null;
+  ui.build = ui.relocate = ui.power = ui.action = ui.wall = ui.previewOrder = null;
   confirmSell = 0;
   $('mode').hidden = true;
   hudAt = 0;
@@ -144,9 +144,16 @@ function action(key) {
     drawSelection(true);
     return;
   }
-  const previous = ui.action;
+  const previous = ui.relocate ? 'relocate' : ui.action;
   cancelMode();
-  if (['sell', 'cancel', 'fix', 'pause', 'primary'].includes(key)) {
+  if (key === 'relocate') {
+    if (previous === key) return drawSelection(true);
+    ui.relocate = u.id;
+    ui.build = u.type;
+    aside.classList.remove('open');
+    showMode('Move ' + game.label(u) + ' · Choose new site');
+    audio.play('select');
+  } else if (['sell', 'cancel', 'fix', 'pause', 'primary'].includes(key)) {
     const act = key === 'cancel' ? 'sell' : key === 'fix' ? 'repair' : key;
     if (dispatch({ act, id: u.id })) audio.play('click');
   } else if (['stop', 'hold', 'seek', 'unload', 'deploy', 'formation'].includes(key)) {
@@ -183,6 +190,14 @@ function issue(p, v, shift = false, bearing = null) {
 function place(p, shift) {
   if (ui.power) {
     if (dispatch({ act: 'power', type: ui.power, ...point(p) })) cancelMode();
+    return;
+  }
+  if (ui.relocate) {
+    const u = game.get(ui.relocate);
+    if (u?.team !== seat) return cancelMode();
+    const error = game.placement(seat, u.type, p, u);
+    if (error) return failure(error);
+    if (dispatch({ act: 'relocate', id: u.id, ...point(p) })) cancelMode();
     return;
   }
   const pos = ui.wall || p,
@@ -281,7 +296,7 @@ field.onpointerdown = e => {
     }
   }
   updatePointer(p);
-  if (ui.build === 'wall') ui.wall = point(ui.pointer);
+  if (ui.build === 'wall' && !ui.relocate) ui.wall = point(ui.pointer);
   drag = {
     start: p,
     x: view.x,
@@ -584,7 +599,7 @@ window.addEventListener('keydown', e => {
       return;
     }
     const orders = {
-      m: 'move',
+      m: selected()[0]?.building ? 'relocate' : 'move',
       g: 'hold',
       e: 'seek',
       r: selected()[0]?.building ? 'rally' : 'patrol',

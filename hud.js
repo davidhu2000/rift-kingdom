@@ -45,6 +45,12 @@ const commands = {
   repair: ['repair', 'Repair', '', 'Restore a crossing or an allied structure.'],
   infiltrate: ['eye', 'Infiltrate', '', 'Click an enemy building to steal funds, scout and disrupt power.'],
   rally: ['rally', 'Rally point', 'R', 'Send new units to a destination.'],
+  relocate: [
+    'move',
+    'Move building',
+    'M',
+    'Choose a new site in construction range. Moving is free and keeps health, build progress and queued orders.',
+  ],
   fix: ['repair', 'Automatic repairs', '', 'Spend credits to restore this building. Click again to disable.'],
   primary: ['star', 'Primary producer', '', 'Use this producer first whenever production queues are equal.'],
   sell: ['cash', 'Sell', '', 'Reclaim part of the cost. A second click confirms.'],
@@ -292,12 +298,13 @@ function updateCards() {
       error = game.requirement(seat, type);
     const blocked = !!error && error !== 'Insufficient credits',
       complete = t.tech[type];
-    const state = [error, counts[type], ui.build === type, !!complete].join(',');
+    const chosen = ui.build === type && !ui.relocate;
+    const state = [error, counts[type], chosen, !!complete].join(',');
     if (card.dataset.state === state) continue;
     card.dataset.state = state;
     card.classList.toggle('locked', blocked && !complete);
     card.classList.toggle('poor', !!error && !blocked);
-    card.classList.toggle('chosen', ui.build === type);
+    card.classList.toggle('chosen', chosen);
     card.classList.toggle('complete', !!complete);
     card.classList.toggle('queued', !!counts[type]);
     card.dataset.tip = tipFor(type) + (error ? '|' + error : '');
@@ -319,7 +326,7 @@ function useCard(type, shift = false) {
   }
   const d = types[type];
   if (d.building) {
-    const cancel = ui.build === type;
+    const cancel = ui.build === type && !ui.relocate;
     cancelMode();
     if (cancel) return;
     ui.build = type;
@@ -479,8 +486,8 @@ function selectionActions(units) {
   if (u.type === 'district') return [];
   if (u.team !== seat || u.scripted || replay) return ['intel'];
   if (u.building) {
-    if (!active(u)) return ['cancel'];
-    const buttons = [];
+    const buttons = movableBuilding(u) && units.length === 1 ? ['relocate'] : [];
+    if (!active(u)) return [...buttons, 'cancel'];
     if (u.type === 'loom' && !game.teams[seat].side) buttons.push('works');
     if (troops.some(k => types[k].source === u.type)) buttons.push('rally', 'primary');
     if (carrying(u)) buttons.push('unload');
@@ -514,6 +521,7 @@ function actionButton(key, u) {
         : label;
   const pressed =
     ui.action === key ||
+    (key === 'relocate' && ui.relocate === u.id) ||
     u.stance === key ||
     (key === 'pause' && u.paused) ||
     (key === 'fix' && u.repair) ||
@@ -538,6 +546,7 @@ function actionButton(key, u) {
 }
 function drawSelection(force = false) {
   const units = selected().filter(u => view.sees(game, u) && !u.inside);
+  if (ui.relocate && (units[0]?.id !== ui.relocate || units[0].team !== seat)) cancelMode();
   ui.selected = new Set(units.map(u => u.id));
   const wrap = $('selection');
   wrap.hidden = !units.length;
@@ -564,6 +573,7 @@ function drawSelection(force = false) {
   const signature = [
     ...ui.selected,
     ui.action,
+    ui.relocate,
     confirmSell,
     u.rank,
     u.stance,
