@@ -30,7 +30,7 @@ function saveSlot(slot,quiet=false){
 }
 function loadSlot(slot){
   const saved=recall('slot-'+slot,null);
-  if(!saved||saved.version!==3){toast('This save is unavailable.');return;}
+  if(!saved?.state?.options||saved.version!==3){toast('This save is unavailable.');return;}
   beginGame(saved.state.options,saved);
 }
 function storeDebrief(){
@@ -122,11 +122,19 @@ function resumeGame(){
   lastFrame=performance.now();view.resize();
 }
 function beginGame(options,saved=null,playback=null,networkSeat=0){
-  seat=networkSeat;replay=playback;
   const settingsForBattle={...options,seed:options.seed??Math.floor(Math.random()*2**31)+1};
+  // Keep the current battle intact if a save or custom deployment cannot load.
+  try{
+    game=new Match(settingsForBattle,onGameEvent,saved?.state);
+  }catch(error){
+    console.warn('Battle unavailable',error);
+    toast(saved?'This save could not be loaded. Try another slot.':playback?'This replay could not be opened.':
+      options.layout?'No room to deploy. Move the bases or clear nearby obstacles.':'This battle could not start. Choose a different setup.');
+    return false;
+  }
+  seat=networkSeat;replay=playback;
   audio.stopVoice();audio.play('launch');
   groupLog=saved?.log||[];speed=saved?.speed||1;accumulator=0;lastFrame=0;waitingEnd=false;
-  game=new Match(settingsForBattle,onGameEvent,saved?.state);
   lastSave=game.time;radioUntil=0;lastEvent=null;
   document.title=titleFor(game)+' · Riftline';
   document.body.classList.remove('film');
@@ -162,6 +170,7 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   else if(game.mission&&!saved&&!playback&&settings.cinematics&&settings.motion&&!options.seed)openSequence();
   else if(!saved&&game.mission)radio('start'+game.options.mission);
   else if(!saved)audio.speak('ready');
+  return true;
 }
 function dispatch(cmd){
   if(!game||game.result||replay||game.teams[seat].out)return false;

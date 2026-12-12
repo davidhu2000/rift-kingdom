@@ -137,13 +137,16 @@ const net={
       o.humans.push(p.seat);o.sides[p.seat]=p.side;o.leaders[p.seat]=p.commander;o.names[p.seat]=p.name;
     }
     o.side=o.sides[0]??o.side;
-    this.broadcast('begin',{options:o,players:this.players});
-    this.start(o);
+    if(this.start(o))this.broadcast('begin',{options:o,players:this.players});
   },
   start(opts){
     this.options=opts;this.active=true;this.inputs=[];this.until=0;
     const local=this.players.find(p=>p.id===this.id);
-    beginGame(opts,null,null,local.seat);
+    if(!beginGame(opts,null,null,local.seat)){
+      this.active=false;
+      if(!this.owner)this.leave();
+      return false;
+    }
     this.lastFrameAt=performance.now();
     this.background=setInterval(()=>{
       if(!document.hidden||!game||game.result||!this.active)return;
@@ -151,6 +154,7 @@ const net={
       for(let i=0;i<elapsed&&!game.result;i++)this.advance();
       if(game.result)endGame();
     },200);
+    return true;
   },
   sendCommand(cmd){
     if(this.owner)this.apply(seat,cmd);
