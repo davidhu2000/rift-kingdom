@@ -1,6 +1,6 @@
 # Rift Kingdom
 
-[**Play Rift Kingdom in your browser**](https://davidhu.io/riftline/) · [Cloudflare mirror](https://riftline-rooms.davidhu.workers.dev/) · [Local network setup](#play-on-a-trusted-local-network)
+[**Play Rift Kingdom in your browser**](https://davidhu.io/rift-kingdom/) · [Cloudflare mirror](https://rift-kingdom.davidhu.workers.dev/) · [Local network setup](#play-on-a-trusted-local-network)
 
 Hu Chengwei built orbital colonies for the Meridian Combine until it cut power to a town that missed a payment. Now he runs Shanhe Works out of a borrowed tug. His first call comes from Yunxi. Meridian has turned the orbital mirrors away from the sun, frost is forming on the clinic windows, and Hu still knows how to catch the light.
 
@@ -8,7 +8,7 @@ Hu Chengwei built orbital colonies for the Meridian Combine until it cut power t
 
 ![Hu Chengwei above the river terraces on the title screen](docs/rift-kingdom.jpg)
 
-**To play offline**, open [index.html](index.html) directly from a checkout. For a single portable file, run `node export.mjs` and open `dist/Riftline.html`. The repository name, site address and export path stay compatible with earlier builds.
+**To play offline**, open [index.html](index.html) directly from a checkout. For a single portable file, run `node export.mjs` and open `dist/RiftKingdom.html`.
 
 ## Choose your first battle
 
@@ -103,7 +103,7 @@ On touchscreens, tap a unit then a target. Drag to pan, pinch to zoom, or hold b
 
 ## Play online with friends
 
-1. Open [Rift Kingdom online](https://davidhu.io/riftline/) and select **Multiplayer → Online**. Enter a commander name.
+1. Open [Rift Kingdom online](https://davidhu.io/rift-kingdom/) and select **Multiplayer → Online**. Enter a commander name.
 2. Choose **Host match**, set the battlefield and rules, then select **Create room**. Copy the invite link and send it to friends. They can play on a different network.
 3. Each friend opens the link, enters a name and selects **Join**. They can also paste the link or type the six-character code in the Online menu.
 4. Pick a seat, faction, commander and **Your color**. Locks mark colors other players have taken. Computers automatically use the remaining colors. Once everyone is ready, the host selects **Start battle**.
@@ -132,7 +132,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 ## Maps, saves and replays
 
-Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.riftline.json` file to share. The workshop checks space and routes before deployment.
+Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
 Version 0.5 keeps settings, workshop layouts, campaign unlocks and honors from 0.4. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
@@ -147,13 +147,13 @@ The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated 
 - [view.js](view.js) renders the battlefield with [3D models](models.js) for [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.
 - [link.js](link.js) handles multiplayer. [online.js](online.js) connects to the [Cloudflare room server](worker/index.js), and [protocol.js](protocol.js) checks incoming game data. [server.mjs](server.mjs) serves the LAN edition.
 
-Run `node export.mjs` from the repository root to create `dist/Riftline.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
+Run `node export.mjs` from the repository root to create `dist/RiftKingdom.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
 
 Run `node export.mjs --web` to build a static site in `dist/web/` with separately cached artwork, audio and fonts.
 
 ### Publish the game
 
-[Build and deploy Riftline](.github/workflows/deploy.yml) builds the game and checks the Worker bundle on pull requests. Every push to `main`, including a merge, deploys the Worker and web build to Cloudflare, then publishes the same build to [GitHub Pages](https://davidhu.io/riftline/). To redeploy, choose **Actions → Build and deploy Riftline → Run workflow** on `main`.
+[Build and deploy Rift Kingdom](.github/workflows/deploy.yml) builds the game and checks the Worker bundle on pull requests. Every push to `main`, including a merge, deploys the Worker and web build to Cloudflare, then publishes the same build to [GitHub Pages](https://davidhu.io/rift-kingdom/). To redeploy, choose **Actions → Build and deploy Rift Kingdom → Run workflow** on `main`.
 
 GitHub Pages uses **GitHub Actions** as its source. The `github-pages` environment allows deployments from `main` only. Keep `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in that environment's secrets.
 

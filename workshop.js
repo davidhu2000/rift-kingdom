@@ -217,7 +217,7 @@ const workshop = {
         const a = document.createElement('a');
         const href = URL.createObjectURL(new Blob([this.snapshot()], { type: 'application/json' }));
         a.href = href;
-        a.download = (m.name.replace(/[^a-z0-9]+/gi, '-') || 'Rift Kingdom') + '.riftline.json';
+        a.download = (m.name.replace(/[^a-z0-9]+/gi, '-') || 'Rift Kingdom') + '.rift-kingdom.json';
         a.click();
         setTimeout(() => URL.revokeObjectURL(href), 1500);
         return;

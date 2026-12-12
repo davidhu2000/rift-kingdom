@@ -3,13 +3,13 @@ import { DurableObject } from 'cloudflare:workers';
 const code = /^[A-HJKMNP-Z2-9]{6}$/;
 const id = /^[A-HJKMNP-Z2-9]{16}$/;
 const ticket = /^[A-HJKMNP-Z2-9]{32}$/;
-const origins = ['https://davidhu.io', 'https://www.davidhu.io', 'https://riftline-rooms.davidhu.workers.dev'];
+const origins = ['https://davidhu.io', 'https://www.davidhu.io', 'https://rift-kingdom.davidhu.workers.dev'];
 const reconnectWindow = 30000;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/health') return Response.json({ service: 'riftline-rooms', protocol: 1 });
+    if (url.pathname === '/health') return Response.json({ service: 'rift-kingdom', protocol: 1 });
     const room = url.pathname.split('/')[2];
     if (url.pathname !== '/v1/' + room || !code.test(room)) return new Response('Room not found', { status: 404 });
     const origin = request.headers.get('Origin');
@@ -30,7 +30,7 @@ function refuse(ws, reason) {
 
 // One object per invitation. Only the private handshake carries the reconnect
 // ticket. Peers never see another player's ticket or choose a sender identity.
-export class RiftlineRoom extends DurableObject {
+export class RiftKingdomRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.members = new Map();

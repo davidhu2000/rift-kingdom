@@ -1,4 +1,4 @@
-name: Build and deploy Riftline
+name: Build and deploy Rift Kingdom
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: riftline-${{ github.ref }}
+  group: rift-kingdom-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

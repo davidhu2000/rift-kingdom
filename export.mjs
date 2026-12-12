@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
 
 const web = process.argv.includes('--web');
-const outputFile = web ? 'dist/web/index.html' : 'dist/Riftline.html';
+const outputFile = web ? 'dist/web/index.html' : 'dist/RiftKingdom.html';
 const text = path => readFileSync(path, 'utf8');
 const mime = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 const licenses = readdirSync('assets/fonts')

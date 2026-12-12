@@ -1,4 +1,4 @@
-// Run beside Riftline.html, or from a checkout after "node export.mjs".
+// Run beside RiftKingdom.html, or from a checkout after "node export.mjs".
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const standalone = join(dir, 'Riftline.html');
-const path = existsSync(standalone) ? standalone : join(dir, 'dist', 'Riftline.html');
-if (!existsSync(path)) throw Error('Place Riftline.html next to server.mjs or run node export.mjs first.');
+const standalone = join(dir, 'RiftKingdom.html');
+const path = existsSync(standalone) ? standalone : join(dir, 'dist', 'RiftKingdom.html');
+if (!existsSync(path)) throw Error('Place RiftKingdom.html next to server.mjs or run node export.mjs first.');
 const html = readFileSync(path);
 const port = Number(process.env.PORT) || 8765;
 const network = Object.values(networkInterfaces())
@@ -43,7 +43,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(text);
   }
-  if (req.method === 'GET' && (req.url === '/' || req.url === '/Riftline.html')) {
+  if (req.method === 'GET' && (req.url === '/' || req.url === '/RiftKingdom.html')) {
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': html.length,

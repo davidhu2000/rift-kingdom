@@ -2,8 +2,8 @@
 
 // The hosted game talks to one Cloudflare Durable Object per invitation.
 // Local web builds use Wrangler. Offline files and the LAN server stay local.
-const roomRelay = ['davidhu.io', 'www.davidhu.io', 'riftline-rooms.davidhu.workers.dev'].includes(location.hostname)
-  ? 'wss://riftline-rooms.davidhu.workers.dev'
+const roomRelay = ['davidhu.io', 'www.davidhu.io', 'rift-kingdom.davidhu.workers.dev'].includes(location.hostname)
+  ? 'wss://rift-kingdom.davidhu.workers.dev'
   : ['127.0.0.1', 'localhost'].includes(location.hostname)
     ? 'ws://127.0.0.1:8787'
     : '';
