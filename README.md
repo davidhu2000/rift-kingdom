@@ -68,8 +68,21 @@ The **Aster Union** favors speed, regenerating shields and paired Slipgates. The
 | Tactical pause, undo, execute | K, Ctrl or ⌘ + Z, Enter |
 | Quick save, quick load, hide interface | F5, F9, F8 |
 | Chat, cancel, pause menu, field manual | Enter, Esc, P, ? |
+| Show multiplayer roster and connection | Backtick or the signal bars |
 
 On touchscreens, tap a unit then a target. Drag to pan, pinch to zoom, or hold briefly and drag to select a group. Tap a production tab to open its tray.
+
+## Play online with friends
+
+1. Open [Riftline online](https://riftline-rooms.davidhu.workers.dev/) and select **Multiplayer → Online**. Enter a commander name.
+2. Choose **Host match**, set the battlefield and rules, then select **Create room**. Copy the invite link and send it to friends. They can play on a different network.
+3. Each friend opens the link, enters a name and selects **Join**. They can also type the six-character code in the Online menu. Pick factions, commanders and seats, then have the host select **Start battle**.
+
+Duels and cooperative operations have two seats. Team battles and free-for-alls have four. Anyone with the code can join until launch, so share it privately. No accounts or public matchmaking. Room chat goes to everyone in the match.
+
+Keep the tab open. A short interruption reconnects automatically and replays missed orders. Closing or reloading the tab gives up that seat. A computer takes over when a player leaves. If the host drops out, another player becomes host after the reconnect window. Press backtick or click the signal bars to see the roster and your round-trip time to the room.
+
+The host's browser runs the clock and orders. A Cloudflare Worker routes WebSocket traffic through one Durable Object per room. Players simulate the battle locally from the same seed and commands. Play with people you trust. The host can influence the simulation.
 
 ## Play on a trusted local network
 
@@ -81,7 +94,7 @@ Download and extract `Riftline-LAN.zip` from [Releases](https://github.com/david
 
 The relay uses HTTP and in-memory rooms. Keep it on a trusted network. It has no account system or public matchmaking. The menu leaves a live match running. After a brief connection drop, the relay sends missed orders when you reconnect. If a player leaves or stays offline, a computer takes over. If the hosting browser leaves, a remaining player can take over hosting. The Node process must stay up.
 
-The website connects tabs in the same browser profile. Host a match and choose **Join in another tab on this device** to open a second seat. The offline file also connects windows where the browser allows local-file BroadcastChannel access. For separate computers, use the LAN edition.
+For two tabs on one device, choose **Multiplayer → Same browser**, host a match and select **Join in another tab on this device**. The offline file also connects windows where the browser allows local-file BroadcastChannel access.
 
 ## Maps, saves and replays
 
@@ -96,8 +109,14 @@ The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.
 - [view.js](view.js) renders the battlefield with [3D models](models.js) for [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.
-- [link.js](link.js) handles multiplayer. [server.mjs](server.mjs) serves the packaged game and relays room traffic.
+- [link.js](link.js) handles multiplayer. [online.js](online.js) connects to the [Cloudflare room server](worker/index.js), and [protocol.js](protocol.js) checks incoming game data. [server.mjs](server.mjs) serves the LAN edition.
 
 Run `node export.mjs` from the repository root to create `dist/Riftline.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
 
 Run `node export.mjs --web` to build a static site in `dist/web/` with separately cached artwork, audio and fonts. To publish that directory to the repository’s Pages branch, run `CACHE_DIR="$PWD/dist/cache" npx gh-pages@6.3.0 -d dist/web --nojekyll`. The explicit cache path lets the publisher run without a package.json file.
+
+### Run the online edition locally
+
+After building the web edition, run `npx wrangler@4 dev --local --assets dist/web --port 8787`. Open `http://127.0.0.1:8787/` in separate browser profiles. The local build connects to Wrangler on this computer.
+
+For the hosted game, deploy the same build with `npx wrangler@4 deploy --assets dist/web` from an authenticated Cloudflare account. To use a different domain, update the allowed hosts in `online.js` and the origin list in `worker/index.js`. Credentials stay outside the game and repository.

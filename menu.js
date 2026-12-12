@@ -322,6 +322,7 @@ const manualKeys = [
   ['Cancel / pause', 'Esc / P'],
   ['Quick save / load', 'F5 / F9'],
   ['Chat / ping', 'Enter / Alt + click'],
+  ['Match roster and connection', 'Backtick / signal bars'],
   ['Request allied AI support', 'Alt + click a location'],
   ['Hide interface', 'F8'],
 ];
