@@ -53,6 +53,7 @@
 .heading>small{margin-left:auto}
 .heading>small+.utilities{margin-left:0}
 .shell-content{width:100%;max-width:1520px;margin:0 auto;flex:1;padding:clamp(20px,4vh,56px) 0 clamp(20px,5vh,74px);gap:clamp(24px,4vw,78px);animation:enter .24s ease-out;font-size:clamp(15px,min(1.2vw,2vh),21px)}
+#screen.refresh>.shell-content{animation:none}
 .shell-content section{min-width:0}
 .cap{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .cap>b{font-size:clamp(21px,3.05vh,34px);font-weight:700;display:flex;align-items:center;gap:12px}
