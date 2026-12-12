@@ -37,7 +37,7 @@ canvas{display:block}
 #boot-progress{display:block;height:100%;width:0;background:var(--accent);box-shadow:0 0 14px #fe882677;transition:width .18s}
 
 /* Command HUD */
-#game{height:100%;display:grid;grid-template-rows:var(--head) minmax(0,1fr);touch-action:none;--frame:#5a7080a6}
+#game{height:100%;display:grid;grid-template-rows:var(--head) auto minmax(0,1fr);touch-action:none;--frame:#5a7080a6}
 header{background:linear-gradient(#1b2934,#101923 80%);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 17px 0 22px;border-bottom:1px solid #73889975;box-shadow:0 2px 7px #04080b82;z-index:4}
 #emblem,.stats,.stat,header nav,.clock{display:flex;align-items:center}
 #emblem{gap:11px;margin-right:clamp(0px,2vw,46px)}
@@ -59,7 +59,7 @@ header nav button{min-width:35px;height:35px;font-size:20px;color:#d2dee6}
 #speed i{font-size:18px;color:#adbed0}
 #pause{border:1px solid var(--frame);background:linear-gradient(#30404d,#22323f);margin-left:4px;font-size:17px}
 #pause:hover{border-color:var(--accent)}
-#game main{display:grid;grid-template-columns:minmax(0,1fr) var(--rail);min-height:0}
+#game main{grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) var(--rail);min-height:0}
 #field{position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:0;background:#111d27}
 #world{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
 .plate,.maparea,#tip,#radio{border:1px solid var(--frame,#556875);box-shadow:var(--shadow),inset 0 1px #ffffff0a;background:var(--plate);border-radius:2px}
@@ -175,16 +175,16 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
 #tip p{color:#cbd7df;margin-top:6px}
 #tip p:first-of-type:not(:last-child){color:var(--cyan);font-size:13px}
 #tip p:nth-child(4){color:#ff957f;font-weight:700}
-#replay-bar{position:absolute;top:var(--inset);right:var(--inset);display:flex;align-items:center;gap:10px;padding:7px 12px;font:700 12px Chakra}
-#replay-bar button{font-size:18px;padding:4px}
-#replay-bar div{width:108px;height:4px;background:#496071}
-#replay-bar span{display:block;height:100%;background:var(--accent)}
+#replay-bar{display:flex;align-items:center;gap:10px;padding:3px 16px;background:#101d27;border-bottom:1px solid var(--line);font:700 13px Chakra}
+#replay-bar button{font-size:18px;padding:5px;min-width:32px;min-height:32px;gap:5px}
+#replay-bar small{color:var(--gold)}
+#replay-bar button.jump{font:700 13px Chakra;color:var(--dim)}
 #chat-log{position:absolute;left:var(--inset);bottom:calc(var(--inset) + 205px);max-width:min(75%,450px);pointer-events:none}
 #chat-log p{background:#091822ce;color:#f2f6fe;overflow-wrap:anywhere;margin-top:4px;padding:6px 10px}
 #chat-form{position:absolute;bottom:calc(var(--inset) + 155px);left:var(--inset);display:flex;width:min(80%,405px)}
 #chat-input{flex:1;background:#0b1520f5}
 #chat-form button{background:var(--accent);color:#112437;width:48px}
-.film #game :is(header,aside,#field>*:not(#world)){display:none!important}
+.film #game :is(header,aside,#replay-bar,#field>*:not(#world)){display:none!important}
 .film #game,.film #game main{display:block}
 .film #game main,#game main #field{height:100%}
 
@@ -269,7 +269,7 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   #powers button{width:37px;height:38px;font-size:21px}#powers span{font-size:11px}
   #mode{bottom:190px;font-size:13px;padding:4px 6px 4px 9px;gap:6px;min-width:max-content}
   #groups{bottom:195px;gap:2px}
-  #replay-bar{bottom:165px;top:auto}#chat-log{bottom:210px}#chat-form{bottom:160px}
+  #chat-log{bottom:210px}#chat-form{bottom:160px}
 }
 @media(max-width:555px){
   header{padding:0 5px}#emblem img{width:21px}#sound{display:none}
@@ -280,7 +280,7 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   #portrait{width:41px}#actions{width:100%;grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;padding:0;border:0;gap:3px}
   #actions button{min-height:32px;font-size:16px}
   #orders{gap:3px;flex-wrap:wrap}#convoy{padding:6px;max-width:80px}
-  #mode{left:7px;transform:none;bottom:184px}#replay-bar{top:62px;bottom:auto}
+  #mode{left:7px;transform:none;bottom:184px}
   #catalog[data-category=base]{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:375px){
@@ -311,7 +311,7 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   aside.open #catalog{grid-template-columns:repeat(5,minmax(0,1fr));flex:1}.card{height:85px}
   aside.open #production{height:47px}
   #mode{bottom:111px;font-size:12px}#radio{top:6px;max-width:46%;font-size:12px}#radio canvas{width:39px;height:39px}#radio p{font-size:11px}
-  #chat-log{bottom:132px}#chat-form{bottom:89px}#replay-bar{bottom:50px}
+  #chat-log{bottom:132px}#chat-form{bottom:89px}
   #screen .landing{padding:20px 0 51px 2vw}
 }
 @media(max-height:325px) and (orientation:landscape){aside:not(.open) #production{display:none}}
@@ -328,21 +328,21 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
 #field-report span{display:block;font:500 14px Barlow;color:var(--dim)}
 #field-report em{display:block;height:3px;margin-top:8px;background:var(--green)}
 #field-report p{color:#bacbd6;line-height:1.55;padding:0 4px}
-#replay-bar input{accent-color:var(--accent);width:clamp(70px,12vw,195px);margin:0;cursor:pointer}
+#replay-bar input{accent-color:var(--accent);height:26px;flex:1;min-width:45px;margin:0;cursor:pointer}
 #replay-bar time{min-width:88px;text-align:center}
 #replay-bar button:last-child{font:700 14px Chakra;color:var(--team)}
 #replay-bar button[aria-pressed=true]{color:var(--gold);background:#ffae311c}
 #field-report b{overflow-wrap:anywhere}
 #game.observing #powers{display:none}
-@media(max-width:1010px){#replay-bar{top:76px;padding:4px 7px;gap:6px}}
+@media(max-width:540px){#replay-bar .jump{display:none}}
 @media(max-width:800px),(max-height:540px){
   #game:is(.escort,.observing){--dock:0px}
   #field-report{display:none}
-  #replay-bar{top:67px;bottom:auto}
+  #replay-bar{padding:1px 6px;gap:5px;font-size:12px}
   #replay-bar small{display:none}
 }
 @media(max-height:540px) and (orientation:landscape){
-  #field-report{display:flex;position:absolute;top:108px;bottom:0;left:4px;right:4px;padding-top:0;gap:4px}
+  #field-report{display:flex;position:absolute;top:130px;bottom:0;left:4px;right:4px;padding-top:0;gap:4px}
   #field-report button{padding:4px}
   #field-report b{font-size:15px}
   #field-report span{font-size:12px}

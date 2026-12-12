@@ -139,6 +139,7 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   $('tactics').disabled=net.active||!!replay;
   planner.close();
   $('replay-bar').hidden=!replay;
+  if(playback)updateReplayBar();
   guideLesson.last?.classList.remove('guided');guideLesson.last=null;
   $('coach').hidden=!game.options.training;$('coach').dataset.step='';
   $('convoy').hidden=game.story.kind!=='convoy';
@@ -154,7 +155,6 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   }
   ui.selected=new Set(saved?.selection||game.list(seat,'vanguard').map(u=>u.id));
   $('map-name').textContent=game.arena.name;
-  if(playback)updateReplayBar();
   initFieldReport();initRaidHud();
   tab('base',false);renderGroups();updateHud(true);
   if(game.options.training)audio.speak('school'+game.story.lesson,5);

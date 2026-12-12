@@ -32,6 +32,7 @@
         <button id="pause" aria-label="Pause menu" data-tip="Pause · P"><i data-icon="pause"></i></button>
       </nav>
     </header>
+    <div id="replay-bar" hidden></div>
     <main>
       <section id="field" aria-label="Battlefield">
         <canvas id="world" aria-label="Select a unit, then click a destination or enemy. Drag to select a group."></canvas>
@@ -64,7 +65,6 @@
           <div id="actions"></div>
           <div id="squad"></div>
         </section>
-        <div id="replay-bar" class="plate" hidden></div>
         <div id="chat-log" hidden></div>
         <form id="chat-form" hidden><input id="chat-input" autocomplete="off" maxlength="150" placeholder="Message commanders"><button type="submit" aria-label="Send"><i data-icon="next"></i></button></form>
       </section>

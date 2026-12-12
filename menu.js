@@ -268,10 +268,10 @@ function debriefScreen(){
   const next=m&&win&&id%4<3;
   return `<div class="shell-content debrief">
     <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||escapeText(game.arena.name)}</small>
-    <h2>${replay?.incomplete?'Replay stopped':t.withdrew?'Withdrew':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
+    <h2>${replay?.incomplete?'Replay stopped':t.withdrew?'Withdrew':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${t.withdrew?'Your army left the battlefield.':game.result.reason}</p>
     ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
     ${battleHonors()}
-    <div class="end-actions">${game.options.training?regularButton('campaign','Campaign'):next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
+    <div class="end-actions">${game.options.training?regularButton('campaign','Campaign'):next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active&&!(replay&&game.options.humans)?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
     ${game.recording?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
     <section class="performance">
       <div class="cap"><b>Battle report</b><small id="report-name"></small></div>

@@ -346,13 +346,14 @@ function renderGroups(){
 $('groups').onclick=e=>{const n=e.target.closest('button')?.dataset.group;if(n)controlGroup(n);};
 function updateReplayBar(){
   const row=$('replay-bar');
-  row.innerHTML='<button aria-label="Play or pause replay">'+icon(replay.paused?'play':'pause')+'</button><small>Replay</small><input type="range" min="0" max="'+replay.frames+'" value="'+game.frame+'" aria-label="Seek replay"><time></time><button aria-label="Reveal entire map" aria-pressed="'+!!replay.reveal+'" data-tip="Reveal entire map|Show every army and hidden unit during playback.">'+icon('eye')+'</button><button data-tip="Switch viewpoint" aria-label="Switch viewpoint">'+icon('locate')+(seat+1)+'</button>';
+  row.innerHTML='<button aria-label="Play or pause replay">'+icon(replay.paused?'play':'pause')+'</button><small>Replay</small><button class="jump" data-by="-10" aria-label="Back 10 seconds">−10s</button><input type="range" min="0" max="'+replay.frames+'" value="'+game.frame+'" aria-label="Seek replay"><button class="jump" data-by="10" aria-label="Forward 10 seconds">+10s</button><time></time><button aria-label="Reveal entire map" aria-pressed="'+!!replay.reveal+'" data-tip="Reveal entire map|Show every army and hidden unit during playback.">'+icon('eye')+'</button><button data-tip="Switch viewpoint" aria-label="Switch viewpoint">'+icon('locate')+(seat+1)+'</button>';
   row.querySelector('button').onclick=()=>{replay.paused=!replay.paused;updateReplayBar();};
   row.querySelector('[aria-pressed]').onclick=()=>{
     replay.reveal=!replay.reveal;view.fogAt=-1;view.minimapTime=0;
     ui.selected.clear();updateReplayBar();updateHud(true);
   };
   row.lastElementChild.onclick=replayPerspective;
+  for(const button of row.querySelectorAll('.jump'))button.onclick=()=>seekReplay((replay.seek??game.frame)+Number(button.dataset.by)/STEP);
   const scrub=row.querySelector('input');
   scrub.oninput=()=>row.querySelector('time').textContent=timing(scrub.value*STEP)+' / '+timing(replay.time);
   scrub.onchange=()=>seekReplay(+scrub.value);

@@ -203,7 +203,8 @@
 .dossier h3{margin-top:12px}
 .dossier p{margin:15px 0;font-size:1.1em}
 .standings{margin-bottom:30px}
-.outcome h2{font-size:clamp(68px,12vh,162px)!important;margin:10px 0}
+.outcome{container-type:inline-size}
+.outcome h2{font-size:min(21cqi,clamp(68px,12vh,162px))!important;margin:10px 0}
 .outcome.win h2{color:#81defb}.outcome.loss h2{color:#ff875c}
 .last-word{margin:22px 0;border-top:1px solid var(--line);padding-top:22px}
 .end-actions button{font-size:19px;padding:0 20px}
