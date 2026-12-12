@@ -57,9 +57,9 @@ function bossPulse(g,boss){
   };
   emit(target,s.water?107:143);
   if(s.water){
-    const a=Math.atan2(target.y-boss.y,target.x-boss.x);
+    const a=simAngle(target.y-boss.y,target.x-boss.x);
     for(const k of [-1,1]){
-      emit({x:target.x+Math.cos(a)*169*k,y:target.y+Math.sin(a)*169*k},103,.48);
+      emit({x:target.x+simCos(a)*169*k,y:target.y+simSin(a)*169*k},103,.48);
     }
   }
   if(s.phase>=2){

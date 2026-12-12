@@ -38,8 +38,8 @@ function formationPlan(units,p,bearing,shift=false){
   const origins=units.map(u=>shift?(u.orders?.at(-1)||u.order||u):u);
   const center={x:0,y:0};
   for(const a of origins){center.x+=a.x/n;center.y+=a.y/n;}
-  const angle=bearing??Math.atan2(p.y-center.y,p.x-center.x);
-  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const angle=bearing??simAngle(p.y-center.y,p.x-center.x);
+  const cos=simCos(angle),sin=simSin(angle);
   const width=formation==='line'?Math.min(n,21):Math.ceil(Math.sqrt(n));
   const spacing=formation==='spread'?82:48;
   const rows=Math.ceil(n/width);
@@ -83,7 +83,7 @@ function setOrder(u,o){
 }
 function nextOrder(u){setOrder(u,u.orders.shift()||null);}
 function finishMove(u,order){
-  if(order.bearing!=null)face(u,{x:u.x+20*Math.cos(order.bearing),y:u.y+20*Math.sin(order.bearing)});
+  if(order.bearing!=null)face(u,{x:u.x+20*simCos(order.bearing),y:u.y+20*simSin(order.bearing)});
   nextOrder(u);
 }
 function giveOrder(g,units,action,p=null,target=null,shift=false,bearing=null) {
@@ -166,7 +166,7 @@ function giveOrder(g,units,action,p=null,target=null,shift=false,bearing=null) {
 }
 
 function face(u,p,aiming=false){
-  if(!aiming||u.domain==='sea')u.heading=Math.atan2(p.y-u.y,p.x-u.x);
+  if(!aiming||u.domain==='sea')u.heading=simAngle(p.y-u.y,p.x-u.x);
   if(Math.abs(p.x-u.x)>2)u.facing=p.x>u.x?1:-1;
   if(Math.abs(p.y-u.y)>2)u.back=p.y<u.y;
 }
@@ -178,15 +178,15 @@ const driveSpeed=(g,u,pace=Infinity)=>{
 // into two passes and avoid stacking every craft on top of one another.
 function circleTarget(g,u,v,dt){
   const direction=u.id%2?-1:1,range=reach(u)*(.53+.045*(u.id%4))+v.radius*.28;
-  const towards=Math.atan2(v.y-u.y,v.x-u.x);
+  const towards=simAngle(v.y-u.y,v.x-u.x);
   const bank=clamp(Math.PI/2+(range-dist(u,v))/range*1.42,.22,2.8);
   const want=towards+direction*bank;
-  const a=u.heading??towards,delta=Math.atan2(Math.sin(want-a),Math.cos(want-a));
+  const a=u.heading??towards,delta=simAngle(simSin(want-a),simCos(want-a));
   const speed=driveSpeed(g,u)*.79,limit=dt*speed/(u.type==='bomber'?50:39);
   const angle=a+clamp(delta,-limit,limit);
   u.heading=angle;
-  u.x=clamp(u.x+Math.cos(angle)*speed*dt,24,WIDTH-24);
-  u.y=clamp(u.y+Math.sin(angle)*speed*dt,24,HEIGHT-24);
+  u.x=clamp(u.x+simCos(angle)*speed*dt,24,WIDTH-24);
+  u.y=clamp(u.y+simSin(angle)*speed*dt,24,HEIGHT-24);
   u.moving=true;u.dest=null;u.route=[];
 }
 function walk(g,u,p,dt,range=5) {
@@ -270,7 +270,7 @@ function unload(g,u,forced=false) {
     const v=g.get(id);
     if(!v)continue;
     const angle=(released+1)*2.39996,offset=u.radius+26+released*3;
-    const i=g.nav.nearest(u.x+Math.cos(angle)*offset,u.y+Math.sin(angle)*offset,v.domain,6);
+    const i=g.nav.nearest(u.x+simCos(angle)*offset,u.y+simSin(angle)*offset,v.domain,6);
     if(i<0||!near(u,centerOf(i),u.radius+108)){
       if(!forced){left.push(id);continue;}
       v.hp=0;v.removed=true;g.byId.delete(id);continue;
@@ -298,7 +298,7 @@ function interact(g,u,o,dt) {
     const exit=canTransit(u,v)&&pairedGate(g,v);
     if(!exit){g.message(u.team,'offline','Slipgate link offline',v,3);nextOrder(u);return;}
     const angle=2.39996*u.id;
-    const cell=g.nav.nearest(exit.x+90*Math.cos(angle),exit.y+90*Math.sin(angle),u.domain,8);
+    const cell=g.nav.nearest(exit.x+90*simCos(angle),exit.y+90*simSin(angle),u.domain,8);
     if(cell<0){g.message(u.team,'error','Slipgate exit blocked',exit,3);nextOrder(u);return;}
     g.effect('warp',u);Object.assign(u,centerOf(cell),{disabled:g.time+.32});
     g.effect('warp',u);
@@ -618,10 +618,10 @@ function separate(g,dt){
     if(u.building||u.inside||u.hp<=0)continue;
     for(const v of g.nearby(u,66)){
       if(v.id<=u.id||v.building||v.inside||v.hp<=0||(v.domain==='air')!==(u.domain==='air'))continue;
-      const dx=u.x-v.x,dy=u.y-v.y,d=Math.hypot(dx,dy);
+      const dx=u.x-v.x,dy=u.y-v.y,d=length2D(dx,dy);
       const overlap=(u.radius+v.radius)*(u.moving||v.moving?0.82:1.03)-d;
       if(overlap<=0)continue;
-      const push=Math.min(5,overlap*dt*3.2),x=d?dx/d:Math.cos(u.id),y=d?dy/d:Math.sin(u.id);
+      const push=Math.min(5,overlap*dt*3.2),x=d?dx/d:simCos(u.id),y=d?dy/d:simSin(u.id);
       for(const a of [u,v]){
         if(a.deployed||a.scripted)continue;
         const step=a===u?push:-push;

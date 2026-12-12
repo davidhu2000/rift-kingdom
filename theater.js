@@ -13,15 +13,15 @@ function openSpot(g,type,goal,radius=420,domain='land'){
     if(!g.nav.free(p.x,p.y,domain))return false;
     if(d.building&&type!=='dock'){
       for(let j=0;j<8;j++){
-        if(g.nav.terrain[indexAt(p.x+Math.cos(j*Math.PI/4)*size,p.y+Math.sin(j*Math.PI/4)*size*0.72)])return false;
+        if(g.nav.terrain[indexAt(p.x+simCos(j*Math.PI/4)*size,p.y+simSin(j*Math.PI/4)*size*0.72)])return false;
       }
     }
     if(type==='dock'&&g.nav.nearest(p.x,p.y,'land',9)<0)return false;
-    return ![...g.ore,...g.actors].some(u=>u.type!=='bridge'&&!u.inside&&Math.hypot(u.x-p.x,(u.y-p.y)*1.24)<size+u.radius+(d.building?17:5));
+    return ![...g.ore,...g.actors].some(u=>u.type!=='bridge'&&!u.inside&&length2D(u.x-p.x,(u.y-p.y)*1.24)<size+u.radius+(d.building?17:5));
   };
   for(let i=0;i<1+(radius/14)**2;i++){
     const r=14*Math.sqrt(i),a=i*2.39996;
-    const p={x:goal.x+Math.cos(a)*r,y:goal.y+Math.sin(a)*r};
+    const p={x:goal.x+simCos(a)*r,y:goal.y+simSin(a)*r};
     if(clear(p))return p;
   }
   return null;
@@ -60,9 +60,9 @@ function deployBase(g,t){
     siteAt(g,t,'plant',-148,-70);
     siteAt(g,t,'barracks',144,-83);
     const seam=closest(hq,g.ore);
-    const angle=Math.atan2(seam.y-hq.y,seam.x-hq.x);
+    const angle=simAngle(seam.y-hq.y,seam.x-hq.x);
     const refinery=siteAt(g,t,'refinery',-137,91);
-    const harvester=station(g,t.id,'harvester',{x:refinery.x+Math.cos(angle)*80,y:refinery.y+Math.sin(angle)*69});
+    const harvester=station(g,t.id,'harvester',{x:refinery.x+simCos(angle)*80,y:refinery.y+simSin(angle)*69});
     harvester.deposit=seam.id;
     siteAt(g,t,'factory',55,138);
     siteAt(g,t,'tower',265,39);
@@ -125,7 +125,7 @@ function seedTheater(g){
   if(g.mission)prepareMission(g);
   for(const crate of g.crates){
     for(let i=0;i<200;i++){
-      const r=24*Math.sqrt(i),p={x:crate.x+Math.cos(i*2.4)*r,y:crate.y+Math.sin(i*2.4)*r};
+      const r=24*Math.sqrt(i),p={x:crate.x+simCos(i*2.4)*r,y:crate.y+simSin(i*2.4)*r};
       if(g.nav.free(p.x,p.y)&&!g.actors.some(u=>near(u,p,u.radius+116))&&!g.ore.some(o=>near(o,p,106))){
         Object.assign(crate,p);break;
       }
@@ -232,11 +232,11 @@ function balanceSeams(g){
     if(!ref||!miner)continue;
     const seam=closest(ref,g.ore,o=>!reserved.has(o.id));
     reserved.add(seam.id);
-    const angle=Math.atan2(seam.y-ref.y,seam.x-ref.x);
+    const angle=simAngle(seam.y-ref.y,seam.x-ref.x);
     let best=Infinity,candidate;
     for(let i=0;i<40;i++){
       const a=angle+(i%2?-1:1)*Math.ceil(i/2)*Math.PI/20;
-      const p={x:ref.x+Math.cos(a)*255,y:ref.y+Math.sin(a)*255};
+      const p={x:ref.x+simCos(a)*255,y:ref.y+simSin(a)*255};
       if(!g.nav.free(p.x,p.y)||!g.nav.clear(ref,p,'land'))continue;
       if(g.actors.some(u=>u!==miner&&u.type!=='bridge'&&near(u,p,u.radius+80))||g.ore.some(o=>o!==seam&&near(o,p,146)))continue;
       if(g.actors.some(u=>u.building&&u!==ref&&u.type!=='bridge'&&[0.32,0.53,0.76].some(f=>near(u,{x:ref.x+(p.x-ref.x)*f,y:ref.y+(p.y-ref.y)*f},u.radius+27))))continue;

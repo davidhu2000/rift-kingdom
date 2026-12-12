@@ -123,12 +123,12 @@ function computerBuild(g,t,type,focus){
   const hub=closest(focus,hubs);
   if(!hub)return false;
   const dock=type==='dock',radius=dock?565:BUILD_RADIUS;
-  const facing=Math.atan2(focus.y-hub.y,focus.x-hub.x);
+  const facing=simAngle(focus.y-hub.y,focus.x-hub.x);
   const preferred=types[type].defense?290:type==='refinery'&&t.ready.refinery&&tacticalAI(g,t)?260:146;
   for(let n=0;n<270;n++){
     const a=facing+(n%2?-1:1)*(n%38)*0.166;
     const r=dock?radius-55*Math.floor(n/38):clamp(preferred+(n%7-3)*48,105,radius);
-    const p={x:hub.x+Math.cos(a)*r,y:hub.y+Math.sin(a)*r};
+    const p={x:hub.x+simCos(a)*r,y:hub.y+simSin(a)*r};
     if(!g.placement(t.id,type,p)&&!g.build(t.id,type,p))return true;
   }
   return false;
@@ -405,7 +405,7 @@ function advanceSquad(g,t,squad,objective){
     const troops=squad.filter(u=>u.domain==='land');
     if(troops.length>=3){
       const lead=closest(objective,troops);
-      const facing=Math.atan2(objective.y-lead.y,objective.x-lead.x);
+      const facing=simAngle(objective.y-lead.y,objective.x-lead.x);
       giveOrder(g,troops,'attackMove',objective,null,false,facing);
       squad=squad.filter(u=>u.domain!=='land');
     }

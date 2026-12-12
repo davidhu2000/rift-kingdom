@@ -7,7 +7,14 @@ const WIDTH = 3072,
 const COLS = WIDTH / CELL,
   ROWS = HEIGHT / CELL;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Engines can disagree on the last bit of hypot and trigonometric functions.
+// Keep the same precision on every host before paths or targets can diverge.
+const length2D=(x,y)=>Math.sqrt(x*x+y*y);
+const quantize=n=>Math.round(n*1e9)/1e9||0;
+const simSin=a=>quantize(Math.sin(a));
+const simCos=a=>quantize(Math.cos(a));
+const simAngle=(y,x)=>quantize(Math.atan2(y,x));
+const dist = (a, b) => length2D(a.x - b.x, a.y - b.y);
 const indexAt = (x, y) => clamp(Math.floor(y / CELL), 0, ROWS - 1) * COLS + clamp(Math.floor(x / CELL), 0, COLS - 1);
 const centerOf = i => ({ x: ((i % COLS) + 0.5) * CELL, y: (Math.floor(i / COLS) + 0.5) * CELL });
 

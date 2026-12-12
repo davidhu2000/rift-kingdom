@@ -269,9 +269,9 @@ class Match {
   spawn(source,type){
     const domain=unitDomain(type,source.side);
     const p=source.rally||{x:source.x+source.facing*80,y:source.y+78};
-    const angle=Math.atan2(p.y-source.y,p.x-source.x);
+    const angle=simAngle(p.y-source.y,p.x-source.x);
     const r=source.radius+types[type].width*0.4+12;
-    const cell=this.nav.nearest(source.x+Math.cos(angle)*r,source.y+Math.sin(angle)*r,domain,16);
+    const cell=this.nav.nearest(source.x+simCos(angle)*r,source.y+simSin(angle)*r,domain,16);
     if(cell<0)return null;
     const pos=centerOf(cell),u=this.create(source.team,type,pos.x,pos.y);
     if(type!=='harvester'&&source.rally)giveOrder(this,[u],'move',source.rally);
@@ -328,7 +328,7 @@ class Match {
     if(dock&&(this.nav.terrain[indexAt(p.x,p.y)]!==2||this.nav.nearest(p.x,p.y,'land',10)<0))return 'Place in shallow coastal water';
     if(!dock){
       for(let n=-1;n<8;n++){
-        const x=p.x+(n<0?0:Math.cos(n*Math.PI/4)*radius),y=p.y+(n<0?0:Math.sin(n*Math.PI/4)*radius*0.66);
+        const x=p.x+(n<0?0:simCos(n*Math.PI/4)*radius),y=p.y+(n<0?0:simSin(n*Math.PI/4)*radius*0.66);
         if(this.nav.terrain[indexAt(x,y)])return 'Requires clear land';
       }
     }
@@ -336,7 +336,7 @@ class Match {
     for(const obj of [...this.actors,...this.ore]){
       if(obj===deploy||obj.inside||obj.domain==='air'||obj.hp<=0||obj.stock<=0||obj.type==='bridge')continue;
       const gap=type==='wall'&&obj.type==='wall'?0:7;
-      if(Math.hypot(obj.x-p.x,(obj.y-p.y)*1.24)<radius+obj.radius+gap)return 'Site occupied';
+      if(length2D(obj.x-p.x,(obj.y-p.y)*1.24)<radius+obj.radius+gap)return 'Site occupied';
     }
     return '';
   }
@@ -543,6 +543,6 @@ class Match {
 }
 function wallPoints(a,b){
   const n=Math.min(12,Math.floor(dist(a,b)/49));
-  const angle=Math.atan2(b.y-a.y,b.x-a.x);
-  return Array.from({length:n+1},(_,i)=>({x:a.x+Math.cos(angle)*i*49,y:a.y+Math.sin(angle)*i*49}));
+  const angle=simAngle(b.y-a.y,b.x-a.x);
+  return Array.from({length:n+1},(_,i)=>({x:a.x+simCos(angle)*i*49,y:a.y+simSin(angle)*i*49}));
 }
