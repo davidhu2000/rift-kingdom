@@ -5,7 +5,7 @@ const randomCode = (size = 6) =>
   Array.from(crypto.getRandomValues(new Uint8Array(size)), x => roomAlphabet[x % roomAlphabet.length]).join('');
 const staticSite = document.documentElement.hasAttribute('data-static');
 const onDevice = staticSite || location.protocol === 'file:';
-const networkLabel = onDevice ? 'Same browser' : 'Local network';
+const supportsOnline = staticSite && roomRelay && window.WebSocket;
 
 // A tab keeps its seat through short Wi-Fi drops and browser stream resets.
 // Reopen explicitly so even a fatal EventSource error gets a retry.
@@ -81,7 +81,10 @@ function lanPort(path, opened) {
   };
 }
 const net = {
-  quality: onDevice ? 'device' : 'lan',
+  quality: supportsOnline && !location.hash.startsWith('#local=') ? 'online' : onDevice ? 'device' : 'lan',
+  get label() {
+    return { online: 'Online', device: 'Same browser', lan: 'Local network' }[this.quality];
+  },
   active: false,
   room: null,
   port: null,
@@ -94,6 +97,7 @@ const net = {
     return !!this.hostId && this.hostId === this.id;
   },
   get invite() {
+    if (this.quality === 'online') return location.origin + location.pathname + '#join=' + this.room;
     return onDevice ? this.room : (this.origin || location.origin) + '/#join=' + this.room;
   },
   get size() {
@@ -108,7 +112,7 @@ const net = {
   },
   join() {
     const code = $('room-code').value.trim().toUpperCase();
-    if (!/^[A-Z2-9]{6}$/.test(code)) {
+    if (code.length !== 6 || [...code].some(c => !roomAlphabet.includes(c))) {
       toast('Enter the six-character room code.');
       return;
     }
@@ -142,7 +146,7 @@ const net = {
     const opened = () => {
       if (owner) renderScreen('lobby');
       else {
-        this.broadcast('hello', this.players[0]);
+        if (this.quality !== 'online') this.broadcast('hello', this.players[0]);
         this.joinTimer = setTimeout(() => {
           if (this.room === code && !this.hostId) {
             this.close();
@@ -152,7 +156,15 @@ const net = {
         }, 5200);
       }
     };
-    if (onDevice) {
+    if (this.quality === 'online') {
+      renderScreen(
+        'connecting',
+        `<div class="confirm"><small>Online · ${code}</small>
+        <h2 role="status">${owner ? 'Creating room' : 'Joining room'}…</h2>
+        <div>${go('leave-room', 'Cancel', 'back', 'outline')}</div></div>`
+      );
+      this.port = onlinePort(code, owner, opened);
+    } else if (onDevice) {
       if (!window.BroadcastChannel) {
         this.close();
         toast('Use the LAN edition in this browser.');
@@ -200,6 +212,12 @@ const net = {
   },
   receive(msg) {
     if (!msg || !this.room || this.id === msg.from) return;
+    if (this.quality === 'online') {
+      if (['lobby', 'begin'].includes(msg.type) && !roomProtocol.lobby(msg, this.id))
+        return this.disconnected('Incompatible match settings. Refresh the game and try again.');
+      if (msg.type === 'frames' && (!this.active || !roomProtocol.frames(msg, this.until, game.teams)))
+        return this.disconnected('Match fell out of sync.');
+    }
     const p = this.players.find(a => a.id === msg.from);
     if (this.owner) {
       if (msg.type === 'hello') {
@@ -216,7 +234,10 @@ const net = {
             id: msg.from,
             seat,
             ready: false,
-            name: String(msg.name).slice(0, 20),
+            name:
+              String(msg.name || '')
+                .trim()
+                .slice(0, 20) || 'Commander',
             side: msg.side === 1 ? 1 : 0,
             commander: [0, 1, 2].includes(msg.commander) ? msg.commander : 0,
           });
@@ -225,7 +246,8 @@ const net = {
       }
       if (!p) return;
       if (msg.type === 'pick' && !this.active) this.assign(p, msg.key, msg.value);
-      if (msg.type === 'order' && this.active && !game.result) this.apply(p.seat, msg.cmd);
+      if (msg.type === 'order' && this.active && !game.result && (this.quality !== 'online' || msg.target === this.id))
+        this.apply(p.seat, msg.cmd);
     }
     if (msg.type === 'reject' && msg.target === this.id && !this.hostId) {
       this.close();
@@ -262,8 +284,12 @@ const net = {
     if (msg.type === 'frames' && this.active && !game.result) {
       if (msg.until < this.until) return;
       this.until = msg.until;
+      this.lastHostFrame = performance.now();
       this.inputs.push(...msg.inputs);
-      for (const [frame, id, cmd] of msg.inputs) groupLog.push([frame, cmd, id]);
+      for (const [frame, id, cmd] of msg.inputs) {
+        if (id === seat && this.quality === 'online') this.orders.shift();
+        groupLog.push([frame, cmd, id]);
+      }
       if (msg.state) {
         // The host periodically corrects clock drift and browser math differences.
         game.importState(msg.state);
@@ -297,6 +323,8 @@ const net = {
     this.options = opts;
     this.active = true;
     this.inputs = [];
+    this.orders = [];
+    this.lastHostFrame = performance.now();
     this.until = 0;
     const local = this.players.find(p => p.id === this.id);
     if (!beginGame(opts, null, null, local.seat)) {
@@ -315,8 +343,16 @@ const net = {
     return true;
   },
   sendCommand(cmd) {
+    if (cmd.ids?.length > MAX_CAP + 12) cmd.ids = cmd.ids.slice(0, MAX_CAP + 12);
+    if (this.quality === 'online' && !roomProtocol.command(cmd)) return failure('Order unavailable online.');
     if (this.owner) this.apply(seat, cmd);
-    else this.broadcast('order', { cmd });
+    else {
+      if (this.quality === 'online') {
+        if (this.orders.length >= 12) return failure('Waiting for the host to confirm orders.');
+        this.orders.push(cmd);
+      }
+      this.broadcast('order', { cmd, target: this.hostId });
+    }
   },
   record(id, cmd) {
     this.inputs.push([game.frame, id, cmd]);
@@ -324,6 +360,7 @@ const net = {
   },
   apply(id, cmd) {
     if (!cmd || cmd.act === 'takeover' || !Number.isInteger(id)) return;
+    if (this.quality === 'online' && (!roomProtocol.command(cmd) || this.inputs.length >= 61)) return;
     const err = game.command(id, cmd);
     this.record(id, cmd);
     if (err) {
@@ -345,15 +382,17 @@ const net = {
       if (game.frame < this.until) this.clientTick();
       return;
     }
+    if (this.reconnecting) return;
     game.tick();
     if (game.frame % 2 === 0 || game.result) {
-      const state = game.frame % 120 === 0 || game.result ? game.exportState() : null;
+      const state = this.quality !== 'online' && (game.frame % 120 === 0 || game.result) ? game.exportState() : null;
       this.broadcast('frames', { until: game.frame, inputs: this.inputs.splice(0), state });
     }
   },
   depart(player) {
     this.players = this.players.filter(p => p !== player);
-    if (player.id === this.hostId) {
+    const migrate = player.id === this.hostId;
+    if (migrate) {
       this.hostId = this.players[0]?.id;
       if (this.owner && this.active) {
         while (game.frame < this.until && !game.result) this.clientTick();
@@ -366,17 +405,20 @@ const net = {
           game.teams[player.seat].human = false;
           this.record(player.seat, { act: 'takeover' });
         }
+        // A departing host may have received an order without publishing its tick.
+        // Send only unconfirmed orders to the successor, addressed to that host.
+        if (migrate) for (const cmd of this.orders.splice(0)) this.sendCommand(cmd);
         chatLine('System', player.name + ' left. Computer taking over.');
       }
     } else if (this.owner) this.share();
     else renderScreen('lobby');
   },
-  disconnected() {
+  disconnected(reason) {
     if (!this.room) return;
     this.close();
     if (game) mainMenu();
     renderScreen('multiplayer');
-    toast('Room connection lost. Check the LAN host.');
+    toast(reason || 'Room connection lost. Check the LAN host.');
   },
   close() {
     clearTimeout(this.joinTimer);
@@ -385,6 +427,8 @@ const net = {
     if (this.room) this.broadcast('bye');
     this.port?.close();
     this.port = null;
+    this.ping = null;
+    this.reconnecting = false;
     this.room = null;
     this.hostId = null;
     this.active = false;
@@ -410,27 +454,27 @@ const net = {
 };
 
 function networkScreen() {
-  const code = location.hash
-    .slice(6)
-    .toUpperCase()
-    .replace(/[^A-Z2-9]/g, '')
-    .slice(0, 6);
-  return `${heading('Multiplayer', networkLabel)}<div class="shell-content net-screen">
+  const code = location.hash.match(/^#(?:join|local)=([a-z2-9]{6})$/i)?.[1].toUpperCase() || '';
+  const online = net.quality === 'online';
+  return `${heading('Multiplayer', net.label)}<div class="shell-content net-screen">
     <section>
+      ${supportsOnline ? segments('network', { online: 'Online', device: 'Same browser' }, net.quality) : ''}
       <small>Command identity</small><input id="nickname" aria-label="Commander name" maxlength="20" autocomplete="nickname" value="${escapeText(net.name)}">
       <div class="cap"><b>Create a match</b></div>
-      <p>Host a duel, team up against the computer, defend a shared front or fight for yourself. Two to four commanders.</p>
+      <p>Challenge a friend, team up for a raid or fight a four-way battle.</p>
       ${regularButton('host', 'Host match', 'network')}
       <div class="cap"><b>Join a match</b></div>
       <div class="join-form"><input id="room-code" aria-label="Room code" maxlength="6" autocomplete="off" placeholder="Room code" value="${code}">${regularButton('join-room', 'Join')}</div>
     </section>
     <section class="network-info">
-      ${figure('mission 2', 780, 440)}<h3>${onDevice ? 'Playing on two devices?' : 'Invite your squad'}</h3>
+      ${figure('mission 2', 780, 440)}<h3>${online ? 'Play across the world' : onDevice ? 'Play in another tab' : 'Invite your squad'}</h3>
       ${
-        onDevice
-          ? `<p>Room codes here connect tabs in the same browser profile. Open this game in another tab and enter the host’s room code.</p>
-        <p>For separate devices, <a href="https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip" target="_blank" rel="noopener noreferrer">download the LAN bundle</a>. Extract both files and run <code>node server.mjs</code> with Node.js on one computer. Open the printed address on each device on your trusted network.</p>`
-          : '<p>Share the room link with players on the same network. Leave the LAN server running during the match. The host chooses the battlefield and rules. Every player picks their own faction.</p>'
+        online
+          ? '<p>Create a room and send the invite link. Friends can join from another device or network in their browser.</p><p>Up to four players. Anyone with the code can join before launch. Keep your tab open during the match.</p>'
+          : onDevice
+            ? `<p>Use the same browser profile on this device. Open a second tab and enter the room code.</p>
+        <p>For separate devices, ${supportsOnline ? 'choose Online above' : '<a href="https://davidhu.io/riftline/" target="_blank" rel="noopener noreferrer">play online</a>'} or <a href="https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip" target="_blank" rel="noopener noreferrer">download the LAN bundle</a> for a trusted local network.</p>`
+            : '<p>Share the room link with players on the same network. Leave the LAN server running during the match. The host chooses the battlefield and rules. Every player picks their own faction.</p>'
       }
     </section></div>`;
 }
@@ -477,9 +521,9 @@ function lobbyScreen() {
   return `${heading('Match lobby', rulesets[o.mode][0])}
   <div class="shell-content net-screen lobby">
     <section>
-      <div class="cap"><b>Room code</b><h3 class="code">${net.room}</h3></div>
+      <div class="cap"><b>${net.label} · Room code</b><h3 class="code">${net.room}</h3></div>
       <div class="join-form"><input id="invite" readonly aria-label="Invite" value="${escapeText(url)}">${go('copy-code', 'Copy', 'copy', 'outline')}</div>
-      ${staticSite ? `<a href="#join=${net.room}" target="_blank" rel="noopener">Join in another tab on this device</a>` : ''}
+      ${staticSite && net.quality === 'device' ? `<a href="#local=${net.room}" target="_blank" rel="noopener">Join in another tab on this device</a>` : ''}
       <div class="cap"><b>Commanders</b><small>${net.players.length} / ${net.size}</small></div>
       <div class="players">${spots}</div>
       <p>${teams && !cooperative(o.mode) ? 'Take an A or B seat to pick a team. ' : ''}${net.size > 2 ? 'Empty seats use the host’s army settings.' : ''}</p>
