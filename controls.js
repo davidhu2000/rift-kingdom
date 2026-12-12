@@ -436,15 +436,15 @@ minimap.onlostpointercapture = e => {
 minimap.oncontextmenu = e => e.preventDefault();
 function panCamera(dt) {
   if (drag?.pan || mapDrag != null || (pinch && touchPoints.size > 1)) return;
-  const edge = settings.edge && mouse && !drag;
+  const edge = !!(settings.edge && mouse && !drag);
   const x =
-    Number(keys.has('arrowright') || (edge && mouse.x > view.w - 9) || false) -
-    Number(keys.has('arrowleft') || (edge && mouse.x < 9) || false);
+    Number(keys.has('d') || keys.has('arrowright') || (edge && mouse.x > view.w - 9)) -
+    Number(keys.has('a') || keys.has('arrowleft') || (edge && mouse.x < 9));
   const y =
-    Number(keys.has('arrowdown') || (edge && mouse.y > view.h - 9) || false) -
-    Number(keys.has('arrowup') || (edge && mouse.y < 9) || false);
+    Number(keys.has('s') || keys.has('arrowdown') || (edge && mouse.y > view.h - 9)) -
+    Number(keys.has('w') || keys.has('arrowup') || (edge && mouse.y < 9));
   if (x || y) {
-    const distance = (dt * settings.camera * 12) / Math.max(0.65, view.scale);
+    const distance = (dt * settings.camera * 12) / (Math.max(0.65, view.scale) * Math.hypot(x, y));
     view.center(view.x + x * distance, view.y + y * distance);
     if (mouse) updatePointer(mouse);
   }
@@ -496,6 +496,7 @@ $('help').onclick = () => menuAction('manual');
 $('portrait').onclick = focusSelection;
 $('mode').querySelector('button').onclick = cancelMode;
 $('closeTray').onclick = () => aside.classList.remove('open');
+$('chat-input').addEventListener('focus', () => keys.clear());
 $('convoy').onclick = () => dispatch({ act: 'convoy' });
 $('objective').onclick = () => {
   const p = objective(game, seat).target;
@@ -531,6 +532,14 @@ window.addEventListener('keydown', e => {
     }
     return;
   }
+  if (['w', 'a', 's', 'd'].includes(key)) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (!e.shiftKey) keys.add(key);
+    else if (key === 'w') selectMatching();
+    else if (!replay) action({ a: 'attackMove', s: 'stop', d: 'guard' }[key]);
+    return;
+  }
   if ([' ', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'f5', 'f8', 'f9', 'enter'].includes(key))
     e.preventDefault();
   if (e.repeat) return;
@@ -549,7 +558,6 @@ window.addEventListener('keydown', e => {
   else if (key === 'tab') view.overview();
   else if (key === 'h') view.home();
   else if (key === 'f') action('army');
-  else if (key === 'w') selectMatching();
   else if (key === 'i') nextIdle();
   else if (key === 'j') nextIdle('harvester');
   else if (key === 'o') nextIdle('production');
@@ -575,10 +583,7 @@ window.addEventListener('keydown', e => {
     }
     const orders = {
       m: 'move',
-      a: 'attackMove',
       g: 'hold',
-      s: 'stop',
-      d: 'guard',
       e: 'seek',
       r: selected()[0]?.building ? 'rally' : 'patrol',
       v: 'deploy',

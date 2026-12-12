@@ -49,16 +49,16 @@ The **Aster Union** favors speed, regenerating shields and paired Slipgates. The
 | --- | --- |
 | Select, add, select same type | Click or box drag, Shift, double-click |
 | Issue a contextual order, queue a waypoint | Click or right-click a target, hold Shift to queue |
-| Move, attack move, change formation | M, A, Q. After M or A, drag to set facing and match the slowest unit's pace. |
-| Patrol, guard, stop, hold position, seek | R, D, S, G, E |
+| Move, attack move, change formation | M, Shift + A, Q. After M or Shift + A, drag to set facing and match the slowest unit's pace. |
+| Patrol, guard, stop, hold position, seek | R, Shift + D, Shift + S, G, E |
 | Deploy, unload | V, U |
 | Select army, next idle unit, next harvester | F, I, J |
-| Select matching types map-wide, cycle idle producers | W, O |
+| Select matching types map-wide, cycle idle producers | Shift + W, O |
 | Set, recall, center a group | Ctrl + 1–9, 1–9, press the number twice |
 | Add selection to group, add group to selection | Ctrl + Shift + 1–9, Shift + 1–9 |
 | Set camera bookmark, recall view, last alert | Shift + F1–F4, F1–F4, L |
-| Pan | Arrows, right or middle drag, Space + drag, minimap |
-| Command from the minimap | Right-click a target, or A then click for attack move |
+| Pan | WASD, arrows, right or middle drag, Space + drag, minimap |
+| Command from the minimap | Right-click a target, or press Shift + A then click for attack move |
 | Zoom, overview, focus selection, home | Wheel or + / −, Tab, Space, H |
 | Construction, personnel, research | B, T, Y |
 | Recon, squad drop, field, strategic power | Z, X, C, N |

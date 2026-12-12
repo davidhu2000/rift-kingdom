@@ -99,7 +99,7 @@ function homeMenu() {
         go(id, '<span>' + title + '</span><i>' + glyph('chevron') + '</i>', '', i === 0 ? 'focused' : '')
       )
       .join('')}</nav>
-    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V0.2.0</div>
+    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V0.2.2</div>
       <div class="utilities">${tool('sound', 'Toggle sound', settings.sound ? 'sound' : 'mute')}${tool('fullscreen', 'Fullscreen', document.fullscreenElement ? 'window' : 'fullscreen')}</div>
     </footer></div>`;
 }
@@ -292,11 +292,11 @@ const manualKeys = [
   ['Select units', 'Click or drag a box'],
   ['Add to selection', 'Shift + click or drag'],
   ['Select a unit type', 'Double-click a unit'],
-  ['Selected types across the map', 'W'],
+  ['Selected types across the map', 'Shift + W'],
   ['Give a contextual order', 'Click or right-click'],
   ['Queue another order', 'Hold Shift'],
   ['Train five at once', 'Shift + click a unit card'],
-  ['Pan the camera', 'Arrows or right / middle drag'],
+  ['Pan the camera', 'WASD, arrows or right / middle drag'],
   ['Zoom', 'Wheel, pinch or + / −'],
   ['Tactical overview', 'Tab'],
   ['Focus selection / base', 'Space / H'],
@@ -308,12 +308,12 @@ const manualKeys = [
   ['Assign / recall group', 'Ctrl + 1–9 / 1–9'],
   ['Append units to group', 'Ctrl + Shift + 1–9'],
   ['Add group to selection', 'Shift + 1–9'],
-  ['Minimap command', 'Right-click or A + click'],
-  ['Move / attack move', 'M / A'],
+  ['Minimap command', 'Right-click or Shift + A then click'],
+  ['Move / attack move', 'M / Shift + A'],
   ['Change formation', 'Q'],
-  ['Move in formation', 'M or A, then drag to face'],
-  ['Patrol / guard', 'R / D'],
-  ['Stop / hold / seek', 'S / G / E'],
+  ['Move in formation', 'M or Shift + A, then drag to face'],
+  ['Patrol / guard', 'R / Shift + D'],
+  ['Stop / hold / seek', 'Shift + S / G / E'],
   ['Deploy / unload', 'V / U'],
   ['Build / train / research', 'B / T / Y'],
   ['Area powers', 'Z / X / C / N'],

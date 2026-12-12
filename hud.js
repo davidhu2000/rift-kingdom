@@ -19,12 +19,12 @@ const commands = {
   attackMove: [
     'attack',
     'Attack move',
-    'A',
+    'Shift + A',
     'Engage enemies while advancing. Click an enemy to focus fire, or drag to face in formation.',
   ],
   patrol: ['patrol', 'Patrol', 'R', 'Protect a route between here and a destination.'],
-  guard: ['hold', 'Guard', 'D', 'Follow and protect a friendly unit.'],
-  stop: ['stop', 'Stop', 'S', 'Clear orders and stay alert.'],
+  guard: ['hold', 'Guard', 'Shift + D', 'Follow and protect a friendly unit.'],
+  stop: ['stop', 'Stop', 'Shift + S', 'Clear orders and stay alert.'],
   hold: ['hold', 'Hold position', 'G', 'Fire within range without chasing.'],
   seek: ['seek', 'Aggressive stance', 'E', 'Pursue nearby opponents automatically.'],
   mine: ['mine', 'Harvest', '', 'Choose a crystal field.'],
@@ -503,7 +503,7 @@ function actionButton(key, u) {
     tipAttr(name + (shortcut ? ' · ' + shortcut : '') + '|' + desc) +
     '">' +
     icon(confirmed ? 'check' : key === 'formation' ? u.formation || 'box' : symbol) +
-    (shortcut ? '<span>' + shortcut + '</span>' : '') +
+    (shortcut ? '<span>' + shortcut.replace('Shift + ', '⇧') + '</span>' : '') +
     '</button>'
   );
 }
