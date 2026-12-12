@@ -569,6 +569,7 @@ function renderScreen(page, body = '', keepPosition = false) {
   else lastScroll = screenEl.scrollTop;
   const chatCursor = document.activeElement?.id === 'lobby-input' ? document.activeElement.selectionStart : null;
   const bookScroll = keepPosition ? screenEl.querySelector('.catalog-index')?.scrollTop : 0;
+  screenEl.classList.toggle('refresh', screenPage === page);
   screenPage = page;
   shell.hidden = false;
   shell.dataset.screen = page;
