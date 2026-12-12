@@ -123,7 +123,7 @@ function setupScreen(online=false){
         ${commanderPicker(selected,o.commander)}
       </section>
       <section class="parameters">
-        <div class="cap"><b>Match rules</b></div>
+        <div class="cap"><b>Match rules</b><div class="map-tools">${go('armies','Army setup','army')}</div></div>
         ${segments('mode',{conquest:'Conquest',control:'Grid control',elimination:'Annihilation',survival:'Last stand'},o.mode,'mode-picks')}
         <p>${rulesets[o.mode][1]}</p>
         <div><small>Armies</small>${segments('format',formats,o.format)}</div>
@@ -163,7 +163,7 @@ function settingsScreen(){
 }
 
 const manualKeys=[
-  ['Select units','Click or drag a box'],['Add to selection','Shift + click or drag'],['Select a unit type','Double-click a unit'],['Give a contextual order','Click or right-click'],['Queue another order','Hold Shift'],['Train five at once','Shift + click a unit card'],['Pan the camera','Arrows or right / middle drag'],['Zoom','Wheel, pinch or + / −'],['Tactical overview','Tab'],['Focus selection / base','Space / H'],['Select army / idle units','F / I'],['Select next harvester','J'],['Assign / recall group','Ctrl + 1–9 / 1–9'],['Move / attack move','M / A'],['Change formation','Q'],['Move in formation','M or A, then drag to face'],['Patrol / guard','R / D'],['Stop / hold / seek','S / G / E'],['Deploy / unload','V / U'],['Build / train / research','B / T / Y'],['Area powers','Z / X / C / N'],['Cancel / pause','Esc / P'],['Quick save / load','F5 / F9'],['Chat / ping','Enter / Alt + click'],['Hide interface','F8'],
+  ['Select units','Click or drag a box'],['Add to selection','Shift + click or drag'],['Select a unit type','Double-click a unit'],['Give a contextual order','Click or right-click'],['Queue another order','Hold Shift'],['Train five at once','Shift + click a unit card'],['Pan the camera','Arrows or right / middle drag'],['Zoom','Wheel, pinch or + / −'],['Tactical overview','Tab'],['Focus selection / base','Space / H'],['Select army / idle units','F / I'],['Select next harvester','J'],['Assign / recall group','Ctrl + 1–9 / 1–9'],['Move / attack move','M / A'],['Change formation','Q'],['Move in formation','M or A, then drag to face'],['Patrol / guard','R / D'],['Stop / hold / seek','S / G / E'],['Deploy / unload','V / U'],['Build / train / research','B / T / Y'],['Area powers','Z / X / C / N'],['Cancel / pause','Esc / P'],['Quick save / load','F5 / F9'],['Chat / ping','Enter / Alt + click'],['Request allied AI support','Alt + click a location'],['Hide interface','F8'],
 ];
 function manualScreen(){
   const pages={controls:'Controls',field:'Fieldcraft',roster:'Arsenal',research:'Technology'};
@@ -297,7 +297,7 @@ function renderScreen(page,body='',keepPosition=false){
   if(game){resetInput();hideTip();}
   const pageRenderers={main:homeMenu,campaign:campaignScreen,skirmish:setupScreen,settings:settingsScreen,manual:manualScreen,
     pause:pauseScreen,archive:()=>archiveScreen(false),save:()=>archiveScreen(true),intel:intelScreen,
-    multiplayer:()=>networkScreen(),host:()=>setupScreen(true),lobby:()=>lobbyScreen(),debrief:debriefScreen};
+    armies:()=>deployments.screen(),multiplayer:()=>networkScreen(),host:()=>setupScreen(true),lobby:()=>lobbyScreen(),debrief:debriefScreen};
   screenEl.innerHTML=body||pageRenderers[page]();
   drawAssets(screenEl);
   if(page==='debrief')strengthGraph();
@@ -310,7 +310,8 @@ function briefing(){
   audio.speak('brief'+selectedMission,5);
 }
 function menuBack(){
-  if(screenPage==='workshop')workshop.leave();
+  if(screenPage==='armies')renderScreen(deployments.from);
+  else if(screenPage==='workshop')workshop.leave();
   else if(screenPage==='pause')resumeGame();
   else if(screenPage==='confirm')menuAction(dialogPrevious);
   else if(screenPage==='lobby')net.leave();
@@ -322,6 +323,7 @@ function menuBack(){
   else {audio.stopVoice();renderScreen('main');}
 }
 function selectOption(key,value){
+  if(screenPage==='armies'){deployments.change(key,value);return;}
   if(key==='campaign'){
     if(+value!==Math.floor(selectedMission/4)){
       const start=+value*4;
@@ -393,6 +395,8 @@ function menuAction(action){
     case 'intel':pauseForInfo=true;break;
     case 'locate':resumeGame();focusAt(objective(game,seat).target);return;
     case 'host':remember('nickname',net.name);net.mySide=battleSetup.side;break;
+    case 'armies':deployments.open();return;
+    case 'reset-armies':deployments.reset();return;
     case 'workshop':workshop.open();return;
     case 'default-map':delete battleSetup.layout;remember('skirmish',battleSetup);renderScreen(screenPage,'',true);return;
     case 'host-room':net.host();return;

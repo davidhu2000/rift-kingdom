@@ -33,11 +33,15 @@ function unpackFog(bytes,cells){
 }
 
 function newTeam(id,side,alliance,human,home,opts) {
-  const mode=modes[opts.difficulty];
-  const commander=side*3+(opts.leaders?.[id]??(id===0?opts.commander:((opts.seed||0)+id)%3));
-  return {id,side,commander,alliance,human,home,credits:opts.credits,kills:0,lost:0,mined:0,spent:0,trained:0,captured:0,salvaged:0,
+  const slot=human||opts.mode==='survival'&&id===1?null:opts.armies?.[id];
+  const difficulty=slot?.difficulty||opts.difficulty,mode=modes[difficulty];
+  const style=slot?.style||'balanced';
+  const commander=slot?.captain??side*3+(opts.leaders?.[id]??(id===0?opts.commander:((opts.seed||0)+id)%3));
+  side=Math.floor(commander/3);
+  const attack=mode.first*(style==='rush'?.62:style==='fortify'?1.32:1);
+  return {id,side,commander,alliance,human,home,difficulty,style,credits:opts.credits,kills:0,lost:0,mined:0,spent:0,trained:0,captured:0,salvaged:0,
     upgrades:[],count:0,cap:0,supply:0,demand:0,online:true,ready:{},tech:{},signal:0,
-    out:false,blackout:0,alerts:{},powers:{},ai:{attack:mode.first+id*2,plan:6+id,train:7,capture:18,wave:0,roster:0,orders:0,think:0},
+    out:false,blackout:0,alerts:{},powers:{},ai:{attack:attack+id*2,plan:6+id,train:7,capture:18,wave:0,roster:0,orders:0,think:0},
   };
 }
 function reveal(field,x,y,radius) {
@@ -359,7 +363,7 @@ class Match {
   }
   charge(t,dt){
     if(t.out)return;
-    t.credits+=dt*(6*(t.ready.hq||0)+12*(t.ready.pump||0))*(t.human?1:modes[this.options.difficulty].income);
+    t.credits+=dt*(6*(t.ready.hq||0)+12*(t.ready.pump||0))*(t.human?1:modes[t.difficulty].income);
     if(this.options.mode==='control')t.signal+=(t.ready.uplink||0)*dt;
     for(const [key,p] of Object.entries(powers)){
       if(!this.powerOnline(t,key))continue;
@@ -428,6 +432,9 @@ class Match {
     if(act==='power'&&pos&&Object.hasOwn(powers,type))return this.cast(team,type,pos);
     if(act==='ping'&&pos){
       this.effect('ping',{team,...pos});
+      for(const ally of this.teams){
+        if(!ally.human&&!ally.raiders&&!ally.out&&this.allied(team,ally.id))requestHelp(this,team,ally,pos);
+      }
       return '';
     }
     if(act==='convoy'&&this.story.kind==='convoy'&&team===0){

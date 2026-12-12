@@ -62,7 +62,7 @@ function inspectLayout(layout){
     if(dist(t.home,worldPoint(starts[t.id]))>96)return label+' needs more room on land.';
     const miner=g.list(t.id,'harvester')[0],ore=g.ore.find(o=>o.id===miner.deposit);
     if(!g.nav.path(miner,ore).length||!g.nav.path(miner,g.list(t.id,'refinery')[0]).length)return label+' needs a clear path to its refinery and crystals.';
-    if(map==='sound'){
+    if(maps[map].islands){
       if(dist(t.home,g.list(t.id,'dock')[0])>630)return label+' needs a nearby shore.';
     }else if(!g.nav.path(t.home,g.teams[(t.id+1)%g.teams.length].home).length)return label+' is cut off. Leave a route across the map.';
   }

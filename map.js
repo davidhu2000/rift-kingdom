@@ -182,7 +182,7 @@ const maps = {
     uplinks:[[655,555],[873,443]],pumps:[[536,653],[1008,311]],depots:[[765,495]],crates:[[588,378],[940,606],[480,776],[1028,213]],
   },
   sound: {
-    name:'Azure Strait', description:'Two islands and one narrow reef. Bring ships, aircraft and amphibious transports.', weather:'Sea mist',naval:true,
+    name:'Azure Strait', description:'Two islands and one narrow reef. Bring ships, aircraft and amphibious transports.', weather:'Sea mist',naval:true,islands:true,
     spawns:[[241,478],[1283,493]],teams:[[253,271],[1242,729],[248,727],[1243,283]],
     deposits:[[103,660],[335,139],[1405,325],[1186,830],[98,293],[1397,696],[341,827],[1177,171]],
     uplinks:[[754,495],[383,577],[1095,441]],pumps:[[394,345],[1141,658]],
@@ -233,6 +233,11 @@ function terrainType(map,x,y) {
 const terrainCache = new Map();
 const landscapeFields=['deposits','crates','uplinks','pumps','houses','depots','rocks','groves'];
 const launchSlots=format=>format==='duel'?2:4;
+function landingPositions(o,arena=arenaFor(o)){
+  const points=o.format==='duel'?arena.spawns:arena.teams;
+  const first=(o.position||0)%points.length;
+  return points.map((_,i)=>points[first^i]);
+}
 function arenaFor(o){
   const arena=maps[o.map],layout=o.layout;
   if(o.mission!=null||!layout||o.map!==layout.map||layout.starts.length!==launchSlots(o.format))return arena;

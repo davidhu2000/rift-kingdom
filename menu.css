@@ -109,7 +109,7 @@
 .setup{display:grid;grid-template-columns:1.2fr 1fr;align-content:center;max-width:min(1480px,164vh)}
 .map-select,.parameters{gap:clamp(13px,2vh,25px)}
 .map-select{justify-content:space-between}
-.map-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.map-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .map-tile{isolation:isolate;display:block;position:relative;border:1px solid #7392a460;aspect-ratio:1.45;overflow:hidden;background:#050c14}
 .map-tile canvas{filter:brightness(.87) saturate(.79);position:absolute;inset:0;transition:transform .25s}
 .map-tile span{position:absolute;left:8%;bottom:8%;z-index:1;font:700 clamp(16px,1.42vw,25px)/1 Condensed;text-transform:uppercase;letter-spacing:.035em;text-shadow:0 1px 6px #000}
@@ -341,3 +341,35 @@
   #screen .landing{padding-top:15px!important;gap:3.2vh!important}
   .landing nav button{height:7.6vh}
 }
+
+/* Starting positions and computer opponents */
+.deploy-grid{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;max-width:min(1430px,173vh)}
+.deploy-grid section{display:flex;flex-direction:column;gap:clamp(9px,1.65vh,20px)}
+.start-map{position:relative;border:1px solid #87a7bc70;box-shadow:var(--shadow);background:#0e2534}
+.start-map canvas,.army-roster>canvas{display:block;width:100%;height:auto}
+.start-map canvas{filter:brightness(.76) saturate(.8)}
+.start-map button,.map-mark{position:absolute;transform:translate(-50%,-50%)}
+.start-map button{background:#05111feb;border:2px solid var(--pin);color:var(--pin);box-shadow:0 0 0 3px #0b152ed9,0 3px 20px #081625a6;min-width:72px;min-height:36px;padding:6px 11px;white-space:nowrap;font:700 .96em Barlow}
+.start-map button:hover,.start-map button[aria-pressed=true]{color:#091525;background:var(--pin)}
+.map-mark{height:9px;width:9px;border:1.5px solid #09111c;box-shadow:0 0 7px #0a1222bc;background:var(--gold)}
+.map-mark.uplinks{transform:translate(-50%,-50%) rotate(45deg);height:11px;width:11px}
+.keyline{display:flex;gap:1.2em;align-items:center;flex-wrap:wrap}
+.keyline span{display:flex;gap:6px;font-size:.89em;align-items:center;color:#c7d5e0}
+.keyline span:before{content:"";display:block;width:8px;height:8px;background:var(--gold)}
+.map-mark.uplinks,.keyline span:nth-child(2):before{background:#66eeff;transform:rotate(45deg)}
+.map-mark.pumps,.keyline span:nth-child(3):before{background:#ff9358;border-radius:50%}
+.map-mark.depots,.keyline span:nth-child(4):before{background:#82f398}
+.deploy-grid p{line-height:1.4;min-height:2.8em}
+.tactic-set button{font-size:.9em;padding:5px clamp(5px,.64vw,14px)}
+.army-roster small+.segments{margin-top:8px}
+.auto-row,.army-finish{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.auto-row .auto-captain{margin:0!important}
+.auto-row .segments button{min-height:28px;padding:3px 9px;font-size:.9em}
+.ai-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ai-picks button{padding:0;overflow:hidden;justify-content:start;gap:8px;min-height:0;font-size:.92em;text-align:left}
+.ai-picks canvas{width:32%;height:auto;aspect-ratio:1;object-fit:cover;mask-image:linear-gradient(90deg,#000 60%,transparent)}
+.ai-picks button:nth-child(-n+3){border-left:2px solid #59dcff}
+.ai-picks button:nth-child(n+4){border-left:2px solid #ff7359}
+.army-finish .cta{flex:1}
+@media(max-width:940px){.deploy-grid{grid-template-columns:1fr;max-width:675px}.start-map button{font-size:13px;min-width:56px;min-height:30px;padding:3px 6px}.deploy-grid p{min-height:0}}
+@media(max-width:550px){.ai-picks{grid-template-columns:1fr 1fr}.tactic-set button{padding:5px 7px}.start-map button i{display:none}.keyline{gap:.7em}.start-map button{min-width:40px}.deploy-grid .cap small{letter-spacing:1px}}

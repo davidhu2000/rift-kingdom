@@ -73,9 +73,10 @@ function deployBase(g,t){
       siteAt(g,t,'antiair',248,-118);
     }
   }
-  if(g.map==='sound'&&!bare){
-    const port=siteAt(g,t,'dock',415,16);
-    station(g,t.id,'cutter',{x:port.x+(t.home.x<WIDTH/2?115:-115),y:port.y});
+  if(g.arena.islands&&!bare){
+    const across=g.arena.horizontal;
+    const port=siteAt(g,t,'dock',across?16:415,across?415:16);
+    station(g,t.id,'cutter',{x:port.x+(across?0:t.home.x<WIDTH/2?115:-115),y:port.y+(!across?0:t.home.y<HEIGHT/2?115:-115)});
     siteAt(g,t,'carrier',223,-170);
     if(!large)siteAt(g,t,'relay',-26,-150);
   }
@@ -90,7 +91,7 @@ function deployBase(g,t){
 function seedTheater(g){
   const {options:o,arena}=g,kind=g.mission?.kind;
   const survival=o.mode==='survival',coop=survival&&o.format==='teams';
-  const spawns=(o.format==='duel'?arena.spawns:arena.teams).map(worldPoint);
+  const spawns=landingPositions(o,arena).map(worldPoint);
   const humans=o.humans||[0];
   for(const [id,home] of spawns.entries()){
     if(survival&&id===3)continue;
@@ -132,7 +133,7 @@ function seedTheater(g){
   g.crateSites=g.crates.map(point);
   if(survival){
     g.story.maxWaves=10;g.story.coop=coop;g.story.nextWave=46;
-    if(g.map==='sound')for(const t of g.teams)if(!t.raiders)siteAt(g,t,'antiair',175,156);
+    if(g.arena.islands)for(const t of g.teams)if(!t.raiders)siteAt(g,t,'antiair',175,156);
   }
 }
 
@@ -306,7 +307,7 @@ function waveTick(g){
     s.wave++;
     const t=targets[(s.wave-1)%targets.length],home=g.teams[1].home;
     const wave=s.wave;
-    const air=g.map==='sound'||(s.kind==='defense'&&wave===4);
+    const air=g.arena.islands||(s.kind==='defense'&&wave===4);
     const roster=[];
     const count=Math.floor((3+wave*1.85)*(s.coop?1.65:1)*modes[g.options.difficulty].income);
     for(let i=0;i<count;i++){

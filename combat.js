@@ -231,7 +231,7 @@ function mining(g,u,dt) {
     if(!refinery)return;
     u.returning=true;
     if(walk(g,u,refinery,dt,refinery.radius+29)){
-      const value=u.cargo*(t.human?1:modes[g.options.difficulty].income);
+      const value=u.cargo*(t.human?1:modes[t.difficulty].income);
       t.credits+=value;t.mined+=value;
       g.effect('deposit',refinery,{value:Math.floor(value)});
       u.cargo=0;u.refinery=0;u.returning=false;u.work=0;u.dest=null;
@@ -363,7 +363,7 @@ function validTarget(g,u,v,direct=false){
   const d=types[u.type];
   if(d.heal)return !d.areaRepair&&g.allied(u.team,v.team)&&!v.building&&v.hp<v.max;
   if(v.type==='bridge')return direct&&d.targets!=='air'&&d.targets!=='sea';
-  if(!g.hostile(u.team,v.team)||(!direct&&v.type==='wall'))return false;
+  if(!g.hostile(u.team,v.team)||(!direct&&v.type==='wall'&&u.order?.mode!=='attackMove'))return false;
   if(d.targets==='sea')return v.domain==='sea'||v.type==='dock';
   if(d.targets==='air')return v.domain==='air';
   return v.domain!=='air'||d.targets==='any';
@@ -375,7 +375,7 @@ function findTarget(g,u,radius) {
     if(!validTarget(g,u,v)||!g.visible(v,u.team))continue;
     const distance=dist(u,v)-v.radius;
     if(distance>radius)continue;
-    let value=distance+(v.building&&!canShoot(v)?48:0);
+    let value=distance+(v.type==='wall'?220:v.building&&!canShoot(v)?48:0);
     if(d.antiAir&&v.domain==='air')value-=120;
     if(d.heal)value+=100*v.hp/v.max;
     if(v.type==='harvester')value+=24;
