@@ -239,7 +239,7 @@ function lobbyScreen(){
       <small>Your faction</small>
       ${segments('roomSide',{0:teamMark(0)+'Aster',1:teamMark(1)+'Ember'},me.side,'faction-switch')}
       <div class="join-form">${go('leave-room','Leave','exit','outline')}${net.owner?go('launch-room','Start battle','play','cta',net.players.length<2):'<p>Waiting for host</p>'}</div>
-    </section><section class="network-info">${figure(o.map,780,485)}<h3>${maps[o.map].name}</h3><p>${rulesets[o.mode][1]}</p>
+    </section><section class="network-info">${figure(o.map,780,485)}<h3>${escapeText(arenaFor(o).name)}</h3><p>${rulesets[o.mode][1]}</p>
       <p>${o.format==='teams'?'First two players are allies. ':''}Empty seats fill with ${modes[o.difficulty].label.toLowerCase()} computer players.</p>
       ${commanderPicker(me.side,me.commander,'roomCommander')}</section>
   </div>`;

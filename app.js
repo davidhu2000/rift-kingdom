@@ -7,7 +7,7 @@ const ui={selected:new Set(),groups:new Map(),hover:null,pointer:null,box:null,t
 const playing=()=>!!game&&shell.hidden;
 const selected=()=>[...ui.selected].map(id=>game.get(id)).filter(u=>u&&u.hp>0&&!u.inside);
 const compact=()=>matchMedia('(max-width:800px),(max-height:540px)').matches;
-const titleFor=g=>g.mission?.name||maps[g.map].name+' · '+rulesets[g.options.mode][0];
+const titleFor=g=>g.mission?.name||g.arena.name+' · '+rulesets[g.options.mode][0];
 
 function latestSave(){
   const slot=recall('resume',null);
@@ -139,7 +139,7 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
     view.center(saved.camera.x,saved.camera.y);
   }
   ui.selected=new Set(saved?.selection||game.list(seat,'vanguard').map(u=>u.id));
-  $('map-name').textContent=maps[game.map].name;
+  $('map-name').textContent=game.arena.name;
   if(playback)updateReplayBar();
   initFieldReport();
   tab('base',false);renderGroups();updateHud(true);

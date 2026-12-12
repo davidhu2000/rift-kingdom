@@ -586,8 +586,8 @@ function collectCrates(g){
     c.taken=true;g.message(u.team,'salvage',text,u);g.effect('promote',u);
   }
   g.crates=g.crates.filter(c=>!c.taken);
-  if(g.time>=g.nextCrate&&g.crates.length<6){
-    const pos=worldPoint(maps[g.map].crates[Math.floor(g.rand()*maps[g.map].crates.length)]);
+  if(g.crateSites.length&&g.time>=g.nextCrate&&g.crates.length<6){
+    const pos=point(g.crateSites[Math.floor(g.rand()*g.crateSites.length)]);
     if(!g.crates.some(c=>near(c,pos,64)))g.crates.push({...pos,perk:Math.floor(g.rand()*3)});
     g.nextCrate=g.time+68;
   }

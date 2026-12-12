@@ -83,7 +83,7 @@ function deployBase(g,t){
   }
 }
 function seedTheater(g){
-  const o=g.options,arena=maps[g.map],kind=g.mission?.kind;
+  const {options:o,arena}=g,kind=g.mission?.kind;
   const survival=o.mode==='survival',coop=survival&&o.format==='teams';
   const spawns=(o.format==='duel'?arena.spawns:arena.teams).map(worldPoint);
   const humans=o.humans||[0];
@@ -113,7 +113,7 @@ function seedTheater(g){
     }
   }
   if(kind!=='convoy')for(const t of g.teams)if(!t.raiders)deployBase(g,t);
-  if(kind!=='convoy')balanceSeams(g);
+  if(kind!=='convoy'&&!arena.custom)balanceSeams(g);
   if(g.mission)prepareMission(g);
   for(const crate of g.crates){
     for(let i=0;i<200;i++){
@@ -123,6 +123,7 @@ function seedTheater(g){
       }
     }
   }
+  g.crateSites=g.crates.map(point);
   if(survival){
     g.story.maxWaves=10;g.story.coop=coop;g.story.nextWave=46;
     if(g.map==='sound')for(const t of g.teams)if(!t.raiders)siteAt(g,t,'antiair',175,156);

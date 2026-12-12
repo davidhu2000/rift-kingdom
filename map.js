@@ -231,6 +231,15 @@ function terrainType(map,x,y) {
   }
 }
 const terrainCache = new Map();
+const landscapeFields=['deposits','crates','uplinks','pumps','houses','depots','rocks','groves'];
+const launchSlots=format=>format==='duel'?2:4;
+function arenaFor(o){
+  const arena=maps[o.map],layout=o.layout;
+  if(o.mission!=null||!layout||o.map!==layout.map||layout.starts.length!==launchSlots(o.format))return arena;
+  const changes=Object.fromEntries(landscapeFields.map(k=>[k,layout[k]]));
+  changes[o.format==='duel'?'spawns':'teams']=layout.starts;
+  return {...arena,...changes,name:layout.name,custom:true};
+}
 function makeTerrain(map) {
   if (!terrainCache.has(map)) terrainCache.set(map,Uint8Array.from({length:COLS*ROWS},(_,i)=>{
     const p=centerOf(i);
@@ -244,8 +253,17 @@ function makeTerrain(map) {
 const land=1, sea=2, hover=4;
 const routeMask={land,sea,hover};
 class Navigation {
-  constructor(map) {
+  constructor(map,arena=maps[map]) {
     this.terrain=makeTerrain(map);
+    if(arena.custom){
+      this.terrain=this.terrain.slice();
+      for(const [cx,cy] of [...arena.rocks,...arena.groves]){
+        for(let i=-4;i<=4;i++)for(let j=-3;j<=3;j++){
+          const off=indexAt(cx*2+i*CELL,cy*2+j*CELL),q=centerOf(off);
+          if(((q.x-cx*2)/52)**2+((q.y-cy*2)/37)**2<1)this.terrain[off]=1;
+        }
+      }
+    }
     this.blocked=new Uint8Array(COLS*ROWS);
     this.cost=new Int32Array(COLS*ROWS);
     this.version=0;

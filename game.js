@@ -14,7 +14,7 @@ const near=(a,b,n)=>dist2(a,b)<=n*n;
 const FOG=32,FOW_W=WIDTH/FOG,FOW_H=HEIGHT/FOG;
 const fogIndex = p => clamp(Math.floor(p.y/FOG),0,FOW_H-1)*FOW_W+clamp(Math.floor(p.x/FOG),0,FOW_W-1);
 const gameOptions={map:'valley',side:0,commander:0,difficulty:'standard',mode:'conquest',credits:4200,format:'duel',fog:true,crates:true,superpowers:true,start:'base',mission:null};
-const stateKeys=['options','time','frame','seed','nextId','teams','actors','ore','crates','shots','scans','hazards','result','story','history','nextCrate'];
+const stateKeys=['options','time','frame','seed','nextId','teams','actors','ore','crates','crateSites','shots','scans','hazards','result','story','history','nextCrate'];
 
 // Store the last sensor sweep exactly. Recomputing visibility midway between
 // sweeps can change which target a unit acquires after a load or host handoff.
@@ -55,7 +55,8 @@ class Match {
     this.mission=missions[this.options.mission];
     if(this.mission) setupOperation(this.options,this.mission);
     this.map=this.options.map;
-    this.nav=new Navigation(this.map);
+    this.arena=arenaFor(this.options);
+    this.nav=new Navigation(this.map,this.arena);
     this.byId=new Map();
     this.buckets=new Map();
     this.actors=[];this.teams=[];this.ore=[];this.shots=[];this.crates=[];this.scans=[];this.hazards=[];

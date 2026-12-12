@@ -107,17 +107,17 @@ function commanderPicker(side,slot,choice='commander'){
     '<div class="trait">'+unitPicture(type,side,135,107)+'<p><b>'+unit.name+'</b> · '+perk+' '+unit.desc.split('. ')[0]+'.</p></div></div>';
 }
 function setupScreen(online=false){
-  const o=battleSetup,arena=maps[o.map],survival=o.mode==='survival';
+  const o=battleSetup,survival=o.mode==='survival';
   const formats=online?(survival?{teams:'Co-op'}:{duel:'1 vs 1',teams:'2 vs 2',ffa:'Free-for-all'}):
     (survival?{duel:'Solo',teams:'With ally'}:{duel:'1 vs 1',teams:'2 vs 2',ffa:'Free-for-all'});
   if(!Object.hasOwn(formats,o.format))o.format=Object.keys(formats)[0];
-  const selected=online?net.mySide??o.side:o.side;
+  const selected=online?net.mySide??o.side:o.side,arena=arenaFor(o);
   return `${heading(online?'Host match':'Skirmish',online?'Local network':'Custom battle')}
     <div class="shell-content setup">
       <section class="map-select">
-        <div class="cap"><b>Battlefield</b><small>${arena.weather} ${arena.naval?' &nbsp; / &nbsp; Naval':''}</small></div>
+        <div class="cap"><b>Battlefield</b><div class="map-tools"><small>${arena.weather} ${arena.naval?' &nbsp; / &nbsp; Naval':''}</small>${go('workshop','Edit map','editor')}</div></div>
         <div class="map-tiles">${Object.entries(maps).map(([k,a])=>mapTile(k,a,k===o.map)).join('')}</div>
-        <p class="map-info">${icon('location')}${arena.description}</p>
+        <div class="map-info">${icon('location')}${arena.custom?'<b>'+escapeText(arena.name)+'</b> · Custom '+go('default-map','Use original','restart'):arena.description}</div>
         <div class="cap"><b>Command</b><small>${factions[selected].bonus}</small></div>
         ${segments('side',{0:teamMark(0)+factions[0].name,1:teamMark(1)+factions[1].name},selected,'faction-switch command-side')}
         ${commanderPicker(selected,o.commander)}
@@ -203,7 +203,7 @@ function manualScreen(){
 function pauseScreen(){
   const live=!!net.active;
   return `<div class="pause-screen">
-    <div class="mast">${wordmark}</div><small>${maps[game.map].name} &nbsp; / &nbsp; ${timing(game.time)}</small>
+    <div class="mast">${wordmark}</div><small>${escapeText(game.arena.name)} &nbsp; / &nbsp; ${timing(game.time)}</small>
     <h2>${live?'Command menu':replay?'Replay paused':'Paused'}</h2>
     ${live?'<p>The match continues while this menu is open.</p>':''}
     <div class="pause-buttons">
@@ -220,7 +220,7 @@ function intelScreen(){
     o.mode==='survival'?'Build defenses along the approach and prepare interceptors for later waves. Repair structures between attacks.':
     o.mode==='control'?'Select an engineer and order it onto a marked uplink. Defend each connected station for as long as possible.':
     'Harvest crystals, build up production and scout enemy positions. Use attack move to engage forces on your way. Capture pump stations for extra income.');
-  return `${heading('Objectives',maps[game.map].name)}<div class="shell-content dossier"><section>${m?figure('mission '+o.mission,800,450):figure(game.map,800,470)}</section>
+  return `${heading('Objectives',escapeText(game.arena.name))}<div class="shell-content dossier"><section>${m?figure('mission '+o.mission,800,450):figure(game.map,800,470)}</section>
     <section><small>${factions[t.side].name} &nbsp; / &nbsp; ${modes[o.difficulty].label}</small><h3>${goal.name}</h3>
       <p class="primary-task">${icon('objective')}${m?.task||rulesets[o.mode][1]}</p>
       ${m?'<p class="bonus">'+icon('star')+m.bonus+'</p>':''}
@@ -261,7 +261,7 @@ function debriefScreen(){
   const data=[['Time',timing(game.time)],['Mined',currency(t.mined)],['Trained',t.trained],['Destroyed',t.kills],['Lost',t.lost],['Captured',t.captured]];
   const next=m&&win&&id%4<3;
   return `<div class="shell-content debrief">
-    <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||maps[game.map].name}</small>
+    <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||escapeText(game.arena.name)}</small>
     <h2>${replay?.incomplete?'Replay stopped':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
     ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
     <div class="end-actions">${next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
@@ -308,7 +308,8 @@ function briefing(){
   audio.speak('brief'+selectedMission,5);
 }
 function menuBack(){
-  if(screenPage==='pause')resumeGame();
+  if(screenPage==='workshop')workshop.leave();
+  else if(screenPage==='pause')resumeGame();
   else if(screenPage==='confirm')menuAction(dialogPrevious);
   else if(screenPage==='lobby')net.leave();
   else if(screenPage==='host')renderScreen('multiplayer');
@@ -389,6 +390,8 @@ function menuAction(action){
     case 'intel':pauseForInfo=true;break;
     case 'locate':resumeGame();focusAt(objective(game,seat).target);return;
     case 'host':remember('nickname',net.name);net.mySide=battleSetup.side;break;
+    case 'workshop':workshop.open();return;
+    case 'default-map':delete battleSetup.layout;remember('skirmish',battleSetup);renderScreen(screenPage,'',true);return;
     case 'host-room':net.host();return;
     case 'join-room':net.join();return;
     case 'copy-code':net.copy();return;
@@ -451,6 +454,7 @@ function menuKey(e){
   if(e.key==='Escape'){e.preventDefault();menuBack();return;}
   if(e.target.matches('input,textarea,select'))return;
   if(e.key==='F11')return;
+  if(screenPage==='workshop'&&(e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();workshop.edit(e.shiftKey||e.key.toLowerCase()==='y'?'redo':'undo');return;}
   if(screenPage==='main'){
     const active=$('primary-menu').querySelector('.focused');
     if(['ArrowDown','ArrowUp'].includes(e.key)){

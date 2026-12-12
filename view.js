@@ -904,6 +904,13 @@ function dressTerrain(ctx,g){
         props.push([x,y,foliage,w]);
     }
   }
+  if(g.arena.custom){
+    for(const [x,y] of g.arena.rocks)props.push([2*x,2*y,'rock',140]);
+    for(const [x,y] of g.arena.groves){
+      const tree=snow?'icepine':coast?'palm':forest?'oak':'fir';
+      props.push([2*x-31,2*y-10,tree,87],[2*x+27,2*y-2,tree,102],[2*x,2*y+23,tree,76]);
+    }
+  }
   for(const [x,y,k,w] of props.sort((a,b)=>a[1]-b[1])){
     const img=art[0][k],h=w*img.height/img.width;
     contact(ctx,x+w*.09,y,w*.71,h*.21,.51);

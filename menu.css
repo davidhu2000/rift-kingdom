@@ -299,3 +299,36 @@
 @media(max-height:760px){.setup .map-tiles{gap:6px}.setup .map-tile{aspect-ratio:1.86}.setup .cap{padding-bottom:6px}.setup .parameters{gap:11px}}
 @media(max-width:1040px){.commanders .command-picks button{font-size:.86em}}
 @media(max-width:540px){.commanders .command-picks button{padding:0 0 5px;flex-direction:column;gap:4px}.setup .cap small{max-width:54%;text-align:right}.commanders .command-picks canvas{height:51px;mask-image:none}.commanders .trait canvas{width:51px}}
+
+/* Battlefield workshop */
+.map-tools,.edit-bar{display:flex;gap:10px;align-items:center}
+.map-info{color:#b5c6d2}
+.map-tools button,.map-info button,.kit .cap button{font:700 .9em Barlow;color:var(--accent);padding:5px 7px}
+.map-tools button{border:1px solid #ff9a485e;padding-inline:12px}
+.map-info button{margin-left:auto}
+.workshop{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(274px,.9fr);align-content:center;gap:clamp(24px,3vw,64px);max-width:min(1700px,166vh)}
+.workshop section{display:flex;flex-direction:column;gap:clamp(9px,1.5vh,24px)}
+#blueprint{width:100%;aspect-ratio:1.5;touch-action:none;cursor:crosshair;outline:1px solid #adc3cd7a;box-shadow:var(--shadow)}
+.edit-bar{gap:6px}
+.edit-bar button,.palette button,.kit input,.kit select{background:#142330;border:1px solid var(--line);font:700 .94em Barlow;min-height:39px;flex:1}
+.kit input,.kit select{flex:none;width:100%;padding:8px 12px;font-weight:500}
+.kit input{font-size:1.1em}
+.kit .cta{margin-top:auto}
+.draft p{min-height:1.55em;font-size:.95em}
+#screen .draft .warn{color:var(--gold)}
+.palette{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.palette button{min-height:clamp(44px,6.9vh,78px);padding:6px 7px;justify-content:start}
+.palette canvas{width:clamp(32px,min(3.4vw,5.9vh),63px)}
+.palette i{font-size:1.4em;min-width:clamp(32px,min(3.4vw,5.9vh),63px)}
+.palette button:hover,.edit-bar button:hover{border-color:#8fadbfc4}
+.palette button[aria-pressed=true],.edit-bar button[aria-pressed=true]{color:#ffb178;border-color:var(--accent);background:#fe80291f}
+@media(max-width:840px){
+  .workshop{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .palette{grid-template-columns:repeat(5,1fr)}
+  .palette button{padding:6px 2px;flex-direction:column;gap:2px;font-size:12px}
+  .palette canvas{width:36px}
+  .palette i{height:29px}
+  .edit-bar button{font-size:13px}
+  .map-tools small{display:none}
+}
+@media(max-width:540px){.edit-bar{gap:3px}.edit-bar button{gap:4px;font-size:12px}.draft p{font-size:13px;min-height:2.8em}.kit .cap{display:none}}
