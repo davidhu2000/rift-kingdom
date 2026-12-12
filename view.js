@@ -625,12 +625,14 @@ class Battlefield {
     if(!goal)return;
     const attack=['attack','attackMove'].includes(goal.mode);
     const ink=attack?'#ff9b70':'#a9f8ff';
-    if(ui.selected.size<=7||u.building){
+    if(ui.selected.size<=7||u.building||ui.planned?.has(u.id)){
       ctx.setLineDash([5/scale,6/scale]);ctx.lineDashOffset=-this.elapsed*11;
       let last=u;
       const nodes=u.building?[goal]:[...(u.route.length?u.route:[goal]),...u.orders];
       for(const next of nodes){
-        line(ctx,last.x,last.y,next.x,next.y,ink+'af',1.45/scale);last=next;
+        const planned=ui.planned?.has(u.id);
+        if(planned)line(ctx,last.x,last.y,next.x,next.y,'#102132d9',3.6/scale);
+        line(ctx,last.x,last.y,next.x,next.y,planned?ink:ink+'af',(planned?2.1:1.45)/scale);last=next;
       }
       ctx.setLineDash([]);
       for(const p of u.orders||[])oval(ctx,p.x,p.y,4/scale,3/scale,ink,'#202430',1.3/scale);
@@ -983,7 +985,7 @@ class Battlefield {
       if(u.type==='bridge')continue;
       const selected=ui.selected.has(u.id),hover=ui.hover===u.id;
       if(selected||hover)this.ring(ctx,u,selected,hover);
-      if(selected)this.orderPath(ctx,u,ui);
+      if(selected||ui.planned?.has(u.id))this.orderPath(ctx,u,ui);
     }
     for(const u of actors)if(u.type!=='bridge')this.drawUnit(ctx,u,t);
     this.illuminate(ctx,g,actors,t);

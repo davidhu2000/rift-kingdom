@@ -135,6 +135,8 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   $('messages').replaceChildren();$('radio').hidden=true;$('chat-log').replaceChildren();
   $('chat-log').hidden=!net.active;$('chat').hidden=!net.active;$('chat-form').hidden=true;
   $('speed').disabled=net.active;
+  $('tactics').disabled=net.active||!!replay;
+  planner.close();
   $('replay-bar').hidden=!replay;
   guideLesson.last?.classList.remove('guided');guideLesson.last=null;
   $('coach').hidden=!game.options.training;$('coach').dataset.step='';
@@ -163,8 +165,13 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
 function dispatch(cmd){
   if(!game||game.result||replay)return false;
   if(net.active){net.sendCommand(cmd);return true;}
+  const spent=game.teams[seat].spent;
   const error=game.command(seat,cmd);
-  groupLog.push([game.frame,cmd]);
+  // A batch of five units or a wall can fill the queue or budget partway through.
+  if(!error||game.teams[seat].spent!==spent){
+    groupLog.push([game.frame,cmd]);
+    if(planner.active)planner.refresh();
+  }
   if(error){failure(error);return false;}
   hudAt=0;return true;
 }
@@ -202,7 +209,7 @@ function frame(now){
       const stop=performance.now()+12;
       while(game.frame<replay.seek&&!game.result&&performance.now()<stop)simulationStep();
       if(game.frame>=replay.seek||game.result)replay.seek=null;
-    }else if(!replay?.paused){
+    }else if(!replay?.paused&&!planner.active){
       accumulator+=dt*speed;
       while(accumulator>=STEP&&!game.result){
         if(accumulator<STEP*2&&(!net.active||net.owner||game.frame<net.until))view.sample(game);
@@ -211,7 +218,7 @@ function frame(now){
     }
     if(game.result)endGame();
     if(playing()){
-      const alpha=replay?.paused||replay?.seek!=null||!speed?1:clamp(accumulator/STEP,0,1);
+      const alpha=planner.active||replay?.paused||replay?.seek!=null||!speed?1:clamp(accumulator/STEP,0,1);
       panCamera(dt);view.render(game,ui,dt,alpha);
       if(now>=hudAt){updateHud();hudAt=now+125;}
       if(!net.active&&!replay&&settings.autosave&&game.time-lastSave>=60){

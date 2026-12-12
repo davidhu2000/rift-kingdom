@@ -20,7 +20,13 @@
       </div>
       <nav aria-label="Game controls">
         <button id="speed" aria-label="Change game speed" data-tip="Simulation speed|Cycle 1×, 1.5×, 2× and 0.5×."><i data-icon="speed"></i><span>1×</span></button>
-        <span class="clock"><i data-icon="clock"></i><time id="clock">00:00</time></span>
+        <button id="tactics" class="clock" aria-label="Tactical pause" data-tip="Tactical pause · K|Freeze the clock to issue orders. Undo with Ctrl + Z, then press Enter to execute."><i data-icon="clock"></i><time id="clock">00:00</time></button>
+        <div id="planner" hidden>
+          <strong><span>Tactical pause</span> <b id="plan-count">0</b></strong>
+          <button id="plan-undo" data-tip="Undo last order · Ctrl + Z" aria-label="Undo last order"><i data-icon="restart"></i></button>
+          <button id="plan-clear" data-tip="Clear planned orders" aria-label="Clear planned orders"><i data-icon="trash"></i></button>
+          <button id="plan-commit" data-tip="Execute orders · Enter" aria-label="Execute orders"><i data-icon="play"></i><span>Execute</span></button>
+        </div>
         <button id="sound" aria-label="Toggle sound" data-tip="Toggle sound" aria-pressed="true"><i data-icon="sound"></i></button>
         <button id="help" aria-label="Field manual" data-tip="Field manual · ?"><i data-icon="manual"></i></button>
         <button id="pause" aria-label="Pause menu" data-tip="Pause · P"><i data-icon="pause"></i></button>

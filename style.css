@@ -408,3 +408,40 @@ body.film #game main #field{width:100%;height:100%}
 #field:has(#radio:not([hidden])) #raid-hud{display:none}
 @media(max-width:800px),(max-height:540px){#raid-hud{width:187px;padding:5px 9px;min-height:38px}#raid-hud canvas{display:none}#raid-hud small{font-size:10px}#raid-hud strong{font-size:11px}}
 @media(max-width:560px){#raid-hud{top:61px;width:155px}#raid-hud small{letter-spacing:.3px;font-size:9px}}
+
+/* Tactical pause keeps the battlefield interactive while the clock is held. */
+header #tactics{font-size:16px}
+header #tactics:disabled{opacity:1;cursor:default}
+#tactics:not(:disabled):hover,#tactics:not(:disabled):hover i{color:var(--accent)}
+.planning header{box-shadow:0 2px 0 #f59c48,0 6px 22px #0b172cbf}
+.planning header nav>:not(#planner,#pause){display:none}
+#planner{display:flex;align-items:center;gap:6px;color:var(--gold)}
+#planner strong{display:flex;align-items:center;gap:10px;text-transform:uppercase;font:700 17px Condensed;letter-spacing:.06em;margin-right:6px}
+#planner b{font:700 15px Chakra;border-left:1px solid var(--line);padding-left:11px}
+#planner button{border:1px solid #a1b8c74a;background:#1a2a36;font-size:18px;padding:0 8px}
+#planner button:enabled:hover{border-color:var(--accent);color:var(--accent)}
+#planner #plan-commit{background:var(--accent);border:1px solid #ffbe74;color:#1e130f;font:700 16px Condensed;text-transform:uppercase;padding:0 13px;gap:8px}
+#planner #plan-commit:hover{background:#ffb875}
+@media(max-width:1100px){
+  .planning #emblem strong{display:none}
+  .planning #emblem{margin:0}
+  #planner strong{font-size:15px}
+}
+@media(max-width:800px),(max-height:540px){
+  header #tactics{font-size:13px}
+  #planner{gap:4px}
+  #planner button,#planner #plan-commit{font-size:15px;padding:0 6px}
+  #planner strong{font-size:14px;gap:6px;margin:0}
+  #planner b{font-size:12px;padding:0 3px;border:0}
+}
+@media(max-width:615px){
+  header #tactics{font-size:12px}
+  .planning #emblem,#planner span{display:none}
+  #planner button,#planner #plan-commit{padding:0 4px}
+  #planner #plan-commit{min-width:30px}
+  .planning header nav{gap:4px}
+  .planning .stat{padding:0 4px}
+}
+@media(max-width:388px){
+  .planning #power{display:none}
+}

@@ -163,7 +163,7 @@ function settingsScreen(){
 }
 
 const manualKeys=[
-  ['Select units','Click or drag a box'],['Add to selection','Shift + click or drag'],['Select a unit type','Double-click a unit'],['Give a contextual order','Click or right-click'],['Queue another order','Hold Shift'],['Train five at once','Shift + click a unit card'],['Pan the camera','Arrows or right / middle drag'],['Zoom','Wheel, pinch or + / −'],['Tactical overview','Tab'],['Focus selection / base','Space / H'],['Select army / idle units','F / I'],['Select next harvester','J'],['Assign / recall group','Ctrl + 1–9 / 1–9'],['Move / attack move','M / A'],['Change formation','Q'],['Move in formation','M or A, then drag to face'],['Patrol / guard','R / D'],['Stop / hold / seek','S / G / E'],['Deploy / unload','V / U'],['Build / train / research','B / T / Y'],['Area powers','Z / X / C / N'],['Cancel / pause','Esc / P'],['Quick save / load','F5 / F9'],['Chat / ping','Enter / Alt + click'],['Request allied AI support','Alt + click a location'],['Hide interface','F8'],
+  ['Select units','Click or drag a box'],['Add to selection','Shift + click or drag'],['Select a unit type','Double-click a unit'],['Give a contextual order','Click or right-click'],['Queue another order','Hold Shift'],['Train five at once','Shift + click a unit card'],['Pan the camera','Arrows or right / middle drag'],['Zoom','Wheel, pinch or + / −'],['Tactical overview','Tab'],['Focus selection / base','Space / H'],['Select army / idle units','F / I'],['Select next harvester','J'],['Assign / recall group','Ctrl + 1–9 / 1–9'],['Move / attack move','M / A'],['Change formation','Q'],['Move in formation','M or A, then drag to face'],['Patrol / guard','R / D'],['Stop / hold / seek','S / G / E'],['Deploy / unload','V / U'],['Build / train / research','B / T / Y'],['Area powers','Z / X / C / N'],['Tactical pause / execute','K / Enter'],['Undo planned order','Ctrl or ⌘ + Z'],['Cancel / pause','Esc / P'],['Quick save / load','F5 / F9'],['Chat / ping','Enter / Alt + click'],['Request allied AI support','Alt + click a location'],['Hide interface','F8'],
 ];
 function manualScreen(){
   const pages={controls:'Controls',field:'Fieldcraft',roster:'Arsenal',research:'Technology'};
@@ -210,6 +210,7 @@ function pauseScreen(){
     ${live?'<p>The match continues while this menu is open.</p>':''}
     <div class="pause-buttons">
       ${regularButton('resume','Resume','play')}
+      ${live||replay?'':go('planning',planner.active?'Execute orders':'Plan orders','clock')}
       ${go('intel','Objectives','objective')}
       ${live||replay?'':go('save','Save and load','save')+go('restart','Restart','restart')}
       ${go('manual','Field manual','manual')}${go('settings','Settings','settings')}${go('leave',live?'Leave match':'Main menu','exit')}
@@ -366,6 +367,7 @@ function menuAction(action){
     case 'sound':audio.mute();return;
     case 'fullscreen':fullscreen();return;
     case 'resume':resumeGame();return;
+    case 'planning':resumeGame();planner.toggle();return;
     case 'back':menuBack();return;
     case 'main':mainMenu();return;
     case 'pause':renderScreen('pause');return;

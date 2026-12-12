@@ -288,6 +288,9 @@ $('objective').onclick=()=>{
 };
 $('intel').onclick=()=>{pauseForInfo=false;renderScreen('intel');};
 window.addEventListener('keydown',e=>{
+  if(playing()&&planner.active&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+    e.preventDefault();if(!e.repeat)planner.undo();return;
+  }
   if(e.metaKey||e.altKey||e.target.id==='chat-input')return;
   if(!playing()){
     if(!e.repeat)menuKey(e);
@@ -305,6 +308,7 @@ window.addEventListener('keydown',e=>{
     else if(ui.selected.size)select([]);
     else pause();
   }else if(key==='p')pause();
+  else if(key==='k'||key==='pause'||key==='enter'&&planner.active)planner.toggle();
   else if(key==='?'||key==='/')menuAction('manual');
   else if(key==='tab')view.overview();
   else if(key==='h')view.home();
@@ -346,3 +350,59 @@ document.addEventListener('visibilitychange',()=>{
     audio.stopVoice();audio.ctx?.suspend().catch(()=>{});
   }else if(!document.hidden&&settings.sound&&audio.ctx)audio.ctx.resume().catch(()=>{});
 });
+
+// All planned commands belong to the same simulation tick. One snapshot plus
+// the existing order log supports undo without cloning the entire battle per click.
+const planner={
+  active:false,
+  toggle(){
+    if(!playing()||net.active||replay||game.result)return;
+    if(this.active){
+      this.close();
+      lastFrame=performance.now();
+      audio.play('launch');
+    }else{
+      this.active=true;
+      this.start=groupLog.length;
+      this.before=JSON.stringify(game.exportState());
+      this.refresh();
+      if(compact())toast('Tactical pause · Issue orders, then tap play');
+      audio.play('select');
+    }
+    hideTip();
+  },
+  refresh(){
+    ui.planned=new Set();
+    for(let i=this.start;i<groupLog.length;i++){
+      const cmd=groupLog[i][1];
+      if(cmd.ids)for(const id of cmd.ids)ui.planned.add(id);
+    }
+    $('game').classList.add('planning');
+    $('planner').hidden=false;
+    $('plan-count').textContent=groupLog.length-this.start;
+    $('plan-clear').disabled=$('plan-undo').disabled=groupLog.length===this.start;
+    hudAt=0;
+  },
+  close(){
+    this.active=false;this.before=null;ui.planned=null;
+    $('game').classList.remove('planning');
+    $('planner').hidden=true;hudAt=0;
+  },
+  undo(all=false){
+    if(!this.active||groupLog.length<=this.start)return;
+    groupLog.length=all?this.start:groupLog.length-1;
+    game.importState(JSON.parse(this.before));
+    game.emit=()=>{};
+    try{
+      for(let i=this.start;i<groupLog.length;i++)game.command(seat,groupLog[i][1]);
+    }finally{game.emit=onGameEvent;}
+    view.effects=[];view.fogAt=-1;view.minimapTime=0;
+    ui.selected=new Set(selected().map(u=>u.id));
+    $('messages').replaceChildren();
+    audio.stopVoice();audio.play('back');
+    resetInput();this.refresh();updateHud(true);
+  },
+};
+$('tactics').onclick=$('plan-commit').onclick=()=>planner.toggle();
+$('plan-undo').onclick=()=>planner.undo();
+$('plan-clear').onclick=()=>planner.undo(true);
