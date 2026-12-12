@@ -394,7 +394,7 @@ class Match {
     for (const t of this.teams) {
       t.cap = Math.min(MAX_CAP, t.cap);
       const online = t.demand <= t.supply && t.blackout <= this.time;
-      if (t.online !== online)
+      if (t.online !== online && (t.supply || t.demand))
         this.message(
           t.id,
           online ? 'power' : 'low',

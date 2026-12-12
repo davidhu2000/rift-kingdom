@@ -26,7 +26,9 @@ An original browser RTS about two armies fighting over the memories of a drowned
 | Last stand | Keep an allied headquarters alive through ten waves. Play alone or with a human or computer ally. |
 | Colossus raid | Break two shield pylons, then defeat a moving boss before its core overloads. Play alone or with an ally. |
 
-For a quick raid, choose **Beacon Atoll → Colossus raid → Fortress → 16,000 credits**. The Tidemother appears here and at Azure Strait. The other six maps host the Hollow Crown. Click the objective to find your next target and move out of the marked danger zones.
+For a quick raid, choose **Beacon Atoll → Colossus raid → Fortress → 16,000 credits**. The Tidemother appears here and at Azure Strait. Build Skyguards near your shore before sending the fleet out. The other six maps host the Hollow Crown. Click the objective to find your next target and move out of the marked danger zones.
+
+In co-op, losing a headquarters leaves your remaining forces under your command while your partner still has a headquarters. If you lose every unit and building, the battle overview opens and you can follow your partner through allied vision. You still share their victory. Choosing **Withdraw army** forfeits your own result.
 
 ![The Tidemother and its two connected shield pylons on Beacon Atoll](docs/tidemother.jpg)
 

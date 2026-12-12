@@ -501,7 +501,11 @@ function tickObjective(g) {
     g.finish(1, 'Command withdrew from the operation.');
     return;
   }
-  for (const t of g.teams) if (!t.out && t.withdrew) defeatArmy(g, t);
+  for (const t of g.teams) {
+    if (t.out) continue;
+    const wipedOut = s.coop && !t.raiders && !g.actors.some(u => u.team === t.id);
+    if (t.withdrew || wipedOut) defeatArmy(g, t);
+  }
   if (s.kind === 'training') {
     teach(g);
     return;
