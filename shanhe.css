@@ -42,7 +42,7 @@
 #catalog[data-category=works] .card:not(.locked){--stitch:var(--silk)}
 
 /* The Dying Sun */
-#orders.dawn{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px;width:min(362px,calc(100% - 2 * var(--inset)))}
+.dawn #directive{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px}
 .dawn #objective{padding:7px 9px;gap:8px;min-width:0}
 .dawn #objective i:first-child{font-size:21px}
 .dawn #objective i:last-child{margin-left:auto}
@@ -54,9 +54,9 @@
 #freeze.urgent{border-color:#f29978;color:#ffb48c;background:linear-gradient(135deg,#51281f,#191619)}
 #districts{position:relative;grid-column:1/-1;display:flex;background:#101d28f5;border-color:#75919d87}
 #districts:after{content:"";position:absolute;left:0;bottom:0;height:3px;background:var(--gold);width:var(--thaw);box-shadow:0 0 9px #ffb84694}
-#districts button{flex:1;gap:5px;padding:6px 4px;text-align:left;line-height:1.1;border-right:1px solid var(--line)}
+#districts button{flex:1;gap:3px;padding:6px 2px;text-align:left;line-height:1.1;border-right:1px solid var(--line)}
 #districts button:last-child{border:0}
-#districts canvas{width:32px;height:32px;object-fit:contain;filter:saturate(.5) brightness(.95)}
+#districts canvas{width:27px;height:29px;object-fit:contain;filter:saturate(.5) brightness(.95)}
 #districts b{font-size:14px}
 #districts span{display:block;font-weight:500;font-size:12px;color:#abc7d8;margin-top:2px}
 #districts i{font-size:13px;color:#8baaba}
@@ -64,9 +64,7 @@
 #districts .warm canvas{filter:drop-shadow(0 0 5px #ffc8665c)}
 #districts .warm :is(span,i){color:var(--gold)}
 #districts button:hover{background-color:#e3fbff18}
-#orders.dawn~#messages{top:calc(var(--inset) + 105px)}
 @media(max-width:1000px),(max-height:640px){
-  #orders.dawn{width:min(308px,calc(100% - 2 * var(--inset)))}
   .dawn #objective{padding:5px 6px;gap:6px}
   .dawn #objective i:last-child{display:none}
   .dawn #objective b{font-size:13px}
@@ -75,27 +73,17 @@
   #districts b{font-size:13px}#districts span{font-size:11px}
   #districts canvas{width:25px;height:26px}
   #districts i{font-size:11px}
-  #orders.dawn~#messages{top:calc(var(--inset) + 91px)}
-}
-@media(max-width:965px){
-  #orders.dawn~#radio{top:calc(var(--inset) + 90px)}
 }
 @media(max-width:800px),(max-height:540px){
   aside.open #catalog[data-category=works]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:66px 88px 62px 80px;padding-top:2px}
   aside.open #catalog[data-category=works] .project{flex-direction:row}
   aside.open #catalog[data-category=works] .project canvas{height:100%;max-width:46%;max-height:94%}
-  #orders.dawn~#messages{max-width:calc(100% - 16px)}
-  #orders.dawn~#radio:not([hidden]){z-index:3}
 }
 @media(max-height:540px) and (orientation:landscape){
-  #orders.dawn{width:min(294px,calc(100% - 12px))}
-  #orders.dawn~#powers{top:55%}
-  #orders.dawn~#radio{top:var(--inset)}
   #districts i{display:none}
   aside.open #catalog[data-category=works]{grid-template-rows:minmax(40px,1fr) minmax(45px,1.12fr) minmax(46px,1fr) minmax(43px,1fr);--gap:6px}
   aside.open #catalog[data-category=works] .blueprint{flex-direction:row;gap:10px}
 }
-@media(max-width:720px) and (max-height:540px){#orders.dawn~#radio{top:94px}}
 #districts .send{background:#11453e;border-color:#76ead072}
 #districts .send :is(span,i){color:#91ffdf}
 #districts .send:hover{background:#126053}
@@ -109,7 +97,6 @@
   #catalog[data-category=works] .card em{font-size:10px;right:0;top:0}
 }
 @media(max-height:640px){
-  #orders.dawn{gap:2px}
   #orders.dawn #objective{padding:3px 6px}
   #freeze{padding:2px 4px}
   #districts button{padding:6px 3px;gap:4px}
@@ -117,5 +104,4 @@
   #districts button div{display:flex;align-items:center;gap:4px}
   #districts span{margin:0}
   #districts b{font-size:12px}
-  #orders.dawn~#messages{top:calc(var(--inset) + 72px)}
 }

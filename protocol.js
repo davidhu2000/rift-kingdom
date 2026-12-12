@@ -128,6 +128,8 @@ const roomProtocol = (() => {
         );
       case 'ping':
         return fields(c, ['act', 'x', 'y']) && point(c.x, c.y);
+      case 'relocate':
+        return fields(c, ['act', 'id', 'x', 'y']) && actor(c.id) && point(c.x, c.y);
       case 'power':
         return fields(c, ['act', 'type', 'x', 'y']) && known(powers, c.type) && point(c.x, c.y);
       case 'build':

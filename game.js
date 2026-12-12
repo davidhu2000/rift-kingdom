@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 5,
+  rulesVersion: 6,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -260,7 +260,8 @@ class Match {
           reveal(v.detected, s.x, s.y, s.radius);
         }
       for (let i = 0; i < v.seen.length; i++) v.seen[i] |= v.lit[i];
-      for (const [id, c] of Object.entries(v.contacts)) if (v.lit[fogIndex(c)] && !this.get(+id)) delete v.contacts[id];
+      // A building can leave a visible site and relocate back into the fog.
+      for (const [id, c] of Object.entries(v.contacts)) if (v.lit[fogIndex(c)]) delete v.contacts[id];
       for (const u of this.actors) {
         if (!u.building || !v.lit[fogIndex(u)]) continue;
         if (this.hostile(t.id, u.team))
@@ -387,9 +388,6 @@ class Match {
     for (const source of links.keys())
       for (const next of relays) if (!links.has(next) && near(source, next, GRID_REACH)) links.set(next, source.id);
     return links;
-  }
-  gridSource(team, p) {
-    return closest(p, this.actors, u => u.team === team && u.linked && near(u, p, GRID_REACH));
   }
   updateGrid() {
     const grids = this.teams.map(t => this.gridLinks(t.id));
@@ -586,30 +584,35 @@ class Match {
     }
     u.queue.shift();
   }
-  buildReach(u, type) {
+  buildReach(u, type, links) {
     if (!active(u)) return 0;
-    if (type === 'lantern') return u.linked ? GRID_REACH : 0;
-    if (u.type === 'kite') return u.linked ? GRID_RADIUS : 0;
+    const linked = links ? links.has(u) : u.linked;
+    if (type === 'lantern') return linked ? GRID_REACH : 0;
+    if (u.type === 'kite') return linked ? GRID_RADIUS : 0;
     if (u.type === 'ox') return !u.moving && u.disabled <= this.time ? OX_RADIUS : 0;
     if (
       !u.building ||
       types[u.type].defense ||
       u.type === 'pump' ||
       u.type === 'uplink' ||
-      (u.type === 'lantern' && !u.linked)
+      (u.type === 'lantern' && !linked)
     )
       return 0;
     return type === 'dock' ? 565 : BUILD_RADIUS;
   }
-  placement(team, type, p, deploy = null) {
+  placement(team, type, p, source = null) {
     const d = types[type];
     if (!d?.building) return 'Invalid site';
-    const dock = type === 'dock',
+    // A mobile constructor can deploy independently. A moved building needs another
+    // construction site and cannot use relays that depend on its old position.
+    const deploy = source && !source.building,
+      links = source && types[source.type].grid ? this.gridLinks(team, source) : null,
+      dock = type === 'dock',
       radius = type === 'wall' ? 23 : d.width * 0.41;
     if (
       !deploy &&
       !this.actors.some(u => {
-        const radius = u.team === team && this.buildReach(u, type);
+        const radius = u !== source && u.team === team && this.buildReach(u, type, links);
         return radius && near(p, u, radius);
       })
     )
@@ -627,7 +630,7 @@ class Match {
     if (p.x < radius || p.y < radius || p.x > WIDTH - radius || p.y > HEIGHT - radius) return 'Outside battlefield';
     for (const obj of [...this.actors, ...this.ore]) {
       if (
-        obj === deploy ||
+        obj === source ||
         obj.inside ||
         obj.domain === 'air' ||
         obj.hp <= 0 ||
@@ -648,6 +651,21 @@ class Match {
     const u = this.create(team, type, p.x, p.y, 0);
     this.rebuild();
     this.message(team, 'building', types[type].name + ' started', u, 2.5);
+    return '';
+  }
+  relocate(u, p) {
+    if (!movableBuilding(u) || !p) return 'Cannot move this structure';
+    const error = this.placement(u.team, u.type, p, u);
+    if (error) return error;
+    const t = this.teams[u.team];
+    if (u.type === 'hq' && near(u, t.home, 1)) t.home = point(p);
+    this.effect('warp', u);
+    Object.assign(u, p);
+    this.rebuild();
+    this.recount();
+    this.updateVision();
+    this.effect('built', u);
+    this.message(u.team, 'move', this.label(u) + ' relocated', u);
     return '';
   }
   sell(u) {
@@ -783,6 +801,8 @@ class Match {
     }
     if (u?.team !== team || u.hp <= 0 || !u.building) return 'Invalid selection';
     switch (act) {
+      case 'relocate':
+        return this.relocate(u, pos);
       case 'cancel':
         return Number.isInteger(cmd.index) && cmd.index >= 0 ? this.cancel(u, cmd.index) : 'Invalid order';
       case 'sell':

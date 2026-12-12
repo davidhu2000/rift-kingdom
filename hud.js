@@ -45,6 +45,12 @@ const commands = {
   repair: ['repair', 'Repair', '', 'Restore a crossing or an allied structure.'],
   infiltrate: ['eye', 'Infiltrate', '', 'Click an enemy building to steal funds, scout and disrupt power.'],
   rally: ['rally', 'Rally point', 'R', 'Send new units to a destination.'],
+  relocate: [
+    'move',
+    'Move building',
+    'M',
+    'Choose a new site in construction range. Moving is free and keeps health, build progress and queued orders.',
+  ],
   fix: ['repair', 'Automatic repairs', '', 'Spend credits to restore this building. Click again to disable.'],
   primary: ['star', 'Primary producer', '', 'Use this producer first whenever production queues are equal.'],
   sell: ['cash', 'Sell', '', 'Reclaim part of the cost. A second click confirms.'],
@@ -292,12 +298,13 @@ function updateCards() {
       error = game.requirement(seat, type);
     const blocked = !!error && error !== 'Insufficient credits',
       complete = t.tech[type];
-    const state = [error, counts[type], ui.build === type, !!complete].join(',');
+    const chosen = ui.build === type && !ui.relocate;
+    const state = [error, counts[type], chosen, !!complete].join(',');
     if (card.dataset.state === state) continue;
     card.dataset.state = state;
     card.classList.toggle('locked', blocked && !complete);
     card.classList.toggle('poor', !!error && !blocked);
-    card.classList.toggle('chosen', ui.build === type);
+    card.classList.toggle('chosen', chosen);
     card.classList.toggle('complete', !!complete);
     card.classList.toggle('queued', !!counts[type]);
     card.dataset.tip = tipFor(type) + (error ? '|' + error : '');
@@ -319,7 +326,7 @@ function useCard(type, shift = false) {
   }
   const d = types[type];
   if (d.building) {
-    const cancel = ui.build === type;
+    const cancel = ui.build === type && !ui.relocate;
     cancelMode();
     if (cancel) return;
     ui.build = type;
@@ -479,8 +486,8 @@ function selectionActions(units) {
   if (u.type === 'district') return [];
   if (u.team !== seat || u.scripted || replay) return ['intel'];
   if (u.building) {
-    if (!active(u)) return ['cancel'];
-    const buttons = [];
+    const buttons = movableBuilding(u) && units.length === 1 ? ['relocate'] : [];
+    if (!active(u)) return [...buttons, 'cancel'];
     if (u.type === 'loom' && !game.teams[seat].side) buttons.push('works');
     if (troops.some(k => types[k].source === u.type)) buttons.push('rally', 'primary');
     if (carrying(u)) buttons.push('unload');
@@ -514,6 +521,7 @@ function actionButton(key, u) {
         : label;
   const pressed =
     ui.action === key ||
+    (key === 'relocate' && ui.relocate === u.id) ||
     u.stance === key ||
     (key === 'pause' && u.paused) ||
     (key === 'fix' && u.repair) ||
@@ -538,7 +546,11 @@ function actionButton(key, u) {
 }
 function drawSelection(force = false) {
   const units = selected().filter(u => view.sees(game, u) && !u.inside);
+  if (ui.relocate && (units[0]?.id !== ui.relocate || units[0].team !== seat)) cancelMode();
   ui.selected = new Set(units.map(u => u.id));
+  $('group-tool').hidden = replay || game.teams[seat].out || !units.some(u => u.team === seat && !u.scripted);
+  if ($('group-tool').hidden) showGroupPicker(false);
+  renderGroups();
   const wrap = $('selection');
   wrap.hidden = !units.length;
   if (!units.length) {
@@ -564,6 +576,7 @@ function drawSelection(force = false) {
   const signature = [
     ...ui.selected,
     ui.action,
+    ui.relocate,
     confirmSell,
     u.rank,
     u.stance,
@@ -658,34 +671,62 @@ $('squad').onclick = e => {
   const kind = e.target.closest('button')?.dataset.unitType;
   if (kind && selected().length > 1) select(selected().filter(u => u.type === kind));
 };
+function showGroupPicker(open) {
+  if ($('group-picker').hidden === !open) return;
+  $('group-picker').hidden = !open;
+  $('assign-group').setAttribute('aria-expanded', open);
+  if (!open) return;
+  cancelMode();
+  $('group-slots').innerHTML = Array.from({ length: 9 }, (_, i) => {
+    const key = String(i + 1);
+    const count = groupMembers(key).length;
+    const label = count ? 'Replace group ' + key + ' · ' + count + ' assigned' : 'Assign to group ' + key;
+    return `<button data-assign="${key}" class="${count ? 'occupied' : ''}" aria-label="${label}" data-tip="${label}">${key}</button>`;
+  }).join('');
+}
+$('assign-group').onclick = () => showGroupPicker($('group-picker').hidden);
+$('group-slots').onclick = e => {
+  const key = e.target.closest('button')?.dataset.assign;
+  if (key) controlGroup(key, true, e.shiftKey);
+};
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('#group-tool')) showGroupPicker(false);
+});
+window.addEventListener('blur', () => showGroupPicker(false));
+let lastGroups = '';
 function renderGroups() {
-  $('groups').innerHTML = [...ui.groups.entries()]
-    .sort()
-    .map(([key, ids]) => {
-      const troops = ids.map(id => game.get(id)).filter(u => u && u.hp > 0 && !u.inside);
-      if (!troops.length) return '';
-      return (
-        '<button class="plate" data-group="' +
-        key +
-        '" data-tip="Group ' +
-        key +
-        ' · ' +
-        troops.length +
-        ' units|Double-tap to focus."><b>' +
-        key +
-        '</b>' +
-        unitPicture(troops[0].type, troops[0].side, 80, 58, seat) +
-        '<span>' +
-        troops.length +
-        '</span></button>'
-      );
+  const groups = [];
+  let current;
+  for (const key of [...ui.groups.keys()].sort()) {
+    if (!/^[1-9]$/.test(key)) continue;
+    const members = groupMembers(key).filter(u => !u.inside);
+    if (!members.length) continue;
+    if (
+      (!current || key === lastGroup?.key) &&
+      members.length === ui.selected.size &&
+      members.every(u => ui.selected.has(u.id))
+    )
+      current = key;
+    groups.push({ key, unit: members[0], count: members.length });
+  }
+  // Keep buttons stable across HUD refreshes so a second tap can center the group.
+  const signature = [seat, current, ...groups.map(g => [g.key, g.unit.type, g.unit.side, g.count])].join('|');
+  if (signature === lastGroups) return;
+  lastGroups = signature;
+  $('assign-group').querySelector('b').textContent = current ? 'Group ' + current : 'Assign group';
+  $('groups').innerHTML = groups
+    .map(({ key, unit, count }) => {
+      const noun = (unit.building ? 'building' : 'unit') + (count === 1 ? '' : 's');
+      return `<button class="plate" data-group="${key}" aria-label="Select group ${key}" aria-pressed="${key === current}"
+      data-tip="Group ${key} · ${count} ${noun}|Click to select. Double-tap to center."><b>${key}</b>
+      ${unitPicture(unit.type, unit.side, 80, 58, seat)}<span>${count}</span></button>`;
     })
     .join('');
   drawAssets($('groups'));
 }
 $('groups').onclick = e => {
   const n = e.target.closest('button')?.dataset.group;
-  if (n) controlGroup(n);
+  if (n) controlGroup(n, e.ctrlKey, e.shiftKey);
 };
 function updateReplayBar() {
   const row = $('replay-bar');
@@ -733,7 +774,7 @@ function initDawn() {
   $('districts')?.remove();
   $('objective').dataset.tip = 'Locate objective|Click to focus the camera.';
   if (!dawn) return;
-  orders.insertAdjacentHTML(
+  $('directive').insertAdjacentHTML(
     'beforeend',
     `<div id="freeze" class="plate"><small>Frost in</small><time></time></div>
     <div id="districts" class="plate" role="group" aria-label="Heat two districts">
@@ -895,6 +936,55 @@ function updateFieldReport() {
     }
   }
 }
+function expandObjectives(open) {
+  const list = $('objective-list');
+  $('objectives-toggle').setAttribute('aria-expanded', String(open));
+  list.hidden = !open;
+  if (open) {
+    delete list.dataset.state;
+    delete list.dataset.next;
+  }
+}
+$('objectives-toggle').onclick = () => expandObjectives($('objective-list').hidden);
+
+function updateObjectives() {
+  const panel = $('objectives'),
+    list = $('objective-list');
+  panel.hidden = game.teams[seat].out && !game.mission && !game.story.coop;
+  if (panel.hidden) return;
+  const steps = objectiveSteps(game, seat);
+  const signature = JSON.stringify(steps);
+  if (list.dataset.state === signature) return;
+  list.dataset.state = signature;
+  const main = steps.filter(s => !s.bonus);
+  const count = main.filter(s => s.done).length;
+  const progress = count + ' / ' + main.length;
+  if ($('objective-count').textContent !== progress) {
+    $('objective-count').textContent = progress;
+    $('objective-meter').style.setProperty('--done', (100 * count) / main.length + '%');
+  }
+  const next = main.find(s => !s.done);
+  if (list.children.length !== steps.length) {
+    list.innerHTML = steps.map(() => '<li><i>' + glyph('check') + '</i><span></span><b></b></li>').join('');
+  }
+  for (const [i, s] of steps.entries()) {
+    const row = list.children[i];
+    const status = s.failed ? 'Failed' : s.done ? 'Complete' : 'Pending';
+    row.className = [s.bonus && 'bonus', s.done && 'done', s.failed && 'failed', s === next && 'next']
+      .filter(Boolean)
+      .join(' ');
+    const label = (s.bonus ? 'Bonus · ' : '') + s.label;
+    if (row.children[1].textContent !== label) row.children[1].textContent = label;
+    row.lastChild.textContent = s.progress || '';
+    row.setAttribute('aria-label', [label, status, s.progress].filter(Boolean).join(', '));
+  }
+  if (!list.hidden && next && list.dataset.next !== next.label) {
+    list.dataset.next = next.label;
+    const row = list.querySelector('.next');
+    if (row.offsetTop < list.scrollTop || row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = Math.max(0, row.offsetTop - row.offsetHeight);
+  }
+}
 function updateHud(force = false) {
   const t = game.teams[seat],
     task = objective(game, seat);
@@ -925,6 +1015,7 @@ function updateHud(force = false) {
       : 'Allied vision'
     : task.label;
   if (game.story.kind === 'dawn') updateDawn(task);
+  updateObjectives();
   if (game.story.kind === 'convoy') {
     const current = game.story.hold ? 'Resume convoy' : 'Hold convoy';
     if ($('convoy').textContent !== current) $('convoy').textContent = current;
@@ -937,7 +1028,6 @@ function updateHud(force = false) {
       scrub.value = replay.seek ?? game.frame;
     }
   }
-  if (!game.frame || game.frame % 20 <= 2) renderGroups();
   if (game.options.training) guideLesson(task);
   if (replay || t.out || game.story.kind === 'convoy') updateFieldReport();
   else {

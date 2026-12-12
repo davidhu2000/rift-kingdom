@@ -674,15 +674,17 @@ function dawnPlan(g, sites) {
   const plan = { name: g.mission.name, marks: sites, target: t.home };
   const build = (type, label, text) => {
     const pending = g.list(0).find(u => (u.type === type && !active(u)) || u.queue?.some(job => job.type === type));
-    if (pending)
+    if (pending) {
+      const job = pending.type === type ? pending : pending.queue.find(j => j.type === type);
       return {
         ...plan,
         target: pending,
-        label: (pending.paused ? 'Paused · ' : 'In progress · ') + types[type].name,
+        label: types[type].name + ' · ' + (pending.paused ? 'Paused' : Math.floor(job.progress * 100) + '%'),
         text: pending.paused
           ? 'Select the Sky Loom and resume production.'
           : 'Your crews are working. Select the building to check progress.',
       };
+    }
     return { ...plan, category: types[type].building ? 'base' : 'works', type, label, text };
   };
   if (!t.ready.sunwell || !t.online)

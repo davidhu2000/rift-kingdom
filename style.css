@@ -64,7 +64,6 @@ header nav button{min-width:35px;height:35px;font-size:20px;color:#d2dee6}
 #field{position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:0;background:#111d27}
 #world{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
 .plate,.maparea,#tip,#radio{border:1px solid var(--frame,#556875);box-shadow:var(--shadow),inset 0 1px #ffffff0a;background:var(--plate);border-radius:2px}
-#orders{position:absolute;left:var(--inset);top:var(--inset);display:flex;align-items:stretch;gap:4px}
 .objective{padding:10px 14px;gap:12px;text-align:left;border-left:3px solid var(--accent);color:white;justify-content:flex-start}
 .objective small{color:var(--accent);font-size:11px;letter-spacing:1.55px;margin-bottom:2px}
 .objective b{font-size:16px;line-height:1.1}
@@ -78,7 +77,7 @@ header nav button{min-width:35px;height:35px;font-size:20px;color:#d2dee6}
 #zoom button+button{border-top:1px solid var(--line)}
 #zoom button:last-child{color:var(--accent)}
 #touchArmy{display:none}
-#messages{position:absolute;left:var(--inset);top:calc(var(--inset) + 69px);display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
+#messages{display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none}
 .notice{display:flex;background:#0d1821e8;border:1px solid #7892a480;padding:7px 12px;gap:9px;font-weight:700;font-size:14px;box-shadow:var(--shadow);align-items:center;animation:enter .15s ease-out;pointer-events:auto}
 .notice i{font-size:18px;color:#7eeab2}.notice.error i{color:var(--red)}.notice.star i{color:var(--gold)}
 #radio{position:absolute;right:var(--inset);top:var(--inset);width:min(37%,438px);padding:9px;border-right:3px solid var(--team);display:flex;gap:12px;align-items:center;animation:enter .18s}
@@ -89,7 +88,7 @@ header nav button{min-width:35px;height:35px;font-size:20px;color:#d2dee6}
 #radio button{font-size:17px;align-self:flex-start;width:20px}
 #mode{position:absolute;bottom:calc(var(--inset) + 117px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;min-width:max-content;padding:4px 6px 4px 15px;color:#ffca86;font-weight:700}
 #mode button{width:27px;height:27px;color:#d0dee7;font-size:17px}
-#powers{position:absolute;left:var(--inset);top:45%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}
+#powers{display:flex;gap:6px}
 #powers button{width:50px;height:51px;color:var(--team);font-size:26px;box-shadow:0 2px 9px #06121b7d;isolation:isolate;overflow:hidden;border-color:#85bfd8ad}
 #powers button:before{content:"";position:absolute;bottom:0;left:0;width:var(--charge);background:var(--team);height:3px;z-index:-1}
 #powers .charging{border-color:#50626d;color:#9eb3c2}
@@ -117,6 +116,9 @@ header nav button{min-width:35px;height:35px;font-size:20px;color:#d2dee6}
 #actions button span{font:700 9px/1 Chakra;color:#afbfce;position:absolute;right:3px;bottom:2px}
 #actions button:hover,#actions button[aria-pressed=true]{border-color:var(--team);color:var(--team);background:#233f51}
 #actions button.warning{border-color:var(--red);color:var(--red)}
+#actions button[data-order=relocate]{flex-direction:column;gap:0;font-size:16px;color:var(--team)}
+#actions button[data-order=relocate]:after{content:"Move";font:700 11px/1 Condensed;text-transform:uppercase;letter-spacing:.7px}
+#actions button[data-order=relocate] span{top:2px;bottom:auto}
 #squad{position:absolute;bottom:calc(100% + 7px);left:-1px;display:flex;align-items:center;gap:4px;max-width:min(90vw,690px);overflow-x:auto}
 #squad button,#squad small{background:#111d28ee;font:700 12px Chakra;color:var(--ink);border:1px solid #66819780;box-shadow:var(--shadow);flex:none}
 #squad button{width:48px;height:39px}
@@ -255,7 +257,7 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   .objective{padding:7px 9px;gap:6px;max-width:calc(100vw - 94px)}
   .objective i:first-child{font-size:20px}.objective i:last-child{display:none}.objective small{font-size:9px;margin-bottom:1px}.objective b{font-size:13px}
   #intel{width:27px;height:27px;font-size:15px}#convoy{font-size:12px;padding:7px}
-  #messages{top:61px;max-width:65vw}.notice{font-size:12px;padding:5px 8px;gap:5px}.notice i{font-size:14px}
+  #messages{max-width:65vw}.notice{font-size:12px;padding:5px 8px;gap:5px}.notice i{font-size:14px}
   #radio{max-width:365px;right:7px;top:63px;width:calc(100% - 14px);padding:6px;gap:8px;z-index:2}
   #radio canvas{width:48px;height:48px}#radio small{font-size:9px}#radio p{font-size:13px}
   #selection{bottom:7px;left:7px;max-width:calc(100% - clamp(125px,24vw,164px) - 22px);min-height:0;padding:5px;gap:6px;flex-wrap:wrap;align-content:start}
@@ -266,7 +268,7 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   #actions button{font-size:17px;min-height:30px}#actions button span{display:none}
   #squad{bottom:calc(100% + 4px);max-width:calc(100vw - 165px)}
   #squad button{height:32px;width:38px}#squad canvas{height:25px}#squad span{font-size:11px}
-  #powers{gap:3px;top:42%}#powers small{display:none}
+  #powers{gap:3px}#powers small{display:none}
   #powers button{width:37px;height:38px;font-size:21px}#powers span{font-size:11px}
   #mode{bottom:190px;font-size:13px;padding:4px 6px 4px 9px;gap:6px;min-width:max-content}
   #groups{bottom:195px;gap:2px}
@@ -280,7 +282,7 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   #readout{max-width:calc(100% - 48px)}#readout b{overflow:hidden;text-overflow:ellipsis}
   #portrait{width:41px}#actions{width:100%;grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;padding:0;border:0;gap:3px}
   #actions button{min-height:32px;font-size:16px}
-  #orders{gap:3px;flex-wrap:wrap}#convoy{padding:6px;max-width:80px}
+  #convoy{padding:6px;max-width:80px}
   #mode{left:7px;transform:none;bottom:184px}
   #catalog[data-category=base]{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
@@ -304,7 +306,7 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   #selection{max-width:calc(100% - 138px);padding:4px}
   #actions{grid-auto-columns:31px;grid-template-rows:repeat(2,minmax(0,1fr));padding:0;border:0}
   #actions button{min-height:27px;font-size:15px}
-  #powers{top:48%;left:6px;gap:3px}#powers button{width:31px;height:32px;font-size:17px}
+  #powers button{width:31px;height:32px;font-size:17px}
   #groups{right:6px;bottom:48px;max-height:60%;flex-wrap:wrap-reverse}
   #groups button{height:29px;width:32px}#groups canvas{width:85%}
   aside.open #tray{position:absolute;top:0;bottom:0;right:0;left:auto;width:min(435px,83vw);height:100%;max-height:none;background:var(--hud);padding:0}
@@ -361,7 +363,6 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
 @media(max-width:800px),(max-height:540px){
   #coach{top:62px;width:min(348px,calc(100% - 16px));padding:6px;gap:6px}
   #coach button{margin-top:5px;font-size:13px}#coach small{display:none}
-  #coach:not([hidden])~#powers{top:55%}
 }
 @media(max-height:540px) and (orientation:landscape){
   #coach{top:7px;width:44%;padding:5px;gap:4px}
