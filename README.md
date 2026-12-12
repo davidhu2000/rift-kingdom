@@ -2,7 +2,7 @@
 
 [**Play Rift Kingdom in your browser**](https://davidhu.io/riftline/) · [Cloudflare mirror](https://riftline-rooms.davidhu.workers.dev/) · [Local network setup](#play-on-a-trusted-local-network)
 
-Hu Chengwei built orbital colonies for the Meridian Combine until it cut power to a town that missed a payment. Now he runs Shanhe Works out of a borrowed tug. His first client is a council of farmers on Yunxi. Their rice terraces are drying out, the north bridge is down, and a corporate recovery crew is already on the far bank.
+Hu Chengwei built orbital colonies for the Meridian Combine until it cut power to a town that missed a payment. Now he runs Shanhe Works out of a borrowed tug. His first call comes from Yunxi. Meridian has turned the orbital mirrors away from the sun, frost is forming on the clinic windows, and Hu still knows how to catch the light.
 
 **Rift Kingdom** is an original real-time strategy game inspired by the Three Kingdoms. Rebuild power grids, escort convoys across an ice moon and defend communities from the Combine, the independent Nine Banners raiders and a steward selling his own people’s water.
 
@@ -13,12 +13,26 @@ Hu Chengwei built orbital colonies for the Meridian Combine until it cut power t
 ## Choose your first battle
 
 - **Training** walks you through eight steps, from moving a scout to funding and commanding a small army.
-- **Campaign** follows Hu through eight operations in *The Jade Mandate*. Start with **Act I → A Borrowed Grid**. Build a second Power Plant, send an Engineer to repair the north bridge, then escort them to the uplink. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
+- **Campaign** follows Hu through eight operations in *The Jade Mandate*. Start with **Act I → The Dying Sun**. Choose which of Yunxi’s three districts to heat first. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
 - **Skirmish** lets you choose one of eight battlefields, starting forces, credits and rules. Try *Yunxi* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
 - **Multiplayer** supports two to four people. Host a 1v1, 2v2, free-for-all or two-player cooperative operation. Computer players fill open army slots.
 - **War room** holds local saves, the last four replays, your service record, twelve commendations and campaign bests.
 
 ![Hu briefs the crew before the first operation of The River Oath](docs/river-oath.jpg)
+
+### The Dying Sun
+
+Build a **Sunwell** near the Lantern at headquarters, then a **Sky Loom**. Press **Shift + B**, research **Silk Mirrors** and build two **Sun Kites**. Click the objective to select a spare Kite, then click a district marked **Send Kite**. Leave it there to carry power. Each district rewards you the first time it warms up.
+
+| District | First reward |
+| --- | --- |
+| River Clinic | A Wisp drone to repair nearby units |
+| Bell Foundry | A Qilin to defend the line |
+| Peach Garden | 1,000 credits to fund more construction |
+
+Keep two districts warm and at least one Sun Kite linked for **40 uninterrupted seconds** before the freeze. If a line breaks, bridge the gap with a Lantern or fly in a spare Kite. Finish with all three districts warm for the bonus.
+
+![All three districts on Yunxi drawing power from Shanhe’s network, with the Sky Loom open](docs/yunxi.jpg)
 
 ## How to win
 
@@ -38,14 +52,26 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 
 ## Build and command
 
-**Shanhe Works** favors speed, regenerating shields and paired Slipgates. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Hu builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** explains all 24 unit types, 15 constructible structures and six research projects.
+**Shanhe Works** can move its power network across the battlefield. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Hu builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** covers 27 unit types, 18 constructible structures and nine research projects.
 
-- **Economy** starts with a Power Plant and a Refinery close to gold crystals. The included harvester delivers 320 credits per full load before upgrades. Engineers can claim pumps for passive income and depots for repairs and expansion.
+### Shanhe’s Sky Loom
+
+Any Shanhe commander can build a Sky Loom after a Sunwell. Choose either starting project, then complete both to research Jade Resonance. Research and fabrication share the same queue at each Loom.
+
+| Research | Unlock | Field use |
+| --- | --- | --- |
+| Silk Mirrors | Sun Kite | Each Sunwell gains 30 power. Park a Kite within 440 of a live node to carry power across water and build within 210. |
+| Cloud Joinery | Wooden Ox | Park away from base to build within 225. Nearby structures go up 50% faster. Multiple Oxen do not stack. |
+| Jade Resonance | Qilin | This hovercraft gains 50 range and hits a second target on the grid. Nearby Shanhe shields start recharging one second after a hit. |
+
+A powered **Sunwell** starts a line. **Lanterns** and stationary **Sun Kites** pass power up to 440 units per link. Shields recover faster within 210 of a live node. Move a Kite or lose a relay and the line goes dark unless another path can carry power.
+
+### Fieldcraft
+
+- **Economy** starts with a Sunwell or Power Plant and a Refinery close to gold crystals. The included harvester delivers 320 credits per full load before upgrades. Engineers can claim pumps for passive income and depots for repairs and expansion.
 - **Production** runs in parallel across buildings. Select a producer to place a rally point or make it primary. Shift-click a unit card to queue up to five. Click a queued order to cancel it for a refund.
 - **Terrain** matters. Garrison buildings, rebuild a broken bridge with an engineer, ferry ground troops across a strait, or send a dropship over a blocked route. Stealth units can slip past patrols. Detectors and recon sweeps reveal them.
 - **Tactical pause** freezes the solo simulation while you plan. Press **K** or click the clock, give orders to several groups, undo a step or clear the plan, then press **Enter** to execute. The pause menu also offers this mode.
-
-![The Shanhe Works base on Yunxi](docs/yunxi.jpg)
 
 ### Controls
 
@@ -65,6 +91,7 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 | Command from the minimap | Right-click a target, or press Shift + A then click for attack move |
 | Zoom, overview, focus selection, home | Wheel or + / −, Tab, Space, H |
 | Construction, personnel, research | B, T, Y |
+| Sky Loom research and production (Shanhe) | Shift + B |
 | Recon, squad drop, field, strategic power | Z, X, C, N |
 | Ping or request allied computer support | Alt + click the map |
 | Tactical pause, undo, execute | K, Ctrl or ⌘ + Z, Enter |
@@ -107,13 +134,13 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.riftline.json` file to share. The workshop checks space and routes before deployment.
 
-Rift Kingdom keeps existing settings and workshop layouts when you use the same browser and address. Version 0.4 starts a separate campaign record, save slots and replay library because objectives and commander abilities changed. Older saves stay in browser storage for the earlier game.
+Version 0.5 keeps settings, workshop layouts, campaign unlocks and honors from 0.4. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
 Three manual slots, a quick save and an optional once-a-minute autosave live in browser storage. Changing browser, profile, address or local file location may separate your saves. Replays record orders, including multiplayer host changes. Scrub the timeline, switch viewpoints or toggle the eye to reveal the entire map. The battle report lets you compare units, credits mined and losses inflicted over time.
 
 ## Source and packaging
 
-The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 165 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
+The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 177 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.

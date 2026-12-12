@@ -388,9 +388,8 @@ class Match {
       for (const next of relays) if (!links.has(next) && near(source, next, GRID_REACH)) links.set(next, source.id);
     return links;
   }
-  gridSource(team, p, movingKite) {
-    const nodes = movingKite?.linked ? this.gridLinks(team, movingKite).keys() : this.actors;
-    return closest(p, nodes, u => u.team === team && u.linked && near(u, p, GRID_REACH));
+  gridSource(team, p) {
+    return closest(p, this.actors, u => u.team === team && u.linked && near(u, p, GRID_REACH));
   }
   updateGrid() {
     const grids = this.teams.map(t => this.gridLinks(t.id));

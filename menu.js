@@ -63,6 +63,11 @@ const progressDefaults = {
   history: [],
 };
 const profile = { ...progressDefaults, ...recall('profile', {}) };
+// Keep the old unlock without applying its bonus or clear time to The Dying Sun.
+if (profile.completed[0] && !profile.completed[0].kind) {
+  profile.borrowedGrid = profile.completed[0];
+  delete profile.completed[0];
+}
 let screenPage = '',
   selectedMission = recall('mission', 0),
   manualTab = 'controls',
@@ -143,7 +148,7 @@ function toggle(id, label, value, disabled = false) {
   );
 }
 function missionUnlocked(i) {
-  return i % 4 === 0 || !!profile.completed[i - 1] || !!profile.completed[i];
+  return i % 4 === 0 || !!profile.completed[i - 1] || !!profile.completed[i] || (i === 1 && !!profile.borrowedGrid);
 }
 function campaignScreen() {
   const i = selectedMission,
@@ -520,7 +525,7 @@ function saveEntry(slot, writing) {
     <small>${name}</small><b>${v ? escapeText(v.name) : 'Empty'}</b>
     ${v ? '<p>' + escapeText(v.when) + ' · ' + timing(v.time) + '</p>' : ''}</section>
     <div>${writing && Number.isInteger(slot) ? go('write-' + slot, 'Save', 'save', 'outline') : ''}
-    ${v ? go('load-' + slot, 'Load', 'load', 'outline') : ''}</div></article>`;
+    ${retiredMission(v) ? '<small>v0.4 only</small>' : v ? go('load-' + slot, 'Load', 'load', 'outline') : ''}</div></article>`;
 }
 function archiveScreen(writing) {
   const title = writing ? 'Save and load' : 'War room';
@@ -909,6 +914,7 @@ function menuAction(action) {
         return;
       }
       if (key === 'load') {
+        if (retiredMission(recall('slot-' + id + '-meta', null))) return toast('This operation requires version 0.4.');
         if (game)
           renderScreen(
             'confirm',

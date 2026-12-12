@@ -8,7 +8,16 @@ let lastSelection = '',
   tipTimer,
   confirmSell = 0;
 const catalogTabs = Object.entries(categories);
-const hotkeys = { base: 'B', works: 'Shift + B', infantry: 'T', tech: 'Y', scan: 'Z', drop: 'X', field: 'C', strike: 'N' };
+const hotkeys = {
+  base: 'B',
+  works: 'Shift + B',
+  infantry: 'T',
+  tech: 'Y',
+  scan: 'Z',
+  drop: 'X',
+  field: 'C',
+  strike: 'N',
+};
 const commands = {
   works: ['network', 'Sky Loom', '⇧B', 'Open research and production at this Sky Loom.'],
   move: [
@@ -225,8 +234,7 @@ function tab(key, open = true) {
     btn.hidden = (btn.dataset.tab === 'works' && side !== 0) || (btn.dataset.tab === 'fleet' && !maps[game.map].naval);
   }
   $('category-title').firstElementChild.textContent = title;
-  $('category-title').querySelector('small').textContent =
-    key === 'works' ? 'Research + build' : factions[side].short;
+  $('category-title').querySelector('small').textContent = key === 'works' ? 'Research + build' : factions[side].short;
   const list = $('catalog');
   list.dataset.category = key;
   list.innerHTML = cards
@@ -262,8 +270,10 @@ function tab(key, open = true) {
   updateCards();
 }
 function loomCard(k, d, side) {
-  const badge = d.research ? icon({ mirrors: 'scan', joinery: 'repair', resonance: 'field' }[k]) : unitPicture(k, side, 190, 132, seat);
-  const prerequisite = k === 'resonance' ? '<small>Both studies</small>' : '';
+  const badge = d.research
+    ? icon({ mirrors: 'scan', joinery: 'repair', resonance: 'field' }[k])
+    : unitPicture(k, side, 190, 132, seat);
+  const prerequisite = k === 'resonance' ? '<small>Mirrors + Joinery</small>' : '';
   return `<button class="card ${d.research ? 'blueprint' : 'project'}" data-type="${k}" aria-label="${d.name}" data-tip="${tipAttr(tipFor(k))}">
     ${badge}<div>${prerequisite}<b>${d.name}</b><span>${icon('cash')}${currency(d.cost)}<time>${d.time}s</time></span></div><em></em>
   </button>`;
@@ -537,16 +547,17 @@ function drawSelection(force = false) {
   }
   const u = units[0],
     d = types[u.type];
-  const gridStatus = units.length === 1 && active(u) && (u.team === seat || u.type === 'district')
-    ? {
-      kite: u.moving ? 'In transit' : u.linked ? 'Grid linked' : 'No link',
-      lantern: u.linked ? 'Grid linked' : 'No link',
-      sunwell: u.linked ? 'Grid source' : 'Offline',
-      district: u.linked ? 'Heated' : 'Freezing',
-      ox: u.moving ? 'In transit' : 'Build +50%',
-      qilin: u.energized ? 'Energized' : 'Off grid',
-    }[u.type]
-    : '';
+  const gridStatus =
+    units.length === 1 && active(u) && (u.team === seat || u.type === 'district')
+      ? {
+          kite: u.moving ? 'In transit' : u.linked ? 'Grid linked' : 'No link',
+          lantern: u.linked ? 'Grid linked' : 'No link',
+          sunwell: u.linked ? 'Grid source' : 'Offline',
+          district: u.linked ? 'Heated' : 'Freezing',
+          ox: u.moving ? 'In transit' : 'Build +50%',
+          qilin: u.energized ? 'Energized' : 'Off grid',
+        }[u.type]
+      : '';
   const hp = units.reduce((s, v) => s + v.hp, 0),
     max = units.reduce((s, v) => s + v.max, 0);
   const groups = [...new Set(units.map(v => v.type))];
@@ -570,7 +581,12 @@ function drawSelection(force = false) {
   ].join('|');
   if (force || signature !== lastSelection) {
     lastSelection = signature;
-    portrait($('portrait').querySelector('canvas'), u.type === 'district' ? districtArt[u.district] : u.type, u.side, u.team);
+    portrait(
+      $('portrait').querySelector('canvas'),
+      u.type === 'district' ? districtArt[u.district] : u.type,
+      u.side,
+      u.team
+    );
     $('count').textContent = units.length > 1 ? '×' + units.length : '';
     $('role').textContent =
       units.length > 1
@@ -717,15 +733,20 @@ function initDawn() {
   $('districts')?.remove();
   $('objective').dataset.tip = 'Locate objective|Click to focus the camera.';
   if (!dawn) return;
-  orders.insertAdjacentHTML('beforeend', `<div id="freeze" class="plate"><small>Frost in</small><time></time></div>
+  orders.insertAdjacentHTML(
+    'beforeend',
+    `<div id="freeze" class="plate"><small>Frost in</small><time></time></div>
     <div id="districts" class="plate" role="group" aria-label="Heat two districts">
-    ${game.story.targets.map((id, i) => {
-      const district = game.get(id);
-      return `<button data-site="${id}">
+    ${game.story.targets
+      .map((id, i) => {
+        const district = game.get(id);
+        return `<button data-site="${id}">
         ${unitPicture(districtArt[i], 0, 84, 72)}
         <div><b>${escapeText(district.title.split(' ').pop())}</b><span></span></div>${icon('power')}
       </button>`;
-    }).join('')}</div>`);
+      })
+      .join('')}</div>`
+  );
   drawAssets($('districts'));
   $('districts').onclick = e => {
     const button = e.target.closest('button');
@@ -767,11 +788,12 @@ function focusDawn() {
   }
 }
 function updateDawn(task) {
-  const s = game.story, left = Math.max(0, Math.ceil(s.deadline - game.time));
+  const s = game.story,
+    left = Math.max(0, Math.ceil(s.deadline - game.time));
   const kite = selectedKite();
   $('freeze').querySelector('time').textContent = timing(left);
   $('freeze').classList.toggle('urgent', left <= 60);
-  $('districts').style.setProperty('--thaw', Math.min(100, s.held * 100 / s.holdTime) + '%');
+  $('districts').style.setProperty('--thaw', Math.min(100, (s.held * 100) / s.holdTime) + '%');
   for (const button of $('districts').children) {
     const district = game.get(+button.dataset.site),
       reward = ['Wisp', 'Qilin', '1,000'][district.district],

@@ -36,9 +36,12 @@ const titleFor = g =>
     : g.mission?.name ||
       g.arena.name + ' · ' + (g.story.kind === 'raid' ? raidName(g.arena) : rulesets[g.options.mode][0]);
 
+const retiredMission = meta => meta?.name === 'A Borrowed Grid';
+const currentReplay = item => item?.options.rulesVersion === gameOptions.rulesVersion;
 function latestSave() {
   const slot = recall('resume', null);
-  return slot && recall('slot-' + slot + '-meta', null) ? slot : null;
+  const meta = slot && recall('slot-' + slot + '-meta', null);
+  return meta && !retiredMission(meta) ? slot : null;
 }
 function saveSlot(slot, quiet = false) {
   if (!game || game.result || net.active || replay || (game.options.training && slot === 'auto')) return false;
@@ -78,7 +81,10 @@ function loadSlot(slot) {
     toast('This save is unavailable.');
     return;
   }
-  beginGame(saved.state.options, saved);
+  const { options, actors, story } = saved.state;
+  if (options.mission === 0 && story.kind !== missions[0].kind) return toast('This operation requires version 0.4.');
+  if (options.rulesVersion === 4) for (const u of actors) if (u.type === 'plant' && !u.side) u.type = 'sunwell';
+  beginGame(options, saved);
 }
 function storeDebrief() {
   if (game.options.training) {
@@ -104,6 +110,7 @@ function storeDebrief() {
     const levels = Object.keys(modes),
       best = Math.max(levels.indexOf(game.options.difficulty), levels.indexOf(prev?.difficulty));
     profile.completed[mission] = {
+      kind: game.mission.kind,
       time: Math.min(game.time, prev?.time ?? Infinity),
       difficulty: levels[best],
       bonus: prev?.bonus || game.result.bonus,
@@ -117,6 +124,8 @@ function storeDebrief() {
   remember('profile', profile);
   if (!net.active && recall('slot-' + latestSave() + '-meta', null)?.seed === game.options.seed)
     remember('resume', null);
+  // Orders from a battle resumed under changed rules cannot reproduce its opening.
+  if (game.options.rulesVersion !== gameOptions.rulesVersion) return;
   const item = {
     ...meta,
     seat,
@@ -152,7 +161,7 @@ function replayEntries() {
           ' · ' +
           timing(v.time) +
           '</p></section>' +
-          go('watch-' + i, 'Watch', 'play', 'outline') +
+          (currentReplay(v) ? go('watch-' + i, 'Watch', 'play', 'outline') : '<small>v0.4 only</small>') +
           '</article>'
       )
       .join('') +
@@ -161,7 +170,7 @@ function replayEntries() {
 }
 function watchReplay(id) {
   const data = id === 'last' ? game?.recording : recall('replays', [])[id];
-  if (data) {
+  if (currentReplay(data)) {
     if (net.active) net.close();
     beginGame(data.options, null, { ...data, cursor: 0, paused: false, checkpoints: new Map() }, data.seat || 0);
   } else toast('Replay unavailable');
@@ -245,7 +254,11 @@ function resumeGame() {
   view.resize();
 }
 function beginGame(options, saved = null, playback = null, networkSeat = 0) {
-  const settingsForBattle = { ...options, seed: options.seed ?? Math.floor(Math.random() * 2 ** 31) + 1 };
+  const settingsForBattle = {
+    ...options,
+    rulesVersion: gameOptions.rulesVersion,
+    seed: options.seed ?? Math.floor(Math.random() * 2 ** 31) + 1,
+  };
   // Keep the current battle intact if a save or custom deployment cannot load.
   try {
     game = new Match(settingsForBattle, onGameEvent, saved?.state);

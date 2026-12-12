@@ -691,12 +691,18 @@ function dawnPlan(g, sites) {
       'Build a Sunwell',
       'Place a Sunwell near the Lantern at HQ. Each lit node can power the next one.'
     );
+  // A spare Kite can launch beside one already supplying a district. Keep the line in place.
+  const idle = kites.find(u => !u.order && !g.actors.some(v => v.gridParent === u.id));
   if (s.held)
     return {
       ...plan,
+      unit: cold && idle,
       target: cold || warm[0],
       label: 'Hold heat · ' + timing(Math.ceil(s.holdTime - s.held)),
-      text: 'Keep two districts warm and a Sun Kite linked. Defend the line. Heat all three by the end for the bonus.',
+      text:
+        cold && idle
+          ? 'Defend both lines. Click here to select your spare Kite and send it to ' + cold.title + ' for the bonus.'
+          : 'Keep two districts warm and a Sun Kite linked. Defend the line. Heat all three by the end for the bonus.',
     };
   if (!t.ready.loom && !kites.length)
     return build(
@@ -710,8 +716,6 @@ function dawnPlan(g, sites) {
       'Research Silk Mirrors',
       'Open the Sky Loom tab and research Silk Mirrors to unlock Sun Kites.'
     );
-  // A spare Kite can launch beside one already supplying a district. Keep the line in place.
-  const idle = kites.find(u => !u.order && !g.actors.some(v => v.gridParent === u.id));
   if (idle && !idle.linked && sites.some(site => near(site, idle, GRID_RADIUS)))
     return build(
       'lantern',
