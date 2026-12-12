@@ -392,7 +392,7 @@ class Battlefield {
       ctx.drawImage(scaled(art[0].crate,42*this.scale),c.x-19,c.y-29,38,38);
       light(ctx,c.x,c.y-27,12,'#ffbd37',.72+Math.sin(4*t)*.25);
     }
-    if(g.options.fog){
+    if(g.options.fog&&!this.scene){
       for(const c of Object.values(g.vision[this.local].contacts)){
         if(!this.onScreen(c,140)||g.vision[this.local].lit[fogIndex(c)])continue;
         const b=this.bounds(c);
@@ -867,10 +867,11 @@ class Battlefield {
     ctx.save();
     if(this.shake>0)ctx.translate(Math.sin(t*120)*this.shake,Math.cos(t*100)*this.shake*.5);
     ctx.scale(scale,scale);ctx.translate(-this.left,-this.top);
-    if(g.options.fog)this.fogLayer(g);
+    if(g.options.fog&&!this.scene)this.fogLayer(g);
     this.drawTerrain(ctx,t);
     this.drawZones(ctx,g);
-    const actors=g.actors.filter(u=>g.visible(u,this.local)&&this.onScreen(u,175)).sort((a,b)=>
+    const visible=this.scene?g.actors.filter(u=>active(u)&&!types[u.type].stealth).concat(this.scene):g.actors.filter(u=>g.visible(u,this.local));
+    const actors=visible.filter(u=>this.onScreen(u,175)).sort((a,b)=>
       (a.domain==='air')-(b.domain==='air')||a.y-b.y);
     for(const u of actors){
       if(u.type==='bridge')continue;
@@ -893,8 +894,10 @@ class Battlefield {
     this.effects=this.effects.filter(e=>e.age<e.life);
     for(const c of this.scars)c.age+=dt;
     while(this.scars[0]?.age>64)this.scars.shift();
-    for(const u of actors)this.health(ctx,u,ui.selected.has(u.id),ui.hover===u.id,g);
-    this.markers(ctx,g);
+    if(!this.scene){
+      for(const u of actors)this.health(ctx,u,ui.selected.has(u.id),ui.hover===u.id,g);
+      this.markers(ctx,g);
+    }
     if(ui.pointer&&(ui.build||ui.power))this.preview(ctx,g,ui);
     ctx.restore();
     this.weather(ctx,t);
@@ -904,7 +907,7 @@ class Battlefield {
       ctx.strokeStyle='#b1f3ff';ctx.lineWidth=1.4;ctx.strokeRect(x,y,w,h);
     }
     this.minimapTime-=dt;
-    if(this.minimapTime<=0){
+    if(!this.scene&&this.minimapTime<=0){
       this.drawMini(g,ui);this.minimapTime=.1;
     }
   }

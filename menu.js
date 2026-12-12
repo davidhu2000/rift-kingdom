@@ -144,6 +144,7 @@ function settingsScreen(){
       ${slider('music','Music')}${slider('effects','Effects')}${slider('voices','Radio')}
       <small>Soundtrack</small>${segments('track',{auto:'Adaptive',0:'Surface',1:'Slipstream',2:'Foundry'},settings.track)}
       ${toggle('subtitles','Radio subtitles',settings.subtitles)}
+      ${toggle('cinematics','Mission introductions',settings.cinematics,!settings.motion)}
       <div class="cap"><b>${icon('save')} Progress</b></div>
       ${toggle('autosave','Autosave once a minute',settings.autosave)}
     </section>
@@ -433,6 +434,7 @@ screenEl.addEventListener('click',e=>{
     if(screenPage==='settings'){
       if(key==='sound')audio.mute();else settings[key]=!settings[key];
       applySettings();b.setAttribute('aria-checked',settings[key]);
+      if(key==='motion')shell.querySelector('[data-toggle="cinematics"]').disabled=!settings.motion;
     }else{
       battleSetup[key]=!battleSetup[key];b.setAttribute('aria-checked',battleSetup[key]);
       remember('skirmish',battleSetup);

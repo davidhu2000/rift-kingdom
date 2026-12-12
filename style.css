@@ -364,3 +364,36 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   #coach canvas{display:none}#coach p{font-size:12px}
   #coach button{font-size:12px;padding:2px 6px}
 }
+
+/* In-engine mission introductions */
+body.film #game main #field{width:100%;height:100%}
+#cinema{
+  position:fixed;inset:0;z-index:25;--bar:clamp(50px,10.5vh,126px);--gutter:clamp(18px,5.5vw,145px);
+  background:linear-gradient(18deg,#03070cde 5%,#03101b8f 23%,transparent 48%);overflow:hidden;
+}
+.movie-bar,.movie-bottom{position:absolute;inset-inline:0;height:var(--bar);background:#04070b;display:flex;align-items:center;padding:0 var(--gutter)}
+.movie-bar{top:0;justify-content:space-between;gap:18px}
+.movie-bar small,.movie-title small,.movie-title b,.movie-bar button,.movie-bottom strong{
+  display:flex;align-items:center;gap:11px;font:700 clamp(12px,1.07vw,19px) Chakra;letter-spacing:2px;text-transform:uppercase
+}
+.movie-bar small{color:#acbac7}
+.movie-bar small i{color:var(--accent);font-size:18px}
+.movie-bar button{height:36px;min-width:92px;letter-spacing:1.5px;border:1px solid #54606c}
+.movie-title{position:absolute;bottom:calc(var(--bar) + 7.5vh);left:var(--gutter);margin-right:var(--gutter);text-shadow:0 2px 12px #000}
+.movie-title small{color:#ffb067;letter-spacing:3px}
+.movie-title small:before{content:"";width:32px;height:3px;background:currentColor}
+.movie-title h2{font:700 clamp(50px,min(8.7vw,12vh),160px)/.93 Condensed;text-transform:uppercase;margin:10px 0 18px;letter-spacing:-.02em}
+.movie-title b{color:#e3eaf0;letter-spacing:3px}
+.movie-bottom{bottom:0;justify-content:center}
+.movie-bottom p{font-size:clamp(15px,1.36vw,24px);text-align:center;text-wrap:balance}
+.movie-bottom strong{color:var(--team);display:inline-block;margin-right:9px;font-size:.8em;letter-spacing:1.4px}
+.movie-bottom div{position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--accent);transform-origin:left}
+#cinema .fade{position:absolute;inset:0;background:#04070b;pointer-events:none}
+@media(max-width:650px),(max-height:520px){
+  #cinema{--bar:clamp(54px,12vh,78px)}
+  .movie-bar small,.movie-title small,.movie-title b,.movie-bar button{font-size:10px;gap:6px;letter-spacing:1.2px}
+  .movie-bar button{min-width:70px;height:32px}
+  .movie-title h2{font-size:clamp(36px,9vw,54px);margin:5px 0 9px}
+  .movie-bottom p{font-size:13px;line-height:1.18}
+}
+@media(max-width:520px){.movie-bottom{height:88px}.movie-title{bottom:123px}}

@@ -4,7 +4,7 @@ const saveSlots=['auto','quick',1,2,3];
 let game=null,view=null,seat=0,replay=null,groupLog=[],speed=1,lastSave=0,waitingEnd=false,pauseForInfo=false;
 let accumulator=0,lastFrame=0,hudAt=0,radioUntil=0,lastEvent=null;
 const ui={selected:new Set(),groups:new Map(),hover:null,pointer:null,box:null,tab:'base',action:null,build:null,power:null};
-const playing=()=>!!game&&shell.hidden;
+const playing=()=>!!game&&!intro&&shell.hidden;
 const selected=()=>[...ui.selected].map(id=>game.get(id)).filter(u=>u&&u.hp>0&&!u.inside);
 const compact=()=>matchMedia('(max-width:800px),(max-height:540px)').matches;
 const titleFor=g=>g.options.training?'Training':g.mission?.name||g.arena.name+' · '+rulesets[g.options.mode][0];
@@ -150,6 +150,7 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   initFieldReport();
   tab('base',false);renderGroups();updateHud(true);
   if(game.options.training)audio.speak('school'+game.story.lesson,5);
+  else if(game.mission&&!saved&&!playback&&settings.cinematics&&settings.motion&&!options.seed)openSequence();
   else if(!saved&&game.mission)radio('start'+game.options.mission);
   else if(!saved)audio.speak('ready');
 }
@@ -186,7 +187,8 @@ function frame(now){
   const dt=Math.min(0.2,Math.max(0,(now-(lastFrame||now))/1000));
   lastFrame=now;
   audio.update(game?game.teams[seat].side+1:0);
-  if(playing()||net.active&&game){
+  if(intro)filmFrame(dt);
+  else if(playing()||net.active&&game){
     if(replay?.seek!=null){
       // Budget the fast-forward loop so long seeks still leave time for input.
       const stop=performance.now()+12;

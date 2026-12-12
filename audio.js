@@ -1,7 +1,7 @@
 'use strict';
 
 const defaultSettings={
-  sound:true,music:45,effects:70,voices:82,subtitles:true,weather:true,motion:true,quality:'high',bars:'adaptive',
+  sound:true,music:45,effects:70,voices:82,subtitles:true,weather:true,motion:true,cinematics:true,quality:'high',bars:'adaptive',
   camera:65,edge:false,classic:false,autosave:true,lighting:'theater',brightness:100,track:'auto',
 };
 function recall(key,fallback) {
@@ -150,6 +150,9 @@ const audio={
         for(const [i,f] of [523,659,784].entries())tone(f,f,0.25,key==='deposit'?0.028:0.075,0.058*i,'triangle');break;
       case 'scan':case 'field':case 'drop':case 'strike':
         noise(860,1.4,0.34);tone(85,1500,1.38,0.17,0,'triangle');tone(923,23,1.64,0.16,0.12);break;
+      case 'flyby':
+        noise(385,1.8,.41);tone(90,275,1.7,.25,0,'sawtooth',740);
+        noise(1600,1.5,.19,.85);tone(435,98,1.45,.24,1.1,'triangle');noise(170,2.2,.47,1.18);break;
       case 'launch':noise(820,1.3,0.2);tone(132,28,1.4,0.45);tone(540,60,0.55,0.125);break;
       case 'victory':case 'defeat':{
         const chord=key==='victory'?[38,45,54,57,62,69]:[36,43,51,48,39,36];

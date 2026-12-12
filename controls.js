@@ -288,7 +288,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat)return;
   keys.add(key);
   if(key==='escape'){
-    if(document.body.classList.contains('film'))document.body.classList.remove('film');
+    if(document.body.classList.contains('film')){document.body.classList.remove('film');view.resize();}
     else if(ui.action||ui.build||ui.power||confirmSell)cancelMode();
     else if(aside.classList.contains('open'))aside.classList.remove('open');
     else if(ui.selected.size)select([]);
@@ -309,7 +309,7 @@ window.addEventListener('keydown',e=>{
   else if(key==='f9'&&!net.active&&!replay){
     if(recall('slot-quick-meta',null))menuAction('load-quick');
     else failure('No quick save yet');
-  }else if(key==='f8')document.body.classList.toggle('film');
+  }else if(key==='f8'){document.body.classList.toggle('film');view.resize();}
   else if(key==='enter'&&net.active)showChat();
   else if(key==='l'&&lastEvent)focusAt(lastEvent);
   else if(/^[1-9]$/.test(key)){
