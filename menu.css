@@ -303,7 +303,15 @@
 .net-screen code,.net-screen a{color:var(--accent);user-select:text;font-size:.96em}
 .join-form{display:flex;gap:10px;align-items:center}
 .join-form input,.join-form .cta{flex:1 1 auto}
+.join-form input{min-width:0}
 #room-code{text-transform:uppercase;letter-spacing:.2em;font:700 20px Chakra;width:60%}
+#room-code::placeholder{text-transform:none;letter-spacing:normal;font-size:16px}
+#join-error:empty{display:none}
+#screen #join-error{color:var(--gold);font-size:.95em}
+.local-room{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.local-room p{flex:1 1 185px}
+.local-room a{display:block;width:fit-content}
+.local-room .outline{font-size:16px;padding:0 16px}
 .code{letter-spacing:.2em!important;color:var(--accent);user-select:text;-webkit-user-select:text}
 .players>div{display:flex;gap:16px;align-items:center;padding:14px 18px;background:#18304073;border-bottom:1px solid var(--line)}
 .players span:first-child{color:var(--dim);font:700 .9em Chakra}

@@ -1,5 +1,6 @@
 'use strict';
 
+const gameVersion = '0.3.2';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -99,7 +100,7 @@ function homeMenu() {
         go(id, '<span>' + title + '</span><i>' + glyph('chevron') + '</i>', '', i === 0 ? 'focused' : '')
       )
       .join('')}</nav>
-    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V0.3.0</div>
+    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V${gameVersion}</div>
       <div class="utilities">${tool('sound', 'Toggle sound', settings.sound ? 'sound' : 'mute')}${tool('fullscreen', 'Fullscreen', document.fullscreenElement ? 'window' : 'fullscreen')}</div>
     </footer></div>`;
 }
@@ -834,6 +835,9 @@ function menuAction(action) {
       return;
     case 'host-room':
       net.host();
+      return;
+    case 'take-online':
+      net.takeOnline();
       return;
     case 'join-room':
       net.join();

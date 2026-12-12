@@ -148,11 +148,12 @@ const roomProtocol = (() => {
     }
   }
 
-  function frames(msg, lastUntil, teams) {
+  function frames(msg, lastUntil, { frame, teams }) {
     if (
       msg?.type !== 'frames' ||
       msg.state != null ||
-      !integer(msg.until, lastUntil + 1, lastUntil + 2) ||
+      // After a reconnect the next clock can span missed order-free ticks.
+      !integer(msg.until, lastUntil + 1, frame + 800) ||
       !Array.isArray(msg.inputs) ||
       msg.inputs.length > 64
     )

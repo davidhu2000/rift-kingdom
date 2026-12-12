@@ -16,6 +16,9 @@ function onlinePort(code, create, opened) {
   let sent = 0,
     received = 0,
     bytes = 0,
+    clocks = 0,
+    clock = false,
+    attempts = 0,
     ready = false,
     joined = false,
     closed = false;
@@ -34,8 +37,8 @@ function onlinePort(code, create, opened) {
     clearTimeout(timeout);
     ws.close();
     net.reconnecting = joined;
-    deadline ??= setTimeout(() => net.disconnected('Connection lost. Your seat expired.'), 10500);
-    retry = setTimeout(connect, 450);
+    deadline ??= setTimeout(() => net.disconnected('Could not reconnect. Your seat was released.'), 28000);
+    retry = setTimeout(connect, Math.min(2500, 400 * 2 ** attempts++) + Math.random() * 200);
   }
   function connect() {
     const ws = (socket = new WebSocket(roomRelay + '/v1/' + code));
@@ -45,6 +48,7 @@ function onlinePort(code, create, opened) {
         JSON.stringify({
           id: net.id,
           ticket,
+          clock: true,
           create,
           capacity: create ? net.size : undefined,
           resume: joined,
@@ -64,6 +68,7 @@ function onlinePort(code, create, opened) {
       if (closed || ws !== socket) return;
       const msg = JSON.parse(e.data);
       if (Number.isInteger(msg.ack)) {
+        clocks = 0;
         for (const [n, body] of pending) {
           if (n > msg.ack) break;
           bytes -= body.length;
@@ -74,6 +79,8 @@ function onlinePort(code, create, opened) {
         clearTimeout(deadline);
         deadline = null;
         ready = true;
+        attempts = 0;
+        clock = msg.clock;
         net.reconnecting = false;
         // Replay only messages the room hadn't acknowledged before the drop.
         for (const body of pending.values()) ws.send(body);
@@ -86,6 +93,8 @@ function onlinePort(code, create, opened) {
         clearTimeout(timeout);
         net.ping = Math.max(1, performance.now() - msg.pong);
         heartbeat = setTimeout(ping, net.active && !game?.result ? 3500 : 15000);
+      } else if (Number.isSafeInteger(msg.tick)) {
+        net.receive({ type: 'frames', from: msg.from, until: msg.tick, inputs: [] });
       } else if (msg.data) {
         if (msg.n !== received + 1) return net.disconnected('Room fell out of sync.');
         received = msg.n;
@@ -99,6 +108,11 @@ function onlinePort(code, create, opened) {
   return {
     postMessage(data) {
       if (closed) return;
+      if (clock && data.type === 'frames' && !data.inputs.length && !game.result) {
+        if (ready && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ tick: data.until }));
+        if (++clocks >= 20) reconnect(socket);
+        return;
+      }
       const body = JSON.stringify({ n: ++sent, data });
       pending.set(sent, body);
       bytes += body.length;

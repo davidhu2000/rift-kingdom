@@ -4,6 +4,7 @@ const code = /^[A-HJKMNP-Z2-9]{6}$/;
 const id = /^[A-HJKMNP-Z2-9]{16}$/;
 const ticket = /^[A-HJKMNP-Z2-9]{32}$/;
 const origins = ['https://davidhu.io', 'https://www.davidhu.io', 'https://riftline-rooms.davidhu.workers.dev'];
+const reconnectWindow = 30000;
 
 export default {
   async fetch(request, env) {
@@ -35,17 +36,53 @@ export class RiftlineRoom extends DurableObject {
     this.members = new Map();
     this.pending = new Map();
     const sockets = ctx.getWebSockets().map(ws => [ws, ws.deserializeAttachment()]);
-    for (const [ws, seat] of sockets.filter(([, s]) => s).sort((a, b) => a[1].index - b[1].index)) this.add(ws, seat);
+    const saved = ctx.storage.kv.get('room');
+    if (saved) {
+      // A runtime restart can disconnect every WebSocket at once. Restore seats
+      // in host order before accepting any reconnects, even if a guest is first.
+      for (const { seat, history } of saved) {
+        const ws = sockets.find(([, s]) => s?.id === seat.id)?.[0];
+        const user = this.add(ws, seat, history);
+        if (!ws) this.hold(user);
+      }
+    } else {
+      // Sockets that hibernated before the first checkpoint-capable deployment.
+      for (const [ws, seat] of sockets.filter(([, s]) => s).sort((a, b) => a[1].index - b[1].index)) this.add(ws, seat);
+    }
   }
 
   get host() {
     return this.members.values().next().value;
   }
 
-  add(ws, seat) {
-    const user = { ws, seat, history: [], bytes: 0 };
+  add(ws, seat, history = []) {
+    const user = { ws, seat, history, bytes: history.reduce((sum, body) => sum + body.length, 0) };
     this.members.set(seat.id, user);
     return user;
+  }
+
+  hold(user) {
+    user.ws = null;
+    user.expiry = setTimeout(() => this.leave(user), reconnectWindow);
+  }
+
+  save() {
+    const storage = this.ctx.storage;
+    if (!this.members.size) {
+      storage.kv.delete('room');
+      storage.deleteAlarm();
+      return;
+    }
+    // Only reliable events enter the journal. Clock-only updates bypass it.
+    storage.kv.put(
+      'room',
+      Array.from(this.members.values(), ({ seat, history }) => ({ seat, history }))
+    );
+  }
+
+  alarm() {
+    // A room with no surviving clients also expires after an unclean shutdown.
+    if (this.members.size) return this.ctx.storage.setAlarm(Date.now() + 300000);
   }
 
   fetch() {
@@ -83,7 +120,8 @@ export class RiftlineRoom extends DurableObject {
     } else {
       if (msg.resume || msg.after !== 0) return refuse(ws, 'Your connection expired.');
       if (msg.create && host) return refuse(ws, 'Code in use. Create a new room.');
-      if (!msg.create && !host) return refuse(ws, 'Room not found. Check the code.');
+      if (!msg.create && !host)
+        return refuse(ws, 'No online room found. Ask the host to choose Online and send the full invite link.');
       if (host?.seat.started) return refuse(ws, 'This match has started.');
       if (host && this.members.size >= host.seat.capacity) return refuse(ws, 'This room is full.');
       user = this.add(ws, {
@@ -92,6 +130,7 @@ export class RiftlineRoom extends DurableObject {
         sent: 0,
         received: 0,
         started: false,
+        clock: msg.clock === true,
         capacity: host?.seat.capacity ?? (msg.capacity === 4 ? 4 : 2),
         index: (Array.from(this.members.values()).at(-1)?.seat.index ?? -1) + 1,
       });
@@ -105,19 +144,23 @@ export class RiftlineRoom extends DurableObject {
           side: msg.side === 1 ? 1 : 0,
           commander: [0, 1, 2].includes(msg.commander) ? msg.commander : 0,
         });
+      if (!host) this.ctx.storage.setAlarm(Date.now() + 300000);
+      this.save();
     }
     ws.serializeAttachment(user.seat);
-    ws.send(JSON.stringify({ welcome: true, ack: user.seat.received }));
+    ws.send(JSON.stringify({ welcome: true, ack: user.seat.received, clock: user.seat.clock }));
     const first = user.seat.sent - user.history.length;
     for (const body of user.history.slice(msg.after - first)) ws.send(body);
   }
 
   deliver(user, data) {
     const body = JSON.stringify({ n: ++user.seat.sent, data });
-    user.history.push(body);
-    user.bytes += body.length;
-    while (user.history.length > 200 || user.bytes > 512 * 1024) user.bytes -= user.history.shift().length;
-    if (!user.ws) return;
+    // Keep the sequence position without writing chat text to storage.
+    const saved = data.type === 'chat' ? JSON.stringify({ n: user.seat.sent, data: { type: 'skip' } }) : body;
+    user.history.push(saved);
+    user.bytes += saved.length;
+    while (user.history.length > 400 || user.bytes > 128 * 1024) user.bytes -= user.history.shift().length;
+    if (user.ws?.readyState !== WebSocket.OPEN) return;
     user.ws.serializeAttachment(user.seat);
     user.ws.send(body);
   }
@@ -142,6 +185,23 @@ export class RiftlineRoom extends DurableObject {
     }
     if (++user.count > 60 || (user.volume += raw.length) > 256 * 1024) return refuse(ws, 'Too many messages.');
     if (Number.isFinite(msg.ping)) return ws.send(JSON.stringify({ pong: msg.ping, ack: seat.received }));
+    if (seat.clock && Number.isSafeInteger(msg.tick) && user === this.host && seat.started) {
+      // Empty ticks are replaceable. A later tick covers the whole interval.
+      seat.frame = msg.tick;
+      const update = JSON.stringify({ tick: msg.tick, from: seat.id });
+      let legacy = false;
+      for (const peer of this.members.values()) {
+        if (peer === user) continue;
+        if (peer.seat.clock) {
+          if (peer.ws?.readyState === WebSocket.OPEN) peer.ws.send(update);
+        } else {
+          legacy = true;
+          this.deliver(peer, { type: 'frames', from: seat.id, until: msg.tick, inputs: [] });
+        }
+      }
+      if (legacy) this.save();
+      return ws.send(JSON.stringify({ ack: seat.received }));
+    }
     if (msg.n !== seat.received + 1 || !msg.data) return refuse(ws, 'Out of sequence.');
     const data = msg.data;
     if (data.type === 'bye') return this.leave(user);
@@ -151,6 +211,7 @@ export class RiftlineRoom extends DurableObject {
     if (data.type !== 'chat' && !allowed.includes(data.type)) return refuse(ws, 'Invalid participant role.');
     if (!fromHost && raw.length > 8192) return refuse(ws, 'Order too large.');
     seat.received++;
+    if (data.type === 'frames' && Number.isSafeInteger(data.until)) seat.frame = data.until;
     if (data.type === 'begin') {
       if (seat.started || !Array.isArray(data.players)) return refuse(ws, 'Invalid start.');
       for (const peer of this.members.values()) {
@@ -160,25 +221,30 @@ export class RiftlineRoom extends DurableObject {
         } else peer.seat.started = true;
       }
     }
-    ws.serializeAttachment(seat);
-    ws.send(JSON.stringify({ ack: seat.received }));
     if (data.type === 'chat') {
-      if (++user.chats > 4 || typeof data.text !== 'string') return;
+      if (++user.chats > 4 || typeof data.text !== 'string') return refuse(ws, 'Too many messages.');
       data.text = data.text.slice(0, 150);
     }
     data.from = seat.id;
-    if (!fromHost && data.type !== 'chat') return this.deliver(host, data);
-    for (const peer of this.members.values()) {
-      if (peer !== user && (!['reject', 'error'].includes(data.type) || data.target === peer.seat.id))
-        this.deliver(peer, data);
+    if (!fromHost && data.type !== 'chat') this.deliver(host, data);
+    else {
+      for (const peer of this.members.values()) {
+        if (peer !== user && (!['reject', 'error'].includes(data.type) || data.target === peer.seat.id))
+          this.deliver(peer, data);
+      }
     }
+    this.save();
+    ws.serializeAttachment(seat);
+    ws.send(JSON.stringify({ ack: seat.received }));
   }
 
   leave(user, reason = 'Left room.') {
+    const until = user === this.host ? user.seat.frame : undefined;
     if (!this.members.delete(user.seat.id)) return;
     clearTimeout(user.expiry);
     user.ws?.close(4000, reason);
-    for (const peer of this.members.values()) this.deliver(peer, { type: 'bye', from: user.seat.id });
+    for (const peer of this.members.values()) this.deliver(peer, { type: 'bye', from: user.seat.id, until });
+    this.save();
   }
 
   webSocketClose(ws) {
@@ -186,8 +252,7 @@ export class RiftlineRoom extends DurableObject {
     this.pending.delete(ws);
     const user = this.members.get(ws.deserializeAttachment()?.id);
     if (user?.ws !== ws) return;
-    user.ws = null;
-    user.expiry = setTimeout(() => this.leave(user), 12000);
+    this.hold(user);
   }
 
   webSocketError(ws) {
