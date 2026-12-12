@@ -165,8 +165,28 @@ function giveOrder(g,units,action,p=null,target=null,shift=false,bearing=null) {
 }
 
 function face(u,p){
+  if(fixedWing(u))u.heading=Math.atan2(p.y-u.y,p.x-u.x);
   if(Math.abs(p.x-u.x)>2)u.facing=p.x>u.x?1:-1;
   if(Math.abs(p.y-u.y)>2)u.back=p.y<u.y;
+}
+const driveSpeed=(g,u,pace=Infinity)=>{
+  const t=g.teams[u.team];
+  return Math.min(u.speed||types[u.type].speed,pace)*(t.side===0?1.12:1)*(t.tech.servos?1.2:1)*(u.overdrive>g.time?1.3:1)*(1+u.rank*.035);
+};
+// Fixed wings arc around a target while firing. Opposite turns split a wing
+// into two passes and avoid stacking every craft on top of one another.
+function circleTarget(g,u,v,dt){
+  const direction=u.id%2?-1:1,range=reach(u)*(.53+.045*(u.id%4))+v.radius*.28;
+  const towards=Math.atan2(v.y-u.y,v.x-u.x);
+  const bank=clamp(Math.PI/2+(range-dist(u,v))/range*1.42,.22,2.8);
+  const want=towards+direction*bank;
+  const a=u.heading??towards,delta=Math.atan2(Math.sin(want-a),Math.cos(want-a));
+  const speed=driveSpeed(g,u)*.79,limit=dt*speed/(u.type==='bomber'?50:39);
+  const angle=a+clamp(delta,-limit,limit);
+  u.heading=angle;
+  u.x=clamp(u.x+Math.cos(angle)*speed*dt,24,WIDTH-24);
+  u.y=clamp(u.y+Math.sin(angle)*speed*dt,24,HEIGHT-24);
+  u.moving=true;u.dest=null;u.route=[];
 }
 function walk(g,u,p,dt,range=5) {
   if(near(u,p,range))return true;
@@ -183,8 +203,7 @@ function walk(g,u,p,dt,range=5) {
     u.stuck+=dt;
     return false;
   }
-  const t=g.teams[u.team],d=types[u.type];
-  const speed=Math.min(u.speed||d.speed,p.pace||Infinity)*(t.side===0?1.12:1)*(t.tech.servos?1.2:1)*(u.overdrive>now?1.3:1)*(1+u.rank*0.035);
+  const speed=driveSpeed(g,u,p.pace);
   const next=u.route[0],length=dist(u,next);
   const step=Math.min(length,speed*dt);
   face(u,next);
@@ -370,7 +389,7 @@ function fire(g,u,v){
   const delay=d.delay/(1+u.rank*0.09)/(u.overdrive>g.time?1.8:1);
   const firepower=d.damage||(u.passengers||[]).reduce((s,id)=>s+(g.get(id)?.type==='ranger'?17:0),0);
   u.fireAt=g.time+delay;
-  if(!u.building)face(u,v);
+  if(!u.building&&!fixedWing(u))face(u,v);
   if(d.heal){
     v.hp=Math.min(v.max,v.hp+d.heal);
     g.effect('heal',u,{to:point(v),target:v.id});
@@ -388,7 +407,7 @@ function fire(g,u,v){
   g.shots.push({x:u.x,y:u.y,fromAir:u.domain==='air',toAir:v.domain==='air',height:u.building?u.width*0.46:u.width*0.24,
     tx:v.x,ty:v.y,time:0,travel,team:u.team,side:u.side,source:u.id,target:v.id,damage,splash:d.splash||0,arc:d.arc,
     burn:u.type==='siege'&&u.side===1||u.type==='manta',chain:d.chain,drain:u.type==='leech',heavy:firepower>=49});
-  g.effect('fire',u,{heavy:firepower>=49,side:u.side,tx:v.x,ty:v.y});
+  g.effect('fire',u,{heavy:firepower>=49,side:u.side,air:u.domain==='air',tx:v.x,ty:v.y});
 }
 
 function hurt(g,v,amount,team,source){
@@ -563,6 +582,7 @@ function operate(g,u,dt){
     const reachDist=range+v.radius;
     if(near(u,v,reachDist)){
       fire(g,u,v);
+      if(chase&&fixedWing(u))circleTarget(g,u,v,dt);
       return;
     }
     if(chase){

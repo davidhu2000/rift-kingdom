@@ -478,7 +478,7 @@ class Match {
           if(u.building&&u.type!=='wall')this.message(u.team,'destroy',this.label(u)+' lost',u,2);
           else this.message(u.team,'lost','Unit lost',u,12);
         }
-        this.effect('explode',u,{size:u.width,side:u.side,domain:u.domain});
+        this.effect('explode',u,{size:u.width,side:u.side,domain:u.domain,air:u.domain==='air'});
       }
       this.byId.delete(u.id);
     }

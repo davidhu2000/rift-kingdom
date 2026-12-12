@@ -92,6 +92,7 @@ const types = {
   manta: troop('Stormray',null,'hangar',103,555,1490,23,173,'Sen · Storm wing','Strikes air or surface enemies. Jumps to a second nearby target on the same level and ignites both. One per army.',{domain:'air',damage:78,range:185,delay:1.67,targets:'any',chain:1}),
 };
 
+const fixedWing=u=>u.type==='fighter'||u.type==='bomber'||u.type==='manta';
 const commanders=[
   ['prism','Recon sweeps recharge 50% faster.'],
   ['rig','Structures go up 25% faster.'],

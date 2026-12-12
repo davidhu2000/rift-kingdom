@@ -52,7 +52,7 @@ function formationFlyby(s,g,elapsed){
     const u=flight[i];
     u.x=x-(i===1?58:i===2?130:0);
     u.y=y+(i===1?-108:i===2?60:0)+8*Math.cos(elapsed+i*2);
-    u.dest={x:u.x+110,y:u.y+38};
+    u.dest={x:u.x+110,y:u.y+38};u.heading=.34;
   }
 }
 function filmFrame(dt){

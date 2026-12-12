@@ -168,6 +168,7 @@ class Battlefield {
     this.images = images;
     this.minimap = surface(600, 400);
     this.effects = [];
+    this.samples=new WeakMap();
     this.elapsed = 0;
     this.minimapTime = 0;
     this.resize();
@@ -276,6 +277,12 @@ class Battlefield {
     stamp(ctx,base,u.x,u.y+2,w,w*.56,.96);
   }
   shadow(ctx, u) {
+    if(fixedWing(u)){
+      const f=flying.get(u);
+      ctx.save();ctx.globalAlpha=.33;
+      ctx.drawImage(f.frame.shadow,u.x-f.size/2+10,u.y-f.size/2+2,f.size,f.size);
+      ctx.restore();return;
+    }
     contact(ctx,u.x+u.radius*.24,u.y+u.radius*.12,u.radius*1.6,u.radius*.86,u.domain==='air'?.55:.84);
   }
   ring(ctx, u, selected, hover) {
@@ -312,6 +319,7 @@ class Battlefield {
   }
   bounds(u){
     if(u.type==='bridge')return {x:u.x-152,y:u.y-40,w:304,h:80};
+    if(fixedWing(u))return {x:u.x-u.width/2,y:u.y-heightOf(u,this.elapsed)-10-u.width*.38,w:u.width,h:u.width*.76};
     const sprite=this.image(u),w=u.width||types[u.type].width,h=sprite.height*w/sprite.width;
     return {x:u.x-w/2,y:u.y-h*(u.building?0.77:0.7)-heightOf(u,this.elapsed),w,h};
   }
@@ -425,7 +433,7 @@ class Battlefield {
     const walker=d.infantry||['strider','titan','leech','aegir'].includes(u.type);
     const bob=hover?Math.sin(t*3.5+u.id)*1.5-1:u.moving&&walker?-Math.abs(Math.sin(t*12+u.id))*2.05:0;
     const landing=Math.max(0,(u.landing||0)-g.time);
-    if(u.moving&&settings.quality!=='low'){
+    if(!fixedWing(u)&&u.moving&&settings.quality!=='low'){
       const aim=u.route?.[0]||u.dest||u,angle=Math.atan2(aim.y-u.y,aim.x-u.x);
       for(let i=0;i<7;i++){
         const f=(t*(sea?.94:1.55)+i/7)%1;
@@ -441,6 +449,10 @@ class Battlefield {
     }
     const y=b.y+bob-landing*105;
     ctx.save();
+    if(fixedWing(u)){
+      drawAircraft(ctx,u,t);
+      if(g.time-u.hitAt<.115)light(ctx,0,0,b.w*.5,'#ffd27f',.57);
+    }else{
     ctx.translate(u.x,y);
     if(landing>0){
       oval(ctx,0,-41,34,13,'#dddcd3ef','#575b53',1);
@@ -459,6 +471,7 @@ class Battlefield {
     }
     ctx.drawImage(scaled(sprite,b.w*this.scale*this.dpr),-b.w/2,0,b.w,b.h);
     if(g.time-u.hitAt<.115){ctx.globalAlpha=.24;ctx.globalCompositeOperation='screen';ctx.drawImage(scaled(sprite,b.w*this.scale*this.dpr),-b.w/2,0,b.w,b.h);}
+    }
     ctx.restore();
     if(u.progress<1)return;
     if(u.building){
@@ -583,8 +596,8 @@ class Battlefield {
     oval(ctx,goal.x,goal.y,5,3.4,ink,'#112635',1.2);
     if(u.rally){line(ctx,goal.x,goal.y,goal.x,goal.y-25,'#ddebf1',1.8);shape(ctx,[[goal.x,goal.y-25],[goal.x+16,goal.y-21],[goal.x,goal.y-15]],color);}
   }
-  drawShot(ctx,s){
-    const t=s.time/s.travel;
+  drawShot(ctx,s,alpha){
+    const t=Math.max(0,s.time-(1-alpha)*STEP)/s.travel;
     const fromZ=s.height+(s.fromAir?46:0),toZ=s.toAir?56:11;
     const sample=q=>[s.x+(s.tx-s.x)*q,s.y+(s.ty-s.y)*q-fromZ-(toZ-fromZ)*q-(s.arc?Math.sin(Math.PI*q)*86:0)];
     const [x,y]=sample(t);
@@ -874,7 +887,26 @@ class Battlefield {
       }
     }
   }
-  render(g,ui,dt){
+  // Sample the last complete tick and interpolate copies for the renderer.
+  // Ownership, hit testing, networking and combat use simulation positions.
+  sample(g){
+    for(const u of g.actors){
+      if(u.building||u.inside)continue;
+      let s=this.samples.get(u);
+      if(!s){s={pose:Object.create(u)};this.samples.set(u,s);}
+      s.x=u.x;s.y=u.y;s.frame=g.frame+1;s.alpha=0;
+    }
+  }
+  pose(u,frame,alpha){
+    const s=this.samples.get(u);
+    if(!s)return u;
+    if(s.frame!==frame||!near(u,s,38))alpha=1;
+    s.alpha=Math.max(s.alpha,alpha);
+    s.pose.x=s.x+(u.x-s.x)*s.alpha;
+    s.pose.y=s.y+(u.y-s.y)*s.alpha;
+    return s.pose;
+  }
+  render(g,ui,dt,alpha=1){
     const {ctx,dpr,scale}=this;
     this.elapsed+=dt;
     const t=this.elapsed;
@@ -888,11 +920,12 @@ class Battlefield {
     this.drawTerrain(ctx,t);
     this.drawZones(ctx,g);
     const visible=this.scene?g.actors.filter(u=>active(u)&&!types[u.type].stealth).concat(this.scene):g.actors.filter(u=>g.visible(u,this.local));
-    const actors=visible.filter(u=>this.onScreen(u,175)).sort((a,b)=>
+    const actors=visible.filter(u=>this.onScreen(u,175)).map(u=>u.building?u:this.pose(u,g.frame,alpha)).sort((a,b)=>
       (a.domain==='air')-(b.domain==='air')||a.y-b.y);
     for(const u of actors){
       if(u.type==='bridge')continue;
       if(u.building&&u.type!=='dock'&&u.type!=='wall')this.foundation(ctx,u);
+      if(fixedWing(u))prepareFlight(u,dt);
       this.shadow(ctx,u);
     }
     for(const u of actors){
@@ -903,7 +936,7 @@ class Battlefield {
     }
     for(const u of actors)if(u.type!=='bridge')this.drawUnit(ctx,u,t);
     this.illuminate(ctx,g,actors,t);
-    for(const shot of g.shots)this.drawShot(ctx,shot);
+    for(const shot of g.shots)this.drawShot(ctx,shot,alpha);
     for(const e of this.effects){
       e.age+=dt;
       if(e.age<e.life)this.drawEffect(ctx,e);

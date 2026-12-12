@@ -197,12 +197,14 @@ function frame(now){
     }else if(!replay?.paused){
       accumulator+=dt*speed;
       while(accumulator>=STEP&&!game.result){
+        if(accumulator<STEP*2&&(!net.active||net.owner||game.frame<net.until))view.sample(game);
         simulationStep();accumulator-=STEP;
       }
     }
     if(game.result)endGame();
     if(playing()){
-      panCamera(dt);view.render(game,ui,dt);
+      const alpha=replay?.paused||replay?.seek!=null||!speed?1:clamp(accumulator/STEP,0,1);
+      panCamera(dt);view.render(game,ui,dt,alpha);
       if(now>=hudAt){updateHud();hudAt=now+125;}
       if(!net.active&&!replay&&settings.autosave&&game.time-lastSave>=60){
         lastSave=game.time;saveSlot('auto',true);
