@@ -151,6 +151,52 @@ function roverModel(type,side,part){
         for(let i=0;i<7;i++)pod(-29+i*5,0,2,7,54,1.4,dark);
       }
     }
+  }else{
+    const ferry=type==='carrier',prism=type==='prism';
+    const span=ferry?29:prism?28:20;
+    deck(3,13,dark,[[-39,-span+6],[21,-span+6],[42,-8],[42,8],[21,span-6],[-39,span-6]],trim);
+    for(const s of [-1,1]){
+      const outline=[[-44,span*s],[-34,(span+7)*s],[16,(span+6)*s],[43,span*s],[47,(span-4)*s],[12,(span-9)*s],[-30,(span-9)*s]];
+      deck(1,7,rubber,outline,trim);
+      deck(6,9,glow,outline,metal);
+      deck(9,15,skin,outline,white,.83);
+      deck(15,18,trim,outline.map(([x,y])=>[x*.83,y*.98]),paint,.77);
+      pod(-10,span*s,20,5,18,1.7,skin,white);
+      for(let i=0;i<3;i++)pod(-24-2.7*i,span*s,1.7,5,18,1.4,dark);
+      pod(22,(span-2)*s,6,5,17,1.2,amber,gold);
+      turn(-37,span*s,10,'x',[[-6,0],[-6,3.5,glow],[-6,5,metal],[-1,5.5,trim],[0,0,dark]],12);
+      flare.push([-43,span*s,10]);
+      if(!ferry&&!side)deck(14,25,paint,[[-30,span*s],[-17,span*s],[-34,(span+5)*s]],white,.28);
+    }
+    if(ferry){
+      pod(0,0,66,41,10,5,skin,dark);
+      for(let i=0;i<7;i++)pod(-27+i*6,0,4.9,35,15,1.1,metal,rim);
+      for(const s of [-1,1]){
+        pod(-2,18*s,58,4,15,6,white,paint);
+        for(let i=0;i<5;i++)pod(-25+i*11,18*s,3,4,21,1,gold);
+      }
+      pod(25,0,17,33,11,14,trim,paint);
+      pod(25,0,15,27,25,5,glass,glow,.79);
+      pod(22,0,14,28,30,3,white,skin);
+      pod(19,-8,3,3,32,9,dark,gold);
+    }else{
+      deck(11,18,skin,[[-33,-9],[-6,-14],[17,-10],[44,0],[17,10],[-6,14],[-33,9]],paint);
+      pod(13,0,35,17,17,4,trim,white,.72);
+      pod(-1,0,31,15,19,8,glass,glow,.55);
+      pod(-12,0,19,16,21,7,skin,paint,.74);
+      pod(-21,0,7,9,18,4,white,amber);
+      if(prism){
+        disc(-18,0,22,11,5,dark,white);
+        turn(-18,0,26,'z',[[0,0],[0,5,glass],[10,9,0x4ac0d9],[23,0,glow]],6);
+        for(const y of [-10,10])pod(-18,y,6,5,23,14,metal,white,.54);
+      }
+      if(side){
+        for(const s of [-1,1]){
+          wheel(-25,s*17,8,8,10,s);wheel(25,s*13,8,8,11,s);
+          pod(-26,20*s,15,13,16,4,trim,paint);
+        }
+      }
+    }
   }
   const model={parts,vents:flare};
   roverMeshes.set(key,model);
@@ -158,7 +204,7 @@ function roverModel(type,side,part){
 }
 
 const rotatingCab=u=>u.type==='vanguard'||u.type==='siege';
-const modeledRover=u=>settings.quality==='high'&&(rotatingCab(u)||['harvester','builder','rig'].includes(u.type));
+const modeledRover=u=>settings.quality==='high'&&(rotatingCab(u)||['harvester','builder','rig','carrier','prism','skimmer'].includes(u.type));
 function followHeading(a,b,limit){
   const delta=Math.atan2(Math.sin(b-a),Math.cos(b-a));
   return a+clamp(delta,-limit,limit);
@@ -166,7 +212,8 @@ function followHeading(a,b,limit){
 function prepareRover(u,dt,g){
   const target=u.heading??(u.facing===1?.78:Math.PI-.78);
   const f=onRoad.get(u)||{yaw:target,look:target};
-  f.yaw=followHeading(f.yaw,target,dt*5.2);
+  const goal=!rotatingCab(u)&&!u.moving&&g.get(u.target);
+  f.yaw=followHeading(f.yaw,goal?Math.atan2(goal.y-u.y,goal.x-u.x):target,dt*5.2);
   const load=u.type==='harvester'?(u.scripted||u.cargo>=170?'loaded':u.cargo?'loading':''):'';
   f.base=vehicleFrame(u,f.yaw,0,load);
   if(rotatingCab(u)){
@@ -182,6 +229,9 @@ function drawRover(ctx,u,t,g,scale,bob){
   const layer=frame=>ctx.drawImage(scaled(frame.tile,w*scale),-w/2,-w/2,w,w);
   ctx.translate(u.x,u.y+bob);
   if(u.veiled>g.time&&u.reveal<=g.time)ctx.globalAlpha=g.allied(seat,u.team)?.61:.84;
+  if(u.domain==='hover'&&u.moving){
+    for(const [px,py] of f.base.tails)light(ctx,(px/tileSize-.5)*w,(py/tileSize-.5)*w,9+Math.cos(t*15+u.id)*1.4,pulseColors[u.side],.64);
+  }
   layer(f.base);
   if(f.upper){
     const delay=types[u.type].delay/(1+u.rank*.09)/(u.overdrive>g.time?1.8:1);
