@@ -49,22 +49,24 @@ function storeDebrief(){
     if(mission%4!==3)remember('mission',mission+1);
   }
   remember('profile',profile);
-  if(!net.active){
-    if(recall('slot-'+latestSave()+'-meta',null)?.seed===game.options.seed)remember('resume',null);
-    const item={...meta,options:game.options,log:groupLog,frames:game.frame,alliance:game.result.alliance};
-    const videos=recall('replays',[]);videos.unshift(item);
-    game.recorded=remember('replays',videos.slice(0,4))||remember('replays',[item]);
-    if(!game.recorded)toast('Storage full. Replay unavailable.');
-  }
+  if(!net.active&&recall('slot-'+latestSave()+'-meta',null)?.seed===game.options.seed)remember('resume',null);
+  const item={...meta,seat,options:game.options,log:groupLog,frames:game.frame,alliance:game.result.alliance};
+  const videos=recall('replays',[]).filter(r=>r.options.seed!==game.options.seed||r.seat!==seat||r.frames!==game.frame);
+  game.recording=item;
+  for(let count=Math.min(3,videos.length);count>=0&&!game.recorded;count--)game.recorded=remember('replays',[item,...videos.slice(0,count)]);
+  if(!game.recorded)toast('Storage full. Replay unavailable.');
 }
 function replayEntries(){
   const list=recall('replays',[]);
-  if(!list.length)return '<p>Complete a single-player battle to watch it here. The last four are kept on this device.</p>';
+  if(!list.length)return '<p>Complete a battle to watch it here. The last four are kept on this device.</p>';
   return '<div class="slots">'+list.map((v,i)=>'<article class="slot">'+figure(v.map,240,145)+'<section><small>'+(v.win?'Victory':'Defeat')+'</small><b>'+escapeText(v.name)+'</b><p>'+escapeText(v.when)+' · '+timing(v.time)+'</p></section>'+go('watch-'+i,'Watch','play','outline')+'</article>').join('')+'</div>';
 }
 function watchReplay(id){
-  const data=recall('replays',[])[id];
-  if(data)beginGame(data.options,null,{...data,cursor:0,paused:false,checkpoints:new Map()});
+  const data=id==='last'?game?.recording:recall('replays',[])[id];
+  if(data){
+    if(net.active)net.close();
+    beginGame(data.options,null,{...data,cursor:0,paused:false,checkpoints:new Map()},data.seat||0);
+  }
   else toast('Replay unavailable');
 }
 function seekReplay(frame){
@@ -92,7 +94,7 @@ function replayPerspective(){
 function endGame(){
   if(waitingEnd||!game?.result)return;
   waitingEnd=true;
-  if(replay)seat=0;
+  if(replay)seat=replay.seat||0;
   const won=game.result.alliance===game.teams[seat].alliance;
   if(!replay)storeDebrief();
   renderScreen('debrief');
@@ -166,7 +168,9 @@ function dispatch(cmd){
 function simulationStep(){
   if(replay){
     while(replay.cursor<replay.log.length&&replay.log[replay.cursor][0]<=game.frame){
-      game.command(0,replay.log[replay.cursor++][1]);
+      const [,command,id=0]=replay.log[replay.cursor++];
+      if(command.act==='takeover')game.teams[id].human=false;
+      else game.command(id,command);
     }
   }
   if(net.active)net.advance();

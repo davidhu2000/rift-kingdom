@@ -267,7 +267,7 @@ function debriefScreen(){
     <h2>${replay?.incomplete?'Replay stopped':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
     ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
     <div class="end-actions">${game.options.training?regularButton('campaign','Campaign'):next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
-    ${game.recorded?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
+    ${game.recording?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
     <section class="performance"><div class="cap"><b>Battle report</b><small>${factions[t.side].name}</small></div>
       <div class="totals">${data.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')}</div>
       <div class="cap"><b>Army strength</b><small>Units over time</small></div><canvas id="strength" width="800" height="290"></canvas>
@@ -289,6 +289,7 @@ function strengthGraph(){
 function renderScreen(page,body='',keepPosition=false){
   if(!keepPosition)lastScroll=0;
   else lastScroll=screenEl.scrollTop;
+  const chatCursor=document.activeElement?.id==='lobby-input'?document.activeElement.selectionStart:null;
   const bookScroll=keepPosition?screenEl.querySelector('.catalog-index')?.scrollTop:0;
   screenPage=page;
   shell.hidden=false;
@@ -301,6 +302,10 @@ function renderScreen(page,body='',keepPosition=false){
   screenEl.innerHTML=body||pageRenderers[page]();
   drawAssets(screenEl);
   if(page==='debrief')strengthGraph();
+  if(page==='lobby'){
+    $('lobby-chat').scrollTop=$('lobby-chat').scrollHeight;
+    if(chatCursor!=null){$('lobby-input').focus();$('lobby-input').setSelectionRange(chatCursor,chatCursor);}
+  }
   if(bookScroll&&screenEl.querySelector('.catalog-index'))screenEl.querySelector('.catalog-index').scrollTop=bookScroll;
   screenEl.scrollTop=lastScroll;
 }
@@ -404,9 +409,11 @@ function menuAction(action){
     case 'copy-code':net.copy();return;
     case 'leave-room':net.leave();return;
     case 'launch-room':net.launch();return;
-    case 'watch-last':watchReplay(0);return;
+    case 'ready-room':net.changeSlot('ready',!net.players.find(p=>p.id===net.id).ready);return;
+    case 'watch-last':watchReplay('last');return;
     default:{
       const [key,id]=action.split('-');
+      if(key==='sit'){net.changeSlot('seat',+id);return;}
       if(key==='mission'&&missionUnlocked(+id)){selectedMission=+id;briefing();return;}
       if(key==='book'){bookEntry=id;renderScreen('manual','',true);return;}
       if(key==='write'){

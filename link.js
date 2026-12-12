@@ -8,6 +8,10 @@ const net={
   get owner(){return this.hostId===this.id;},
   get invite(){return localFile?this.room:(this.origin||location.origin)+'/#join='+this.room;},
   get size(){return cooperative(this.options.mode)||this.options.format==='duel'?2:4;},
+  get seats(){
+    const order=this.options.format==='teams'?[0,2,1,3]:[0,1,2,3];
+    return order.slice(0,this.size);
+  },
   get name(){return ($('nickname')?.value||recall('nickname','Commander')).trim().slice(0,20)||'Commander';},
   join(){
     const code=$('room-code').value.trim().toUpperCase();
@@ -22,7 +26,8 @@ const net={
     const name=this.name;
     remember('nickname',name);
     this.room=code;this.active=false;this.hostId=owner?this.id:null;
-    this.players=[{id:this.id,name,side:owner?this.mySide??battleSetup.side:battleSetup.side,commander:battleSetup.commander}];
+    this.lobbyChat=[];this.draft='';this.origin=null;
+    this.players=[{id:this.id,name,seat:0,ready:owner,side:owner?this.mySide??battleSetup.side:battleSetup.side,commander:battleSetup.commander}];
     const opened=()=>{
       if(owner)renderScreen('lobby');
       else{
@@ -64,10 +69,19 @@ const net={
     renderScreen('lobby');
   },
   changeSlot(key,value){
-    if(this.owner){
-      this.players[0][key]=value;
-      this.share();
-    }else this.broadcast('pick',{key,value});
+    if(this.owner)this.assign(this.players[0],key,value);
+    else this.broadcast('pick',{key,value});
+  },
+  assign(player,key,value){
+    if(key==='seat'){
+      if(!this.seats.includes(value)||this.players.some(p=>p.seat===value))return;
+    }else if(key==='ready')value=!!value;
+    else if(key==='side'){if(![0,1].includes(value))return;}
+    else if(key==='commander'){if(![0,1,2].includes(value))return;}
+    else return;
+    player[key]=value;
+    if(key!=='ready'&&player.id!==this.hostId)player.ready=false;
+    this.share();
   },
   receive(msg){
     if(!msg||!this.room||this.id===msg.from)return;
@@ -78,13 +92,12 @@ const net={
           this.broadcast('reject',{target:msg.from,reason:this.active?'This match has started.':'This room is full.'});
           return;
         }
-        if(!p)this.players.push({id:msg.from,name:String(msg.name).slice(0,20),side:msg.side===1?1:0,commander:[0,1,2].includes(msg.commander)?msg.commander:0});
+        const seat=this.seats.find(id=>!this.players.some(a=>a.seat===id));
+        if(!p)this.players.push({id:msg.from,seat,ready:false,name:String(msg.name).slice(0,20),side:msg.side===1?1:0,commander:[0,1,2].includes(msg.commander)?msg.commander:0});
         this.share();return;
       }
       if(!p)return;
-      if(msg.type==='pick'&&!this.active&&['side','commander'].includes(msg.key)){
-        p[msg.key]=(msg.key==='side'?[0,1]:[0,1,2]).includes(msg.value)?msg.value:0;this.share();
-      }
+      if(msg.type==='pick'&&!this.active)this.assign(p,msg.key,msg.value);
       if(msg.type==='order'&&this.active&&!game.result)this.apply(p.seat,msg.cmd);
     }
     if(msg.type==='reject'&&msg.target===this.id&&!this.hostId){this.close();renderScreen('multiplayer');toast(msg.reason);return;}
@@ -94,7 +107,10 @@ const net={
       renderScreen('lobby');
     }
     if(msg.type==='bye'&&p){this.depart(p);return;}
-    if(msg.type==='chat'&&p&&this.active)chatLine(p.name,String(msg.text).slice(0,150));
+    if(msg.type==='chat'&&p){
+      const text=String(msg.text).slice(0,150);
+      if(this.active)chatLine(p.name,text);else lobbyLine(p.name,text);
+    }
     if(msg.from!==this.hostId)return;
     if(msg.type==='begin'&&!this.active){
       this.players=msg.players;this.start(msg.options);
@@ -103,6 +119,7 @@ const net={
       if(msg.until<this.until)return;
       this.until=msg.until;
       this.inputs.push(...msg.inputs);
+      for(const [frame,id,cmd] of msg.inputs)groupLog.push([frame,cmd,id]);
       if(msg.state){
         // The host periodically corrects clock drift and browser math differences.
         game.importState(msg.state);
@@ -116,8 +133,10 @@ const net={
   launch(){
     if(!this.owner||this.players.length<2||this.active)return;
     const o={...this.options,humans:[],sides:[],leaders:[],names:[],seed:Math.floor(Math.random()*2**31)+1};
-    const ids=o.format==='teams'?[0,2,1,3]:[0,1,2,3];
-    this.players.forEach((p,i)=>{p.seat=ids[i];o.humans.push(p.seat);o.sides[p.seat]=p.side;o.leaders[p.seat]=p.commander;o.names[p.seat]=p.name;});
+    for(const p of this.players){
+      o.humans.push(p.seat);o.sides[p.seat]=p.side;o.leaders[p.seat]=p.commander;o.names[p.seat]=p.name;
+    }
+    o.side=o.sides[0]??o.side;
     this.broadcast('begin',{options:o,players:this.players});
     this.start(o);
   },
@@ -137,9 +156,14 @@ const net={
     if(this.owner)this.apply(seat,cmd);
     else this.broadcast('order',{cmd});
   },
-  apply(id,cmd){
-    const err=game.command(id,cmd);
+  record(id,cmd){
     this.inputs.push([game.frame,id,cmd]);
+    groupLog.push([game.frame,cmd,id]);
+  },
+  apply(id,cmd){
+    if(!cmd||cmd.act==='takeover'||!Number.isInteger(id))return;
+    const err=game.command(id,cmd);
+    this.record(id,cmd);
     if(err){
       if(id===seat)failure(err);
       else this.broadcast('error',{target:this.players.find(p=>p.seat===id)?.id,text:err});
@@ -169,12 +193,17 @@ const net={
     this.players=this.players.filter(p=>p!==player);
     if(player.id===this.hostId){
       this.hostId=this.players[0]?.id;
-      if(this.owner&&this.active)this.inputs=[];
+      if(this.owner&&this.active){
+        while(game.frame<this.until&&!game.result)this.clientTick();
+        this.inputs=[];
+      }else if(this.owner)this.players[0].ready=true;
     }
     if(this.active){
       if(!game.result){
-        game.teams[player.seat].human=false;
-        if(this.owner)this.inputs.push([game.frame,player.seat,{act:'takeover'}]);
+        if(this.owner){
+          game.teams[player.seat].human=false;
+          this.record(player.seat,{act:'takeover'});
+        }
         chatLine('System',player.name+' left. Computer taking over.');
       }
     }else if(this.owner)this.share();
@@ -225,25 +254,54 @@ function networkScreen(){
 }
 function lobbyScreen(){
   const me=net.players.find(p=>p.id===net.id),o=net.options;
-  const url=net.invite;
+  const url=net.invite,arena=arenaFor(o),teams=o.format==='teams';
+  const spots=net.seats.map((id,i)=>{
+    const p=net.players.find(a=>a.seat===id);
+    const label=teams?(id%2?'B':'A'):pad(i+1);
+    const army=o.armies?.[id];
+    const alternate=army?.captain==null?'Computer':cast[army.captain][0];
+    const state=p?.id===net.hostId?'Host':p?.ready?'Ready':'Choosing';
+    return '<div class="'+(p===me?'current':'')+'"><span>'+label+'</span>'+
+      (p?'<b>'+escapeText(p.name)+(p===me?' · You':'')+'</b><span>'+cast[p.side*3+p.commander][0]+'</span><small class="'+(p.ready?'check-in':'')+'">'+state+'</small>':
+       '<b>'+alternate+'</b><span>'+modes[army?.difficulty||o.difficulty].label+' AI</span>'+go('sit-'+id,'Take seat','next'))+'</div>';
+  }).join('');
   return `${heading('Match lobby',rulesets[o.mode][0])}
-  <div class="shell-content net-screen">
+  <div class="shell-content net-screen lobby">
     <section>
-      <small>Room code</small><h3 class="code">${net.room}</h3>
+      <div class="cap"><b>Room code</b><h3 class="code">${net.room}</h3></div>
       <div class="join-form"><input id="invite" readonly aria-label="Invite" value="${escapeText(url)}">${go('copy-code','Copy','copy','outline')}</div>
       <div class="cap"><b>Commanders</b><small>${net.players.length} / ${net.size}</small></div>
-      <div class="players">${Array.from({length:net.size},(_,i)=>{
-        const p=net.players[i];
-        return '<div><span>'+(o.format==='teams'?(i<2?'A':'B'):pad(i+1))+'</span><b>'+(p?escapeText(p.name)+(p===me?' · You':''):'Open / AI')+'</b><span>'+(p?cast[p.side*3+p.commander][0]:'')+'</span></div>';
-      }).join('')}</div>
+      <div class="players">${spots}</div>
+      <p>${teams&&!cooperative(o.mode)?'Take an A or B seat to pick a team. ':''}${net.size>2?'Empty seats use the host’s army settings.':''}</p>
+      <div class="room-comms"><div id="lobby-chat" role="log" aria-label="Room chat">${lobbyMessages()}</div>
+      <form class="join-form" id="room-form"><input id="lobby-input" placeholder="Message the room" aria-label="Room message" maxlength="150" autocomplete="off" value="${escapeText(net.draft)}"><button type="submit" aria-label="Send message">${icon('next')}</button></form></div>
+      <div class="join-form">${go('leave-room','Leave','exit','outline')}${net.owner?go('launch-room','Start battle','play','cta',net.players.length<2):go('ready-room',me.ready?'Ready · Undo':'Ready','check',me.ready?'outline checked':'cta')}</div>
+    </section><section class="network-info">
+      <div class="room-map">${figure(o.map,815,385)}<h3>${escapeText(arena.name)}</h3></div>
+      <p>${rulesets[o.mode][1]}</p>
       <small>Your faction</small>
       ${segments('roomSide',{0:teamMark(0)+'Aster',1:teamMark(1)+'Ember'},me.side,'faction-switch')}
-      <div class="join-form">${go('leave-room','Leave','exit','outline')}${net.owner?go('launch-room','Start battle','play','cta',net.players.length<2):'<p>Waiting for host</p>'}</div>
-    </section><section class="network-info">${figure(o.map,780,485)}<h3>${escapeText(arenaFor(o).name)}</h3><p>${rulesets[o.mode][1]}</p>
-      <p>${o.format==='teams'?'First two players are allies. ':''}Empty seats use the host’s computer army settings.</p>
       ${commanderPicker(me.side,me.commander,'roomCommander')}</section>
   </div>`;
 }
+function lobbyMessages(){
+  return net.lobbyChat.map(([n,m])=>'<p><b>'+escapeText(n)+'</b> '+escapeText(m)+'</p>').join('')||'<p>Room chat</p>';
+}
+function lobbyLine(name,text){
+  net.lobbyChat.push([name,text]);
+  if(net.lobbyChat.length>18)net.lobbyChat.shift();
+  const box=$('lobby-chat');
+  if(box){box.innerHTML=lobbyMessages();box.scrollTop=box.scrollHeight;}
+}
+document.addEventListener('input',e=>{if(e.target.id==='lobby-input')net.draft=e.target.value;});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='room-form')return;
+  e.preventDefault();
+  const input=$('lobby-input'),text=input.value.trim();
+  if(!text)return;
+  net.broadcast('chat',{text});lobbyLine('You',text);
+  input.value=net.draft='';input.focus();
+});
 function chatLine(name,text){
   const line=document.createElement('p');
   line.textContent=name+' · '+text;
