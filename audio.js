@@ -20,16 +20,19 @@ const defaultSettings = {
   brightness: 100,
   track: 'auto',
 };
+// Reuse preferences and workshop maps. Old campaign states and replays use different rules.
+const storageKey = key =>
+  (['settings', 'nickname', 'difficulty', 'skirmish', 'layouts'].includes(key) ? 'riftline.2.' : 'riftkingdom.1.') + key;
 function recall(key, fallback) {
   try {
-    return JSON.parse(localStorage.getItem('riftline.2.' + key)) ?? fallback;
+    return JSON.parse(localStorage.getItem(storageKey(key))) ?? fallback;
   } catch {
     return fallback;
   }
 }
 function remember(key, value) {
   try {
-    localStorage.setItem('riftline.2.' + key, JSON.stringify(value));
+    localStorage.setItem(storageKey(key), JSON.stringify(value));
     return true;
   } catch {
     return false;
@@ -43,6 +46,7 @@ const audio = {
   beat: 0,
   track: -1,
   combat: 0,
+  intensity: 0,
   throttle: {},
   unlock() {
     if (!settings.sound) return;
@@ -58,15 +62,12 @@ const audio = {
         this.ambient.connect(compressor);
         this.fx = c.createGain();
         this.bus = c.createGain();
+        this.bus.gain.value = settings.music / 100;
         this.fx.connect(compressor);
         this.bus.connect(compressor);
-        const echo = c.createDelay(1),
-          returnLevel = c.createGain();
-        echo.delayTime.value = 0.33;
-        returnLevel.gain.value = 0.22;
-        this.bus.connect(echo);
-        echo.connect(returnLevel);
-        returnLevel.connect(compressor);
+        this.echoReturn = c.createGain();
+        this.echoReturn.gain.value = 0.19;
+        this.echoReturn.connect(this.bus);
         this.hiss = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
         const samples = this.hiss.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -156,7 +157,9 @@ const audio = {
   note(shape, hz, end, duration, level, when = 0, cutoff = 0, attack = 0.006, music = false, pan = 0) {
     const c = this.ctx,
       at = c.currentTime + Math.max(0, when),
-      noise = shape === 'noise';
+      noise = shape === 'noise',
+      struck = shape === 'qin' || shape === 'jade' || shape === 'gu',
+      solo = shape === 'dizi' || shape === 'bow';
     const src = noise ? c.createBufferSource() : c.createOscillator(),
       gain = c.createGain();
     if (noise) {
@@ -166,20 +169,32 @@ const audio = {
       if (this.waves[shape]) src.setPeriodicWave(this.waves[shape]);
       else src.type = shape;
       src.frequency.setValueAtTime(hz, at);
-      src.frequency.exponentialRampToValueAtTime(Math.max(end, 8), at + duration);
+      const bend = shape === 'gu' ? 0.055 : solo || struck ? Math.min(0.13, duration * 0.35) : duration;
+      src.frequency.exponentialRampToValueAtTime(Math.max(end, 8), at + bend);
+      if (solo && duration > 0.3) {
+        // Vibrato enters after the slide. Schedule it directly on the oscillator.
+        let cents = shape === 'bow' ? 14 : 7;
+        src.detune.setValueAtTime(0, at + 0.16);
+        for (let t = 0.2; t < duration; t += 0.09) {
+          src.detune.linearRampToValueAtTime(cents, at + t);
+          cents *= -1;
+        }
+      }
     }
     let node = src;
     if (cutoff) {
       const filter = c.createBiquadFilter();
       filter.type = noise ? 'bandpass' : 'lowpass';
-      filter.frequency.value = cutoff;
+      filter.frequency.setValueAtTime(cutoff, at);
+      if (struck) filter.frequency.exponentialRampToValueAtTime(Math.min(cutoff, 2.4 * end), at + duration * 0.42);
       filter.Q.value = noise ? 0.7 : 1;
       node.connect(filter);
       node = filter;
     }
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level), at + attack);
-    if (this.waves[shape] || music === 'ambient')
+    if (struck) gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.29 * level), at + duration * 0.25);
+    else if (this.waves[shape] || music === 'ambient')
       gain.gain.linearRampToValueAtTime(0.69 * level, at + attack + (duration - attack) * 0.54);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + duration + 0.01);
     node.connect(gain);
@@ -190,7 +205,7 @@ const audio = {
       node.connect(p);
       node = p;
     }
-    node.connect(music === 'ambient' ? this.ambient : music ? this.bus : this.fx);
+    node.connect(music === 'ambient' ? this.ambient : music ? this.phrase : this.fx);
     if (noise) src.start(at, Math.random() * this.hiss.duration);
     else src.start(at);
     src.stop(at + duration + 0.04);
@@ -199,24 +214,29 @@ const audio = {
     if (!this.ctx || !settings.sound || !settings.effects) return;
     const t = this.ctx.currentTime;
     if ((this.throttle[key] || 0) > t) return;
-    this.throttle[key] = t + ({ fire: 0.055, heavy: 0.08, impact: 0.07, explode: 0.09, hover: 0.05 }[key] || 0.04);
+    this.throttle[key] =
+      t + ({ fire: 0.055, heavy: 0.08, impact: 0.07, explode: 0.09, hover: 0.05, deposit: 0.4 }[key] || 0.04);
     const pitch = 0.9 + Math.random() * 0.2;
     const tone = (a, b, d, v, off = 0, wave = 'sine', cut = 0) =>
       this.note(wave, a * pitch, b * pitch, d, v * intensity, off, cut, 0.004, false, pan);
     const noise = (f, d, v, off = 0) => tone(1, 1, d, v, off, 'noise', f);
+    const chime = (note, duration, level, offset = 0, shape = 'jade') => {
+      const f = frequency(note);
+      this.note(shape, f, f, duration, level * intensity, offset, 2750, 0.004, false, pan);
+    };
     switch (key) {
       case 'hover':
-        tone(1170, 940, 0.058, 0.035);
-        noise(3600, 0.038, 0.05);
+        chime(81, 0.105, 0.028);
+        noise(3100, 0.041, 0.038);
         break;
       case 'click':
-        noise(2450, 0.094, 0.2);
-        tone(510, 1290, 0.1, 0.065);
-        tone(164, 73, 0.2, 0.17);
+        noise(1950, 0.071, 0.14);
+        chime(74, 0.21, 0.08);
+        tone(175, 89, 0.13, 0.12);
         break;
       case 'back':
-        tone(660, 240, 0.17, 0.095);
-        noise(1500, 0.13, 0.065);
+        chime(69, 0.14, 0.055);
+        chime(62, 0.22, 0.075, 0.06, 'qin');
         break;
       case 'select':
         tone(670, 750, 0.08, 0.046);
@@ -270,11 +290,23 @@ const audio = {
         break;
       }
       case 'built':
+        tone(145, 57, 0.4, 0.17);
+        noise(640, 0.22, 0.11);
+        chime(50, 0.68, 0.092, 0.026, 'qin');
+        chime(57, 0.64, 0.073, 0.095, 'qin');
+        chime(74, 0.83, 0.044, 0.19);
+        break;
       case 'promote':
+        chime(69, 0.33, 0.071);
+        chime(74, 0.56, 0.068, 0.08);
+        break;
       case 'capture':
+        for (const [i, pitch] of [55, 62, 69, 74].entries()) chime(pitch, 0.81, 0.065, 0.066 * i, 'qin');
+        break;
       case 'deposit':
-        for (const [i, f] of [523, 659, 784].entries())
-          tone(f, f, 0.25, key === 'deposit' ? 0.028 : 0.075, 0.058 * i, 'triangle');
+        noise(1820, 0.086, 0.045);
+        chime(62, 0.29, 0.033, 0, 'qin');
+        chime(69, 0.44, 0.024, 0.068);
         break;
       case 'scan':
       case 'field':
@@ -298,11 +330,11 @@ const audio = {
         break;
       case 'victory':
       case 'defeat': {
-        const chord = key === 'victory' ? [38, 45, 54, 57, 62, 69] : [36, 43, 51, 48, 39, 36];
-        chord.forEach((n, i) => {
-          const f = 440 * 2 ** ((n - 69) / 12);
-          tone(f, f, 2.4, 0.15, 0.16 * i, 'triangle');
-        });
+        const won = key === 'victory';
+        const cadence = won ? [50, 57, 62, 69, 67, 66, 74] : [62, 57, 53, 50, 45, 38];
+        tone(135, 44, 1.43, 0.23);
+        cadence.forEach((p, i) => chime(p, 1.95, 0.117, (won ? 0.17 : 0.32) * i, 'qin'));
+        chime(won ? 74 : 50, 2.6, 0.064, won ? 1.02 : 1.6);
         break;
       }
     }
@@ -312,16 +344,28 @@ const audio = {
     if (!this.ctx || !settings.sound || this.ctx.state !== 'running') return;
     if (game && settings.ambience && (playing() || intro)) sceneSound(this, game, view);
     if (!settings.music) return;
-    if (game?.story.kind === 'raid' && game.story.phase > 0) track = 3;
-    if (settings.track !== 'auto') track = +settings.track;
+    if (!game || game.result) this.combat = 0;
+    if (game?.result || (!game && ['campaign', 'skirmish', 'host', 'armies', 'lobby', 'workshop'].includes(screenPage)))
+      track = 4;
+    else if (game?.story.kind === 'raid' && game.story.phase > 0) track = 3;
+    if (settings.track !== 'auto' && score[+settings.track]) track = +settings.track;
     const now = this.ctx.currentTime;
-    if (this.track !== track) {
-      this.track = track;
-      this.beat = 0;
-      this.next = now + 0.05;
-    }
     const song = score[track],
       beat = 15 / song.bpm;
+    if (this.track !== track) {
+      // Crossfade ringing notes without interrupting field sounds or the radio.
+      this.phrase?.gain.setTargetAtTime(0, now, 0.14);
+      this.phrase = this.ctx.createGain();
+      this.phrase.connect(this.bus);
+      const echo = this.ctx.createDelay(1);
+      echo.delayTime.value = beat * 3;
+      this.phrase.connect(echo);
+      echo.connect(this.echoReturn);
+      this.track = track;
+      this.beat = 0;
+      this.intensity = 0;
+      this.next = now + (game?.result ? 2.4 : 0.05);
+    }
     if (this.next < now - 0.15) this.next = now;
     while (this.next < now + 0.18) {
       playPhrase(this, song, this.beat++, this.next - now, beat);

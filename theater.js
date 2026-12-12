@@ -1,10 +1,13 @@
 'use strict';
 
 function setupOperation(opts, mission) {
+  const fleet = opts.mission >= 4;
   Object.assign(opts, {
-    commander: mission.voice % 3,
+    commander: fleet ? mission.voice % 3 : 0,
+    names: [cast[0][0], mission.enemy, cast[fleet ? 3 : 2][0], mission.enemy],
+    leaders: { 2: fleet ? 0 : 2 },
     map: mission.map,
-    side: opts.mission >= 4 ? 1 : 0,
+    side: fleet ? 1 : 0,
     mode: 'conquest',
     format: ['collapse', 'countdown'].includes(mission.kind) ? 'teams' : 'duel',
     start: 'base',
@@ -204,10 +207,15 @@ function prepareMission(g) {
   };
   switch (s.kind) {
     case 'capture': {
+      const bridge = sites('bridge')[0];
+      bridge.broken = true;
+      bridge.hp = 1;
+      s.bridge = bridge.id;
       s.targets = [sites('uplink')[0].id];
       s.engineer = own('engineer')[0].id;
       s.held = 0;
-      enemy.ai.attack = 148;
+      // Give the player time to repair the bridge before rival engineers arrive.
+      enemy.ai.capture = enemy.ai.attack = 148;
       enemy.ai.plan = 52;
       enemy.ai.train = 45;
       reinforce(g, 1, ['ranger', 'ranger', 'ranger', 'skimmer'], worldPoint([900, 316]));
@@ -229,10 +237,10 @@ function prepareMission(g) {
       s.hold = false;
       s.release = 12;
       s.wave = 0;
-      s.depot = station(g, 0, 'depot', s.path.at(-1), { immune: true, title: 'Extraction depot' }).id;
+      s.depot = station(g, 0, 'depot', s.path.at(-1), { immune: true, title: 'District heat depot' }).id;
       const group = reinforce(g, 0, ['harvester', 'harvester', 'harvester'], worldPoint([217, 533]), null, {
         scripted: true,
-        title: 'Archive crawler',
+        title: 'Heat exchanger',
         max: 850,
         hp: 850,
         speed: 34,
@@ -272,9 +280,11 @@ function prepareMission(g) {
     }
     case 'countdown':
       s.deadline = 720;
+      s.decoy = sites('uplink')[2].id;
+      g.get(s.decoy).title = 'Empty City uplink';
       for (const id of [1, 3]) {
         const t = g.teams[id];
-        const spire = siteAt(g, t, 'nexus', -116, 138, { title: 'Resonance spire', protected: true });
+        const spire = siteAt(g, t, 'nexus', -116, 138, { title: 'Seizure spire', protected: true });
         s.targets.push(spire.id);
         siteAt(g, t, 'plant', -239, -97);
         siteAt(g, t, 'antiair', 185, 140);
@@ -289,7 +299,7 @@ function prepareMission(g) {
       enemy.ai.attack = 66;
       break;
     case 'theft': {
-      s.lab = hostile('lab', 216, 268, { protected: true, title: 'Meridian lab' }).id;
+      s.lab = hostile('lab', 216, 268, { protected: true, title: 'Records lab' }).id;
       s.targets = [s.lab];
       friendly('relay', 62, -174);
       friendly('spy', 215, 93);
@@ -302,6 +312,7 @@ function prepareMission(g) {
       help();
       s.maxWaves = 6;
       s.nextWave = 43;
+      s.thaw = 0;
       s.targets = [Object.assign(own('hangar')[0], { title: 'Evacuation hangar', protected: true }).id];
       friendly('antiair', 198, 151);
       friendly('fighter', 69, 203);
@@ -311,6 +322,7 @@ function prepareMission(g) {
     case 'collapse':
       s.targets = sites('uplink').map(u => u.id);
       s.vent = worldPoint([769, 485]);
+      s.keys = 0;
       help();
       friendly('dropship', 85, 226);
       friendly('engineer', 123, 83);
@@ -407,7 +419,7 @@ function driveConvoy(g, u, dt) {
     u.immune = true;
     u.inside = s.depot;
     s.arrived++;
-    g.message(0, 'objective', 'Archive delivered · ' + s.arrived + ' / 3', u);
+    g.message(0, 'objective', 'Heat exchangers delivered · ' + s.arrived + ' / 3', u);
   }
 }
 function convoyTick(g) {
@@ -415,11 +427,11 @@ function convoyTick(g) {
     units = s.targets.map(id => g.get(id)).filter(Boolean);
   const convoy = units.filter(u => !u.arrived);
   if (units.length < 2) {
-    g.finish(1, 'Too much of the archive was lost.');
+    g.finish(1, 'Too few exchangers survived to heat Beichen.');
     return;
   }
   if (s.arrived >= 2 && s.arrived === units.length) {
-    g.finish(0, 'The archive reached the depot.');
+    g.finish(0, 'The miners have restored district heating.');
     return;
   }
   const lead = convoy.sort((a, b) => b.x - a.x)[0];
@@ -447,6 +459,7 @@ function waveTick(g) {
   }
   const living = g.list(1).filter(isFighter);
   if (s.wave >= s.maxWaves && !living.length) {
+    if (s.thaw < 45) return;
     g.finish(0, s.kind === 'defense' ? 'Every flight cleared the ice.' : 'All ten waves repelled.');
     return;
   }
@@ -494,6 +507,11 @@ function defeatArmy(g, t) {
     t.home
   );
 }
+function gridIssue(t, plants) {
+  const count = t.ready.plant || 0;
+  if (count < plants) return 'Build Power Plants · ' + count + ' / ' + plants;
+  if (!t.online) return 'Restore grid power';
+}
 function tickObjective(g) {
   const s = g.story,
     player = g.teams[0];
@@ -530,7 +548,8 @@ function tickObjective(g) {
     const owned = s.targets.filter(id => g.allied(0, g.get(id)?.team)).length;
     switch (s.kind) {
       case 'capture':
-        if (owned) {
+        if (!owned) s.held = 0;
+        else if (!g.get(s.bridge)?.broken && !gridIssue(player, 2)) {
           if (!s.held) missionUpdate(g);
           s.held += 0.5;
           if ([8, 31, 54].includes(s.held)) {
@@ -539,39 +558,54 @@ function tickObjective(g) {
             if (s.held > 30) roster.push('strider');
             reinforce(g, 1, roster, worldPoint([1110, 255]), u);
           }
-          if (s.held >= 75) g.finish(0, 'The bridge relay is secure.');
-        } else s.held = 0;
+          if (s.held >= 75) g.finish(0, 'Water is flowing to the terraces of Yunxi.');
+        }
         break;
       case 'landing':
         if (!s.ports.some(id => g.get(id))) {
           missionUpdate(g);
-          if (owned) g.finish(0, 'Blockade lifted. The cable is online.');
+          if (owned) g.finish(0, 'Canglan’s island councils control the locks again.');
         }
         break;
       case 'countdown':
+        if (s.decoy && g.allied(0, g.get(s.decoy)?.team)) {
+          for (const t of g.teams) if (g.hostile(0, t.id)) t.blackout = g.time + 90;
+          g.message(0, 'objective', 'Empty City · Enemy grids offline for 90s', g.get(s.decoy));
+          s.decoy = null;
+        }
         if (s.targets.some(id => !g.get(id))) missionUpdate(g);
-        if (s.targets.every(id => !g.get(id))) g.finish(0, 'Both resonance spires are offline.');
-        else if (g.time >= s.deadline) g.finish(1, 'The Meridian array reached critical output.');
+        if (s.targets.every(id => !g.get(id))) g.finish(0, 'The city kept its deed. Meridian’s fleet has defected.');
+        else if (g.time >= s.deadline) g.finish(1, 'The spires transferred Tianjin Gate to Meridian.');
         break;
       case 'economy':
         if (player.mined >= 3000) missionUpdate(g);
-        if (player.mined >= 6000 && owned) g.finish(0, 'The outbound convoy is fueled.');
+        if (player.mined >= 6000 && owned && player.ready.refinery >= 2)
+          g.finish(0, 'The miners have taken the wells back from Qiao.');
         break;
       case 'theft':
-        if (!s.theft && !g.get(s.lab)) g.finish(1, 'The laboratory was destroyed before the theft.');
+        if (!s.theft && !g.get(s.lab)) g.finish(1, 'The laboratory fell with the original records inside.');
         else if (s.theft) {
           const courier = g.get(s.courier);
-          if (!courier) g.finish(1, 'The memory core was lost.');
+          if (!courier) g.finish(1, 'The courier was lost with the ration orders.');
           else if (!courier.inside && g.list(0, 'hq').some(u => near(courier, u, 170)))
-            g.finish(0, 'Memory core extracted.');
+            g.finish(0, 'The council has the original orders bearing Qiao’s seal.');
         }
         break;
       case 'defense':
+        if (s.thaw < 45 && !gridIssue(player, 3)) {
+          s.thaw += 0.5;
+          if (s.thaw === 45) g.message(0, 'objective', 'Runway clear · Flights departing', g.get(s.targets[0]));
+        }
         waveTick(g);
         break;
       case 'collapse':
         if (owned === 2) missionUpdate(g);
-        if (s.collapsed) g.finish(0, 'The last echo fell silent.');
+        // The uplinks authorize Sunfall. The local relays can then work independently.
+        if (s.collapsed && player.online && player.ready.relay >= 2) {
+          if (!s.keys) g.message(0, 'objective', 'Seal broken · Keep two local Relays online', player.home);
+          s.keys = (s.keys || 0) + 0.5;
+          if (s.keys >= 30) g.finish(0, 'Every settlement now holds its own key to the Jade Mandate.');
+        }
         break;
     }
     return;
@@ -609,11 +643,16 @@ function objective(g, team = 0) {
   const name = g.mission?.name || rulesets[g.options.mode][0];
   const summary = (label, target = focus, marks = [target]) => ({ name, label, target, marks: marks.filter(Boolean) });
   switch (s.kind) {
-    case 'capture':
-      return summary(s.held ? 'Hold uplink · ' + timing(Math.ceil(75 - s.held)) : 'Capture the bridge uplink');
+    case 'capture': {
+      const bridge = g.get(s.bridge),
+        issue = gridIssue(t, 2);
+      if (issue) return summary(issue, t.home);
+      if (bridge?.broken) return summary('Repair north bridge · Engineer', bridge);
+      return summary(s.held ? 'Fill reservoirs · ' + timing(Math.ceil(75 - s.held)) : 'Capture the bridge uplink');
+    }
     case 'convoy': {
       const lead = sites.filter(u => !u.arrived).sort((a, b) => b.x - a.x)[0];
-      return summary('Archive delivered · ' + s.arrived + ' / 3', lead || g.get(s.depot), [g.get(s.depot), lead]);
+      return summary('Heat exchangers · ' + s.arrived + ' / 3', lead || g.get(s.depot), [g.get(s.depot), lead]);
     }
     case 'landing': {
       const ports = s.ports.map(id => g.get(id)).filter(Boolean);
@@ -621,24 +660,30 @@ function objective(g, team = 0) {
         ? summary('Destroy shipyards · ' + (2 - ports.length) + ' / 2', ports[0], ports)
         : summary('Capture eastern uplink');
     }
-    case 'countdown':
-      return summary('Spires left · ' + sites.length + '   /   ' + timing(Math.ceil(s.deadline - g.time)), goal, sites);
-    case 'economy':
-      return summary(
-        'Mine ' +
-          Math.min(6000, Math.floor(t.mined)) +
-          ' / 6,000 · ' +
-          (sites.some(u => u.team === 0) ? 'Pump held' : 'Capture pump'),
-        goal,
-        sites
-      );
+    case 'countdown': {
+      const timer = timing(Math.ceil(s.deadline - g.time));
+      return summary('Spires left · ' + sites.length + '   /   ' + timer, goal, [...sites, g.get(s.decoy)]);
+    }
+    case 'economy': {
+      const count = t.ready.refinery || 0;
+      if (count < 2) return summary('Build Refineries · ' + count + ' / 2', t.home);
+      const pump = sites.some(u => u.team === 0) ? 'Pump held' : 'Capture pump';
+      const mined = Math.min(6000, Math.floor(t.mined)).toLocaleString('en-US');
+      return summary('Mine ' + mined + ' / 6,000 · ' + pump, goal, sites);
+    }
     case 'theft':
       return s.theft
         ? summary('Return courier to HQ', g.get(s.courier), [g.get(s.courier), g.list(team, 'hq')[0]])
-        : summary('Infiltrate Meridian lab');
+        : summary('Infiltrate the records lab');
     case 'defense':
     case 'survival': {
       const left = g.list(1).length;
+      if (s.thaw < 45) {
+        const heat = gridIssue(t, 3) || 'Thaw runway · ' + timing(Math.ceil(45 - s.thaw));
+        const next =
+          s.wave < s.maxWaves ? ' · Wave ' + (s.wave + 1) + ' in ' + timing(Math.ceil(s.nextWave - g.time)) : '';
+        return summary(heat + next, sites[0]);
+      }
       return summary(
         s.wave < s.maxWaves
           ? 'Wave ' + (s.wave + 1) + ' / ' + s.maxWaves + ' in ' + timing(Math.ceil(s.nextWave - g.time))
@@ -649,10 +694,19 @@ function objective(g, team = 0) {
     case 'collapse': {
       const pulse = g.hazards.find(h => h.linked);
       if (pulse) return summary('Sunfall linked · ' + timing(Math.ceil(pulse.until - g.time)), s.vent);
+      if (s.collapsed) {
+        if (!t.online) return summary('Restore grid power', t.home);
+        if ((t.ready.relay || 0) < 2) return summary('Build two Relays for handover', t.home);
+        return summary('Transmit keys · ' + timing(Math.ceil(30 - (s.keys || 0))), t.home, g.active(team, 'relay'));
+      }
       const n = sites.filter(u => g.allied(0, u.team)).length;
-      return n === 2
-        ? summary(t.ready.nexus ? 'Cast Sunfall into crater' : 'Build a Nexus for Sunfall', s.vent)
-        : summary('Secure rim uplinks · ' + n + ' / 2', goal, sites);
+      if (n < 2) return summary('Secure rim uplinks · ' + n + ' / 2', goal, sites);
+      if (!t.online) return summary('Restore grid power', t.home);
+      if (!t.ready.relay && !t.ready.nexus && !t.ready.lab) return summary('Build a Relay for the Lab', t.home);
+      if (!t.ready.lab && !t.ready.nexus) return summary('Build a Lab for the Nexus', t.home);
+      if (!t.ready.nexus) return summary('Build a Nexus for Sunfall', t.home);
+      const charge = Math.ceil(powers.strike.cooldown - (t.powers.strike || 0));
+      return summary(charge ? 'Charge Sunfall · ' + timing(charge) : 'Cast Sunfall into crater', s.vent);
     }
     case 'control':
       return summary(

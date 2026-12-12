@@ -2,20 +2,16 @@
 
 // Index is the corresponding enamel insignia in the art sheet.
 const commendations = [
-  ['Long Signal', 'Finish the Aster campaign.', () => [0, 1, 2, 3].every(i => profile.completed[i])],
-  ['Debt of Fire', 'Finish the Ember campaign.', () => [4, 5, 6, 7].every(i => profile.completed[i])],
-  [
-    'Every Last Voice',
-    'Complete all eight bonus objectives.',
-    () => missions.every((m, i) => profile.completed[i]?.bonus),
-  ],
+  ['River Oath', 'Complete Act I of The Jade Mandate.', () => [0, 1, 2, 3].every(i => profile.completed[i])],
+  ['Broken Seal', 'Complete Act II of The Jade Mandate.', () => [4, 5, 6, 7].every(i => profile.completed[i])],
+  ['Eight Stars', 'Complete all eight bonus objectives.', () => missions.every((m, i) => profile.completed[i]?.bonus)],
   ['Pathfinder', 'Finish field training.', () => game.options.training],
   ['First Light', 'Win a battle outside training.', () => !game.options.training],
   ['Conduit', 'Win a Grid control match.', () => game.story.kind === 'control'],
   ['Unbroken', 'Repel all ten Last stand waves.', () => game.story.kind === 'survival'],
   ['Six Voices', 'Win with each of the six commanders.', () => cast.every((c, id) => profile.leaders[id])],
-  ['Crownfall', 'Defeat the Hollow Crown.', () => game.story.kind === 'raid' && !game.story.water],
-  ['Still Waters', 'Defeat the Tidemother.', () => game.story.kind === 'raid' && game.story.water],
+  ['Broken Appetite', 'Defeat Taotie.', () => game.story.kind === 'raid' && !game.story.water],
+  ['Still Waters', 'Defeat Xuanwu.', () => game.story.kind === 'raid' && game.story.water],
   [
     'Common Cause',
     'Win alongside a human ally.',

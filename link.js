@@ -205,7 +205,7 @@ const net = {
         toast('Use the LAN edition in this browser.');
         return;
       }
-      this.port = new BroadcastChannel('riftline-2-' + code);
+      this.port = new BroadcastChannel('rift-kingdom-' + gameOptions.rulesVersion + '-' + code);
       this.port.onmessage = e => this.receive(e.data);
       opened();
     } else {
@@ -608,7 +608,7 @@ function lobbyScreen() {
       <p>${rulesets[o.mode][1]}</p>
       ${colorPicker(me)}
       <small>Your faction</small>
-      <div style="--team:${factions[me.side].color}">${segments('roomSide', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, me.side, 'faction-switch')}</div>
+      <div style="--team:${factions[me.side].color}">${segments('roomSide', { 0: teamMark(0) + factions[0].short, 1: teamMark(1) + factions[1].short }, me.side, 'faction-switch')}</div>
       ${commanderPicker(me.side, me.commander, 'roomCommander')}</section>
   </div>`;
 }

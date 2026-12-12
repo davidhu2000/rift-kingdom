@@ -415,7 +415,7 @@ function updatePowers(force) {
     b.querySelector('span').textContent = !t.online
       ? 'OFF'
       : left > 0
-        ? timing(Math.ceil(left / (k === 'scan' && t.commander === 0 ? 1.5 : 1)))
+        ? timing(Math.ceil(left / (k === 'scan' && t.commander === 1 ? 1.5 : 1)))
         : '';
     b.style.setProperty('--charge', (1 - left / powers[k].cooldown) * 100 + '%');
   }
@@ -680,7 +680,7 @@ function initFieldReport() {
   const roster = watching ? game.teams : game.story.targets;
   panel.innerHTML =
     '<small>' +
-    (watching ? 'Battle overview' : 'Archive convoy') +
+    (watching ? 'Battle overview' : 'Heating convoy') +
     '</small>' +
     roster
       .map((item, i) => {
@@ -811,7 +811,7 @@ function guideLesson(task) {
     box.dataset.step = task.text;
     box.innerHTML =
       figure('cast 1', 105) +
-      '<div><small>Toma Chen · Instructor</small><p>' +
+      '<div><small>Lin Yue · Instructor</small><p>' +
       escapeText(task.text) +
       '</p>' +
       '<button>' +

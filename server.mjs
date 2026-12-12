@@ -108,7 +108,7 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, process.env.HOST || '0.0.0.0', () => {
-  console.log('Riftline is ready. Use only on a trusted local network. Press Ctrl+C to stop.');
+  console.log('Rift Kingdom is ready. Use only on a trusted local network. Press Ctrl+C to stop.');
   console.log('On this computer    http://127.0.0.1:' + port);
   if (!process.env.HOST)
     for (const address of network) console.log('On other devices    http://' + address.address + ':' + port);

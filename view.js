@@ -699,8 +699,10 @@ class Battlefield {
         }
       }
       if (u.type === 'hq' || u.type === 'relay' || u.type === 'hangar') {
-        const x = b.x + b.w * (u.type === 'hq' ? 0.75 : 0.72),
-          y = b.y + b.h * (u.type === 'hq' ? 0.11 : 0.28);
+        const [dx, dy] =
+          u.type === 'hq' ? (u.side ? [0.55, 0.02] : [0.7, 0.03]) : u.type === 'relay' ? [0.85, 0.21] : [0.32, 0.03];
+        const x = b.x + b.w * dx,
+          y = b.y + b.h * dy;
         if (Math.sin(t * 4 + u.id) > 0.12) {
           light(ctx, x, y, 7, '#ff4316');
           oval(ctx, x, y, 1.65, 1.65, '#fff4bf');
@@ -807,8 +809,8 @@ class Battlefield {
       ctx.restore();
       return;
     }
-    const px = u.x + (water ? -0.026 : -0.12) * b.w * (u.facing === 1 ? -1 : 1),
-      py = b.y + b.h * (water ? 0.31 : 0.51);
+    const px = u.x + (water ? 0.04 : 0.05) * b.w * (u.facing === 1 ? -1 : 1),
+      py = b.y + b.h * (water ? 0.16 : 0.21);
     light(ctx, px, py, 46 + Math.sin(t * 6) * 7, color, 0.88);
     const mid = b.y + b.h * 0.51;
     if (u.immune) {
