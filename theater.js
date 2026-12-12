@@ -1,445 +1,672 @@
 'use strict';
 
-function setupOperation(opts,mission){
-  Object.assign(opts,{
-    commander:mission.voice%3,
-    map:mission.map,side:opts.mission>=4?1:0,mode:'conquest',format:['collapse','countdown'].includes(mission.kind)?'teams':'duel',
-    start:'base',credits:[3500,0,6200,7400,3200,4000,6800,8200][opts.mission],fog:true,crates:true,superpowers:true,
+function setupOperation(opts, mission) {
+  Object.assign(opts, {
+    commander: mission.voice % 3,
+    map: mission.map,
+    side: opts.mission >= 4 ? 1 : 0,
+    mode: 'conquest',
+    format: ['collapse', 'countdown'].includes(mission.kind) ? 'teams' : 'duel',
+    start: 'base',
+    credits: [3500, 0, 6200, 7400, 3200, 4000, 6800, 8200][opts.mission],
+    fog: true,
+    crates: true,
+    superpowers: true,
   });
 }
-function openSpot(g,type,goal,radius=420,domain='land'){
-  const d=types[type],size=d.width*(d.building?0.42:0.27);
-  const clear=(p)=>{
-    if(!g.nav.free(p.x,p.y,domain))return false;
-    if(d.building&&type!=='dock'){
-      for(let j=0;j<8;j++){
-        if(g.nav.terrain[indexAt(p.x+simCos(j*Math.PI/4)*size,p.y+simSin(j*Math.PI/4)*size*0.72)])return false;
+function openSpot(g, type, goal, radius = 420, domain = 'land') {
+  const d = types[type],
+    size = d.width * (d.building ? 0.42 : 0.27);
+  const clear = p => {
+    if (!g.nav.free(p.x, p.y, domain)) return false;
+    if (d.building && type !== 'dock') {
+      for (let j = 0; j < 8; j++) {
+        if (
+          g.nav.terrain[indexAt(p.x + simCos((j * Math.PI) / 4) * size, p.y + simSin((j * Math.PI) / 4) * size * 0.72)]
+        )
+          return false;
       }
     }
-    if(type==='dock'&&g.nav.nearest(p.x,p.y,'land',9)<0)return false;
-    return ![...g.ore,...g.actors].some(u=>u.type!=='bridge'&&!u.inside&&length2D(u.x-p.x,(u.y-p.y)*1.24)<size+u.radius+(d.building?17:5));
+    if (type === 'dock' && g.nav.nearest(p.x, p.y, 'land', 9) < 0) return false;
+    return ![...g.ore, ...g.actors].some(
+      u =>
+        u.type !== 'bridge' &&
+        !u.inside &&
+        length2D(u.x - p.x, (u.y - p.y) * 1.24) < size + u.radius + (d.building ? 17 : 5)
+    );
   };
-  for(let i=0;i<1+(radius/14)**2;i++){
-    const r=14*Math.sqrt(i),a=i*2.39996;
-    const p={x:goal.x+simCos(a)*r,y:goal.y+simSin(a)*r};
-    if(clear(p))return p;
+  for (let i = 0; i < 1 + (radius / 14) ** 2; i++) {
+    const r = 14 * Math.sqrt(i),
+      a = i * 2.39996;
+    const p = { x: goal.x + simCos(a) * r, y: goal.y + simSin(a) * r };
+    if (clear(p)) return p;
   }
   return null;
 }
-function station(g,team,type,pos,params={}){
-  const domain=type==='dock'?'sea':unitDomain(type,g.teams[team]?.side);
-  let p=openSpot(g,type,pos,type==='dock'?685:415,domain);
-  if(!p&&types[type].raid)p=openSpot(g,type,pos,1210,domain);
-  if(!p&&g.frame>0&&!types[type].building){
+function station(g, team, type, pos, params = {}) {
+  const domain = type === 'dock' ? 'sea' : unitDomain(type, g.teams[team]?.side);
+  let p = openSpot(g, type, pos, type === 'dock' ? 685 : 415, domain);
+  if (!p && types[type].raid) p = openSpot(g, type, pos, 1210, domain);
+  if (!p && g.frame > 0 && !types[type].building) {
     // Keep reinforcements arriving even when the intended zone is fenced off.
-    const cell=g.nav.nearest(pos.x,pos.y,domain);
-    if(cell>=0)p=centerOf(cell);
+    const cell = g.nav.nearest(pos.x, pos.y, domain);
+    if (cell >= 0) p = centerOf(cell);
   }
-  if(!p)throw new Error('No free site for '+type+' on '+g.map);
-  return Object.assign(g.create(team,type,p.x,p.y),params);
+  if (!p) throw new Error('No free site for ' + type + ' on ' + g.map);
+  return Object.assign(g.create(team, type, p.x, p.y), params);
 }
-function reinforce(g,team,roster,at,objective=null,params={}){
-  const units=[];
-  for(const type of roster){
-    const u=station(g,team,type,at,params);
+function reinforce(g, team, roster, at, objective = null, params = {}) {
+  const units = [];
+  for (const type of roster) {
+    const u = station(g, team, type, at, params);
     units.push(u);
-    if(objective)giveOrder(g,[u],'attackMove',objective);
+    if (objective) giveOrder(g, [u], 'attackMove', objective);
   }
   return units;
 }
-function siteAt(g,t,type,x,y,params={}){
-  const home=t.home,m=home.x<WIDTH/2?1:-1,n=home.y<HEIGHT/2?1:-1;
-  return station(g,t.id,type,{x:home.x+x*m,y:home.y+y*n},params);
+function siteAt(g, t, type, x, y, params = {}) {
+  const home = t.home,
+    m = home.x < WIDTH / 2 ? 1 : -1,
+    n = home.y < HEIGHT / 2 ? 1 : -1;
+  return station(g, t.id, type, { x: home.x + x * m, y: home.y + y * n }, params);
 }
-function deployBase(g,t){
-  const {options:o}=g;
-  const bare=o.start==='outpost',large=o.start==='fortress';
-  const hq=siteAt(g,t,'hq',0,0);
-  t.home=point(hq);
-  if(!bare){
-    siteAt(g,t,'plant',-148,-70);
-    siteAt(g,t,'barracks',144,-83);
-    const seam=closest(hq,g.ore);
-    const angle=simAngle(seam.y-hq.y,seam.x-hq.x);
-    const refinery=siteAt(g,t,'refinery',-137,91);
-    const harvester=station(g,t.id,'harvester',{x:refinery.x+simCos(angle)*80,y:refinery.y+simSin(angle)*69});
-    harvester.deposit=seam.id;
-    siteAt(g,t,'factory',55,138);
-    siteAt(g,t,'tower',265,39);
-    if(large){
-      siteAt(g,t,'plant',-180,68);
-      siteAt(g,t,'relay',-28,-140);
-      siteAt(g,t,'lab',139,244);
-      siteAt(g,t,'hangar',-57,255);
-      siteAt(g,t,'antiair',248,-118);
+function deployBase(g, t) {
+  const { options: o } = g;
+  const bare = o.start === 'outpost',
+    large = o.start === 'fortress';
+  const hq = siteAt(g, t, 'hq', 0, 0);
+  t.home = point(hq);
+  if (!bare) {
+    siteAt(g, t, 'plant', -148, -70);
+    siteAt(g, t, 'barracks', 144, -83);
+    const seam = closest(hq, g.ore);
+    const angle = simAngle(seam.y - hq.y, seam.x - hq.x);
+    const refinery = siteAt(g, t, 'refinery', -137, 91);
+    const harvester = station(g, t.id, 'harvester', {
+      x: refinery.x + simCos(angle) * 80,
+      y: refinery.y + simSin(angle) * 69,
+    });
+    harvester.deposit = seam.id;
+    siteAt(g, t, 'factory', 55, 138);
+    siteAt(g, t, 'tower', 265, 39);
+    if (large) {
+      siteAt(g, t, 'plant', -180, 68);
+      siteAt(g, t, 'relay', -28, -140);
+      siteAt(g, t, 'lab', 139, 244);
+      siteAt(g, t, 'hangar', -57, 255);
+      siteAt(g, t, 'antiair', 248, -118);
     }
   }
-  if(g.arena.islands&&!bare){
-    const across=g.arena.horizontal;
-    const port=siteAt(g,t,'dock',across?16:415,across?415:16);
-    station(g,t.id,'cutter',{x:port.x+(across?0:t.home.x<WIDTH/2?115:-115),y:port.y+(!across?0:t.home.y<HEIGHT/2?115:-115)});
-    siteAt(g,t,'carrier',223,-170);
-    if(!large)siteAt(g,t,'relay',-26,-150);
+  if (g.arena.islands && !bare) {
+    const across = g.arena.horizontal;
+    const port = siteAt(g, t, 'dock', across ? 16 : 415, across ? 415 : 16);
+    station(g, t.id, 'cutter', {
+      x: port.x + (across ? 0 : t.home.x < WIDTH / 2 ? 115 : -115),
+      y: port.y + (!across ? 0 : t.home.y < HEIGHT / 2 ? 115 : -115),
+    });
+    siteAt(g, t, 'carrier', 223, -170);
+    if (!large) siteAt(g, t, 'relay', -26, -150);
   }
-  for(const [kind,x,y] of [
-    ['engineer',98,34],['ranger',147,44],['ranger',171,17],['ranger',183,78],
-    ['skimmer',331,-144],['vanguard',228,-74],['vanguard',294,-43],['vanguard',361,-12],
-  ])if(!bare||kind!=='vanguard')siteAt(g,t,kind,x,y);
-  if(large){
-    siteAt(g,t,'strider',228,142);siteAt(g,t,'fighter',70,-210);siteAt(g,t,'wisp',180,181);
+  for (const [kind, x, y] of [
+    ['engineer', 98, 34],
+    ['ranger', 147, 44],
+    ['ranger', 171, 17],
+    ['ranger', 183, 78],
+    ['skimmer', 331, -144],
+    ['vanguard', 228, -74],
+    ['vanguard', 294, -43],
+    ['vanguard', 361, -12],
+  ])
+    if (!bare || kind !== 'vanguard') siteAt(g, t, kind, x, y);
+  if (large) {
+    siteAt(g, t, 'strider', 228, 142);
+    siteAt(g, t, 'fighter', 70, -210);
+    siteAt(g, t, 'wisp', 180, 181);
   }
 }
-function seedTheater(g){
-  const {options:o,arena}=g,kind=g.mission?.kind;
-  const shared=cooperative(o.mode),coop=shared&&o.format==='teams';
-  const spawns=landingPositions(o,arena).map(worldPoint);
-  const humans=o.humans||[0];
-  for(const [id,home] of spawns.entries()){
-    if(shared&&id===3)continue;
-    const alliance=o.format==='teams'?id%2:id;
-    const side=o.sides?.[id]??(id%2?1-o.side:o.side);
-    const t=newTeam(id,side,alliance,humans.includes(id),home,o);
-    if((shared||kind==='defense')&&id===1)t.raiders=true;
-    if(o.difficulty==='story'&&t.human)t.credits+=1200;
+function seedTheater(g) {
+  const { options: o, arena } = g,
+    kind = g.mission?.kind;
+  const shared = cooperative(o.mode),
+    coop = shared && o.format === 'teams';
+  const spawns = landingPositions(o, arena).map(worldPoint);
+  const humans = o.humans || [0];
+  for (const [id, home] of spawns.entries()) {
+    if (shared && id === 3) continue;
+    const alliance = o.format === 'teams' ? id % 2 : id;
+    const side = o.sides?.[id] ?? (id % 2 ? 1 - o.side : o.side);
+    const t = newTeam(id, side, alliance, humans.includes(id), home, o);
+    if ((shared || kind === 'defense') && id === 1) t.raiders = true;
+    if (o.difficulty === 'story' && t.human) t.credits += 1200;
     g.teams.push(t);
   }
-  g.story={kind:kind||o.mode,targets:[],wave:0,nextWave:45,updated:false};
-  g.ore=arena.deposits.map((p,i)=>({id:-1-i,...worldPoint(p),radius:47,stock:22400,total:22400}));
-  if(o.crates)g.crates=arena.crates.map((p,i)=>({...worldPoint(p),perk:i%3}));
-  for(const [index,p] of (arena.bridges||[]).entries()){
-    const u=g.create(-1,'bridge',p[0]*2,p[1]*2);
-    u.crossing=3+index;
+  g.story = { kind: kind || o.mode, targets: [], wave: 0, nextWave: 45, updated: false };
+  g.ore = arena.deposits.map((p, i) => ({ id: -1 - i, ...worldPoint(p), radius: 47, stock: 22400, total: 22400 }));
+  if (o.crates) g.crates = arena.crates.map((p, i) => ({ ...worldPoint(p), perk: i % 3 }));
+  for (const [index, p] of (arena.bridges || []).entries()) {
+    const u = g.create(-1, 'bridge', p[0] * 2, p[1] * 2);
+    u.crossing = 3 + index;
   }
-  for(const [key,type] of [['uplinks','uplink'],['pumps','pump'],['houses','house'],['depots','depot']]){
-    for(const coords of arena[key]||[]){
-      const p=worldPoint(coords);
-      if(type==='depot'&&spawns.some(h=>near(h,p,235)))continue;
-      if(kind==='convoy'||kind==='defense'&&type==='house')continue;
-      const u=station(g,-1,type,p);
-      if(type==='uplink'&&g.map==='sound'&&coords[0]===754)u.reef=true;
+  for (const [key, type] of [
+    ['uplinks', 'uplink'],
+    ['pumps', 'pump'],
+    ['houses', 'house'],
+    ['depots', 'depot'],
+  ]) {
+    for (const coords of arena[key] || []) {
+      const p = worldPoint(coords);
+      if (type === 'depot' && spawns.some(h => near(h, p, 235))) continue;
+      if (kind === 'convoy' || (kind === 'defense' && type === 'house')) continue;
+      const u = station(g, -1, type, p);
+      if (type === 'uplink' && g.map === 'sound' && coords[0] === 754) u.reef = true;
     }
   }
-  if(o.training)startLesson(g);
-  if(kind!=='convoy')for(const t of g.teams)if(!t.raiders)deployBase(g,t);
-  if(kind!=='convoy'&&!arena.custom)balanceSeams(g);
-  if(g.mission)prepareMission(g);
-  for(const crate of g.crates){
-    for(let i=0;i<200;i++){
-      const r=24*Math.sqrt(i),p={x:crate.x+simCos(i*2.4)*r,y:crate.y+simSin(i*2.4)*r};
-      if(g.nav.free(p.x,p.y)&&!g.actors.some(u=>near(u,p,u.radius+116))&&!g.ore.some(o=>near(o,p,106))){
-        Object.assign(crate,p);break;
+  if (o.training) startLesson(g);
+  if (kind !== 'convoy') for (const t of g.teams) if (!t.raiders) deployBase(g, t);
+  if (kind !== 'convoy' && !arena.custom) balanceSeams(g);
+  if (g.mission) prepareMission(g);
+  for (const crate of g.crates) {
+    for (let i = 0; i < 200; i++) {
+      const r = 24 * Math.sqrt(i),
+        p = { x: crate.x + simCos(i * 2.4) * r, y: crate.y + simSin(i * 2.4) * r };
+      if (
+        g.nav.free(p.x, p.y) &&
+        !g.actors.some(u => near(u, p, u.radius + 116)) &&
+        !g.ore.some(o => near(o, p, 106))
+      ) {
+        Object.assign(crate, p);
+        break;
       }
     }
   }
-  g.crateSites=g.crates.map(point);
-  if(o.mode==='raid')startRaid(g,coop);
-  if(o.mode==='survival'){
-    g.story.maxWaves=10;g.story.coop=coop;g.story.nextWave=46;
-    if(g.arena.islands)for(const t of g.teams)if(!t.raiders)siteAt(g,t,'antiair',175,156);
+  g.crateSites = g.crates.map(point);
+  if (o.mode === 'raid') startRaid(g, coop);
+  if (o.mode === 'survival') {
+    g.story.maxWaves = 10;
+    g.story.coop = coop;
+    g.story.nextWave = 46;
+    if (g.arena.islands) for (const t of g.teams) if (!t.raiders) siteAt(g, t, 'antiair', 175, 156);
   }
 }
 
-function prepareMission(g){
-  const s=g.story,player=g.teams[0],enemy=g.teams[1];
-  const own=(type)=>g.list(0,type),sites=type=>g.list(-1,type);
-  const friendly=(type,x,y,params)=>siteAt(g,player,type,x,y,params);
-  const hostile=(type,x,y,params)=>siteAt(g,enemy,type,x,y,params);
-  const help=()=>{friendly('plant',-242,80);friendly('relay',26,-156);friendly('hangar',-59,240);};
-  switch(s.kind){
-    case 'capture':{
-      s.targets=[sites('uplink')[0].id];
-      s.engineer=own('engineer')[0].id;s.held=0;
-      enemy.ai.attack=148;enemy.ai.plan=52;enemy.ai.train=45;
-      reinforce(g,1,['ranger','ranger','ranger','skimmer'],worldPoint([900,316]));
-      friendly('wisp',144,-157);
-      friendly('vanguard',207,-139);
+function prepareMission(g) {
+  const s = g.story,
+    player = g.teams[0],
+    enemy = g.teams[1];
+  const own = type => g.list(0, type),
+    sites = type => g.list(-1, type);
+  const friendly = (type, x, y, params) => siteAt(g, player, type, x, y, params);
+  const hostile = (type, x, y, params) => siteAt(g, enemy, type, x, y, params);
+  const help = () => {
+    friendly('plant', -242, 80);
+    friendly('relay', 26, -156);
+    friendly('hangar', -59, 240);
+  };
+  switch (s.kind) {
+    case 'capture': {
+      s.targets = [sites('uplink')[0].id];
+      s.engineer = own('engineer')[0].id;
+      s.held = 0;
+      enemy.ai.attack = 148;
+      enemy.ai.plan = 52;
+      enemy.ai.train = 45;
+      reinforce(g, 1, ['ranger', 'ranger', 'ranger', 'skimmer'], worldPoint([900, 316]));
+      friendly('wisp', 144, -157);
+      friendly('vanguard', 207, -139);
       break;
     }
-    case 'convoy':{
-      s.path=[[255,390],[431,341],[610,274],[818,275],[1028,325],[1160,455],[1320,562]].map(worldPoint);
-      s.arrived=0;s.hold=false;s.release=12;s.wave=0;
-      s.depot=station(g,0,'depot',s.path.at(-1),{immune:true,title:'Extraction depot'}).id;
-      const group=reinforce(g,0,['harvester','harvester','harvester'],worldPoint([217,533]),null,{scripted:true,title:'Archive crawler',max:850,hp:850,speed:34});
-      group.forEach((u,i)=>{u.pathIndex=0;u.leave=s.release+i*2.3;u.cargo=310;});
-      s.targets=group.map(u=>u.id);
-      reinforce(g,0,['skimmer','skimmer'],worldPoint([332,411]));
-      reinforce(g,0,['vanguard','vanguard','vanguard','vanguard'],worldPoint([275,444]));
-      reinforce(g,0,['strider','strider','ranger','ranger','ranger'],worldPoint([213,448]));
-      reinforce(g,0,['wisp','wisp'],worldPoint([270,503]));
-      for(const [x,y] of [[449,255],[773,196],[1140,360]]){
-        reinforce(g,1,['vanguard','ranger','ranger','strider'],worldPoint([x,y]));
+    case 'convoy': {
+      s.path = [
+        [255, 390],
+        [431, 341],
+        [610, 274],
+        [818, 275],
+        [1028, 325],
+        [1160, 455],
+        [1320, 562],
+      ].map(worldPoint);
+      s.arrived = 0;
+      s.hold = false;
+      s.release = 12;
+      s.wave = 0;
+      s.depot = station(g, 0, 'depot', s.path.at(-1), { immune: true, title: 'Extraction depot' }).id;
+      const group = reinforce(g, 0, ['harvester', 'harvester', 'harvester'], worldPoint([217, 533]), null, {
+        scripted: true,
+        title: 'Archive crawler',
+        max: 850,
+        hp: 850,
+        speed: 34,
+      });
+      group.forEach((u, i) => {
+        u.pathIndex = 0;
+        u.leave = s.release + i * 2.3;
+        u.cargo = 310;
+      });
+      s.targets = group.map(u => u.id);
+      reinforce(g, 0, ['skimmer', 'skimmer'], worldPoint([332, 411]));
+      reinforce(g, 0, ['vanguard', 'vanguard', 'vanguard', 'vanguard'], worldPoint([275, 444]));
+      reinforce(g, 0, ['strider', 'strider', 'ranger', 'ranger', 'ranger'], worldPoint([213, 448]));
+      reinforce(g, 0, ['wisp', 'wisp'], worldPoint([270, 503]));
+      for (const [x, y] of [
+        [449, 255],
+        [773, 196],
+        [1140, 360],
+      ]) {
+        reinforce(g, 1, ['vanguard', 'ranger', 'ranger', 'strider'], worldPoint([x, y]));
       }
-      enemy.raiders=true;
+      enemy.raiders = true;
       break;
     }
-    case 'landing':{
-      s.targets=[sites('uplink').at(-1).id];s.port=own('dock')[0].id;
-      friendly('plant',-208,-118);friendly('hangar',-42,245);
-      friendly('engineer',116,121);
-      const second=hostile('dock',443,300);
-      s.ports=g.list(1,'dock').map(u=>u.id);
-      s.ports.forEach(id=>g.get(id).protected=true);
-      station(g,0,'cruiser',{x:own('dock')[0].x+100,y:own('dock')[0].y-94});
-      station(g,1,'cutter',{x:second.x-104,y:second.y});
+    case 'landing': {
+      s.targets = [sites('uplink').at(-1).id];
+      s.port = own('dock')[0].id;
+      friendly('plant', -208, -118);
+      friendly('hangar', -42, 245);
+      friendly('engineer', 116, 121);
+      const second = hostile('dock', 443, 300);
+      s.ports = g.list(1, 'dock').map(u => u.id);
+      s.ports.forEach(id => (g.get(id).protected = true));
+      station(g, 0, 'cruiser', { x: own('dock')[0].x + 100, y: own('dock')[0].y - 94 });
+      station(g, 1, 'cutter', { x: second.x - 104, y: second.y });
       break;
     }
     case 'countdown':
-      s.deadline=720;
-      for(const id of [1,3]){
-        const t=g.teams[id];
-        const spire=siteAt(g,t,'nexus',-116,138,{title:'Resonance spire',protected:true});
+      s.deadline = 720;
+      for (const id of [1, 3]) {
+        const t = g.teams[id];
+        const spire = siteAt(g, t, 'nexus', -116, 138, { title: 'Resonance spire', protected: true });
         s.targets.push(spire.id);
-        siteAt(g,t,'plant',-239,-97);siteAt(g,t,'antiair',185,140);
+        siteAt(g, t, 'plant', -239, -97);
+        siteAt(g, t, 'antiair', 185, 140);
       }
-      help();friendly('lab',97,-222);friendly('siege',205,-130);
+      help();
+      friendly('lab', 97, -222);
+      friendly('siege', 205, -130);
       break;
     case 'economy':
-      s.targets=sites('pump').map(u=>u.id);
-      friendly('engineer',102,80);enemy.ai.attack=66;
+      s.targets = sites('pump').map(u => u.id);
+      friendly('engineer', 102, 80);
+      enemy.ai.attack = 66;
       break;
-    case 'theft':{
-      s.lab=hostile('lab',216,268,{protected:true,title:'Meridian lab'}).id;
-      s.targets=[s.lab];
-      friendly('relay',62,-174);
-      friendly('spy',215,93);friendly('spy',241,119);
-      enemy.ai.attack=165;enemy.ai.plan=78;
+    case 'theft': {
+      s.lab = hostile('lab', 216, 268, { protected: true, title: 'Meridian lab' }).id;
+      s.targets = [s.lab];
+      friendly('relay', 62, -174);
+      friendly('spy', 215, 93);
+      friendly('spy', 241, 119);
+      enemy.ai.attack = 165;
+      enemy.ai.plan = 78;
       break;
     }
-    case 'defense':{
-      help();s.maxWaves=6;s.nextWave=43;
-      s.targets=[Object.assign(own('hangar')[0],{title:'Evacuation hangar',protected:true}).id];
-      friendly('antiair',198,151);friendly('fighter',69,203);friendly('wisp',102,95);
+    case 'defense': {
+      help();
+      s.maxWaves = 6;
+      s.nextWave = 43;
+      s.targets = [Object.assign(own('hangar')[0], { title: 'Evacuation hangar', protected: true }).id];
+      friendly('antiair', 198, 151);
+      friendly('fighter', 69, 203);
+      friendly('wisp', 102, 95);
       break;
     }
     case 'collapse':
-      s.targets=sites('uplink').map(u=>u.id);
-      s.vent=worldPoint([769,485]);
-      help();friendly('dropship',85,226);friendly('engineer',123,83);
-      friendly('refinery',-254,23);
-      g.spawn(g.list(0,'refinery').at(-1),'harvester');
-      s.refineries=own('refinery').map(b=>b.id);
-      for(const h of s.targets)reinforce(g,1,['vanguard','strider','ranger','ranger'],g.get(h));
+      s.targets = sites('uplink').map(u => u.id);
+      s.vent = worldPoint([769, 485]);
+      help();
+      friendly('dropship', 85, 226);
+      friendly('engineer', 123, 83);
+      friendly('refinery', -254, 23);
+      g.spawn(g.list(0, 'refinery').at(-1), 'harvester');
+      s.refineries = own('refinery').map(b => b.id);
+      for (const h of s.targets) reinforce(g, 1, ['vanguard', 'strider', 'ranger', 'ranger'], g.get(h));
       break;
   }
 }
 
 // Keep the first crystal delivery comparable even when different start layouts
 // put the two refineries on opposite sides of a road or coastline.
-function balanceSeams(g){
-  const reserved=new Set();
-  for(const t of g.teams){
-    const ref=g.list(t.id,'refinery')[0],miner=g.list(t.id,'harvester')[0];
-    if(!ref||!miner)continue;
-    const seam=closest(ref,g.ore,o=>!reserved.has(o.id));
+function balanceSeams(g) {
+  const reserved = new Set();
+  for (const t of g.teams) {
+    const ref = g.list(t.id, 'refinery')[0],
+      miner = g.list(t.id, 'harvester')[0];
+    if (!ref || !miner) continue;
+    const seam = closest(ref, g.ore, o => !reserved.has(o.id));
     reserved.add(seam.id);
-    const angle=simAngle(seam.y-ref.y,seam.x-ref.x);
-    let best=Infinity,candidate;
-    for(let i=0;i<40;i++){
-      const a=angle+(i%2?-1:1)*Math.ceil(i/2)*Math.PI/20;
-      const p={x:ref.x+simCos(a)*255,y:ref.y+simSin(a)*255};
-      if(!g.nav.free(p.x,p.y)||!g.nav.clear(ref,p,'land'))continue;
-      if(g.actors.some(u=>u!==miner&&u.type!=='bridge'&&near(u,p,u.radius+80))||g.ore.some(o=>o!==seam&&near(o,p,146)))continue;
-      if(g.actors.some(u=>u.building&&u!==ref&&u.type!=='bridge'&&[0.32,0.53,0.76].some(f=>near(u,{x:ref.x+(p.x-ref.x)*f,y:ref.y+(p.y-ref.y)*f},u.radius+27))))continue;
-      const score=dist(p,seam)+Math.max(0,320-dist(p,t.home))*1.9;
-      if(score<best){candidate=p;best=score;}
+    const angle = simAngle(seam.y - ref.y, seam.x - ref.x);
+    let best = Infinity,
+      candidate;
+    for (let i = 0; i < 40; i++) {
+      const a = angle + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 20;
+      const p = { x: ref.x + simCos(a) * 255, y: ref.y + simSin(a) * 255 };
+      if (!g.nav.free(p.x, p.y) || !g.nav.clear(ref, p, 'land')) continue;
+      if (
+        g.actors.some(u => u !== miner && u.type !== 'bridge' && near(u, p, u.radius + 80)) ||
+        g.ore.some(o => o !== seam && near(o, p, 146))
+      )
+        continue;
+      if (
+        g.actors.some(
+          u =>
+            u.building &&
+            u !== ref &&
+            u.type !== 'bridge' &&
+            [0.32, 0.53, 0.76].some(f =>
+              near(u, { x: ref.x + (p.x - ref.x) * f, y: ref.y + (p.y - ref.y) * f }, u.radius + 27)
+            )
+        )
+      )
+        continue;
+      const score = dist(p, seam) + Math.max(0, 320 - dist(p, t.home)) * 1.9;
+      if (score < best) {
+        candidate = p;
+        best = score;
+      }
     }
-    if(!candidate)continue;
-    Object.assign(seam,candidate);
-    const mid={x:ref.x+(seam.x-ref.x)*0.41,y:ref.y+(seam.y-ref.y)*0.41};
-    if(g.nav.free(mid.x,mid.y))Object.assign(miner,mid);
-    miner.deposit=seam.id;
+    if (!candidate) continue;
+    Object.assign(seam, candidate);
+    const mid = { x: ref.x + (seam.x - ref.x) * 0.41, y: ref.y + (seam.y - ref.y) * 0.41 };
+    if (g.nav.free(mid.x, mid.y)) Object.assign(miner, mid);
+    miner.deposit = seam.id;
   }
 }
 
-function missionUpdate(g){
-  if(g.story.updated)return;
-  g.story.updated=true;
-  g.emit({kind:'radio',cue:'update'+g.options.mission});
+function missionUpdate(g) {
+  if (g.story.updated) return;
+  g.story.updated = true;
+  g.emit({ kind: 'radio', cue: 'update' + g.options.mission });
 }
-function operationBonus(g){
-  const s=g.story;
-  switch(s.kind){
-    case 'capture':return !!g.get(s.engineer);
-    case 'convoy':return s.arrived===3;
-    case 'landing':return g.get(s.port)?.team===0;
-    case 'countdown':return s.deadline-g.time>=180;
-    case 'economy':return s.targets.every(id=>g.get(id)?.team===0);
-    case 'theft':return !!g.get(s.lab);
-    case 'defense':{const h=g.get(s.targets[0]);return !!h&&h.hp/h.max>=0.7;}
-    case 'collapse':return s.refineries.every(id=>g.get(id)?.team===0);
+function operationBonus(g) {
+  const s = g.story;
+  switch (s.kind) {
+    case 'capture':
+      return !!g.get(s.engineer);
+    case 'convoy':
+      return s.arrived === 3;
+    case 'landing':
+      return g.get(s.port)?.team === 0;
+    case 'countdown':
+      return s.deadline - g.time >= 180;
+    case 'economy':
+      return s.targets.every(id => g.get(id)?.team === 0);
+    case 'theft':
+      return !!g.get(s.lab);
+    case 'defense': {
+      const h = g.get(s.targets[0]);
+      return !!h && h.hp / h.max >= 0.7;
+    }
+    case 'collapse':
+      return s.refineries.every(id => g.get(id)?.team === 0);
   }
 }
-function driveConvoy(g,u,dt){
-  const s=g.story;
-  if(s.hold||g.time<u.leave||u.arrived)return;
-  if(walk(g,u,s.path[u.pathIndex],dt,u.pathIndex===s.path.length-1?105:22))u.pathIndex++;
-  if(u.pathIndex===s.path.length){
-    u.arrived=true;u.immune=true;u.inside=s.depot;
+function driveConvoy(g, u, dt) {
+  const s = g.story;
+  if (s.hold || g.time < u.leave || u.arrived) return;
+  if (walk(g, u, s.path[u.pathIndex], dt, u.pathIndex === s.path.length - 1 ? 105 : 22)) u.pathIndex++;
+  if (u.pathIndex === s.path.length) {
+    u.arrived = true;
+    u.immune = true;
+    u.inside = s.depot;
     s.arrived++;
-    g.message(0,'objective','Archive delivered · '+s.arrived+' / 3',u);
+    g.message(0, 'objective', 'Archive delivered · ' + s.arrived + ' / 3', u);
   }
 }
-function convoyTick(g){
-  const s=g.story,units=s.targets.map(id=>g.get(id)).filter(Boolean);
-  const convoy=units.filter(u=>!u.arrived);
-  if(units.length<2){
-    g.finish(1,'Too much of the archive was lost.');
+function convoyTick(g) {
+  const s = g.story,
+    units = s.targets.map(id => g.get(id)).filter(Boolean);
+  const convoy = units.filter(u => !u.arrived);
+  if (units.length < 2) {
+    g.finish(1, 'Too much of the archive was lost.');
     return;
   }
-  if(s.arrived>=2&&s.arrived===units.length){g.finish(0,'The archive reached the depot.');return;}
-  const lead=convoy.sort((a,b)=>b.x-a.x)[0];
-  if(!lead)return;
-  if(lead.x>=[750,1420,2070][s.wave]){
-    const p=[[604,180],[954,185],[1382,401]][s.wave];
-    const roster=['ranger','ranger','skimmer','vanguard'];
-    if(s.wave>0)roster.push('strider');
-    if(g.options.difficulty==='veteran'||g.options.difficulty==='brutal')roster.push('vanguard','fighter');
-    reinforce(g,1,roster,worldPoint(p),lead);
+  if (s.arrived >= 2 && s.arrived === units.length) {
+    g.finish(0, 'The archive reached the depot.');
+    return;
+  }
+  const lead = convoy.sort((a, b) => b.x - a.x)[0];
+  if (!lead) return;
+  if (lead.x >= [750, 1420, 2070][s.wave]) {
+    const p = [
+      [604, 180],
+      [954, 185],
+      [1382, 401],
+    ][s.wave];
+    const roster = ['ranger', 'ranger', 'skimmer', 'vanguard'];
+    if (s.wave > 0) roster.push('strider');
+    if (g.options.difficulty === 'veteran' || g.options.difficulty === 'brutal') roster.push('vanguard', 'fighter');
+    reinforce(g, 1, roster, worldPoint(p), lead);
     s.wave++;
     missionUpdate(g);
   }
 }
-function waveTick(g){
-  const s=g.story;
-  const targets=s.kind==='defense'?[g.get(s.targets[0])]:g.actors.filter(u=>u.type==='hq'&&u.team!==1);
-  if(!targets[0]){g.finish(1,s.kind==='defense'?'Evacuation hangar lost.':'The last headquarters fell.');return;}
-  const living=g.list(1).filter(isFighter);
-  if(s.wave>=s.maxWaves&&!living.length){g.finish(0,s.kind==='defense'?'Every flight cleared the ice.':'All ten waves repelled.');return;}
-  if(g.time>=s.nextWave&&s.wave<s.maxWaves){
-    s.wave++;
-    const t=targets[(s.wave-1)%targets.length],home=g.teams[1].home;
-    const wave=s.wave;
-    const air=g.arena.islands||(s.kind==='defense'&&wave===4);
-    const roster=[];
-    const count=Math.floor((3+wave*1.85)*(s.coop?1.65:1)*modes[g.options.difficulty].income);
-    for(let i=0;i<count;i++){
-      if(air)roster.push((i+wave)%4?'fighter':'bomber');
-      else if(wave===s.maxWaves&&i<2)roster.push('titan');
-      else if(wave>3&&i%7===0)roster.push('siege');
-      else if(wave>=3&&i%4===0)roster.push('fighter');
-      else roster.push(['ranger','vanguard','skimmer',wave>=2?'strider':'ranger'][i%4]);
-    }
-    const born=reinforce(g,1,roster,home,t);
-    for(const u of born)u.destination=t.id;
-    if(wave===3&&g.mission)missionUpdate(g);
-    g.message(-1,'warning','Wave '+wave+' of '+s.maxWaves,home);
-    s.nextWave=g.time+(s.kind==='defense'?47:42);
+function waveTick(g) {
+  const s = g.story;
+  const targets = s.kind === 'defense' ? [g.get(s.targets[0])] : g.actors.filter(u => u.type === 'hq' && u.team !== 1);
+  if (!targets[0]) {
+    g.finish(1, s.kind === 'defense' ? 'Evacuation hangar lost.' : 'The last headquarters fell.');
+    return;
   }
-  for(const u of living){
-    if(!u.order||u.stuck>2)giveOrder(g,[u],'attackMove',g.get(u.destination)||targets[0]);
+  const living = g.list(1).filter(isFighter);
+  if (s.wave >= s.maxWaves && !living.length) {
+    g.finish(0, s.kind === 'defense' ? 'Every flight cleared the ice.' : 'All ten waves repelled.');
+    return;
+  }
+  if (g.time >= s.nextWave && s.wave < s.maxWaves) {
+    s.wave++;
+    const t = targets[(s.wave - 1) % targets.length],
+      home = g.teams[1].home;
+    const wave = s.wave;
+    const air = g.arena.islands || (s.kind === 'defense' && wave === 4);
+    const roster = [];
+    const count = Math.floor((3 + wave * 1.85) * (s.coop ? 1.65 : 1) * modes[g.options.difficulty].income);
+    for (let i = 0; i < count; i++) {
+      if (air) roster.push((i + wave) % 4 ? 'fighter' : 'bomber');
+      else if (wave === s.maxWaves && i < 2) roster.push('titan');
+      else if (wave > 3 && i % 7 === 0) roster.push('siege');
+      else if (wave >= 3 && i % 4 === 0) roster.push('fighter');
+      else roster.push(['ranger', 'vanguard', 'skimmer', wave >= 2 ? 'strider' : 'ranger'][i % 4]);
+    }
+    const born = reinforce(g, 1, roster, home, t);
+    for (const u of born) u.destination = t.id;
+    if (wave === 3 && g.mission) missionUpdate(g);
+    g.message(-1, 'warning', 'Wave ' + wave + ' of ' + s.maxWaves, home);
+    s.nextWave = g.time + (s.kind === 'defense' ? 47 : 42);
+  }
+  for (const u of living) {
+    if (!u.order || u.stuck > 2) giveOrder(g, [u], 'attackMove', g.get(u.destination) || targets[0]);
   }
 }
-function defeatArmy(g,t){
-  t.out=true;
-  for(const u of g.list(t.id)){
-    if(types[u.type].strategic||u.type==='house'){u.team=-1;u.passengers?.splice(0);}
-    else {u.removed=true;u.hp=0;}
+function defeatArmy(g, t) {
+  t.out = true;
+  for (const u of g.list(t.id)) {
+    if (types[u.type].strategic || u.type === 'house') {
+      u.team = -1;
+      u.passengers?.splice(0);
+    } else {
+      u.removed = true;
+      u.hp = 0;
+    }
   }
   g.cleanUp();
-  g.message(-1,'destroy',factions[t.side].short+' · Army '+(t.id+1)+(t.withdrew?' withdrew':' defeated'),t.home);
+  g.message(
+    -1,
+    'destroy',
+    factions[t.side].short + ' · Army ' + (t.id + 1) + (t.withdrew ? ' withdrew' : ' defeated'),
+    t.home
+  );
 }
-function tickObjective(g){
-  const s=g.story,player=g.teams[0];
-  if(g.mission&&player.withdrew){g.finish(1,'Command withdrew from the operation.');return;}
-  for(const t of g.teams)if(!t.out&&t.withdrew)defeatArmy(g,t);
-  if(s.kind==='training'){teach(g);return;}
-  if(s.kind==='convoy'){convoyTick(g);return;}
-  if(s.kind==='raid'){raidTick(g);return;}
-  if(s.kind==='survival'){waveTick(g);return;}
-  if(g.mission){
-    if(!g.list(0,'hq').length){g.finish(1,'Your headquarters fell.');return;}
-    const owned=s.targets.filter(id=>g.allied(0,g.get(id)?.team)).length;
-    switch(s.kind){
+function tickObjective(g) {
+  const s = g.story,
+    player = g.teams[0];
+  if (g.mission && player.withdrew) {
+    g.finish(1, 'Command withdrew from the operation.');
+    return;
+  }
+  for (const t of g.teams) if (!t.out && t.withdrew) defeatArmy(g, t);
+  if (s.kind === 'training') {
+    teach(g);
+    return;
+  }
+  if (s.kind === 'convoy') {
+    convoyTick(g);
+    return;
+  }
+  if (s.kind === 'raid') {
+    raidTick(g);
+    return;
+  }
+  if (s.kind === 'survival') {
+    waveTick(g);
+    return;
+  }
+  if (g.mission) {
+    if (!g.list(0, 'hq').length) {
+      g.finish(1, 'Your headquarters fell.');
+      return;
+    }
+    const owned = s.targets.filter(id => g.allied(0, g.get(id)?.team)).length;
+    switch (s.kind) {
       case 'capture':
-        if(owned){
-          if(!s.held)missionUpdate(g);
-          s.held+=0.5;
-          if([8,31,54].includes(s.held)){
-            const u=g.get(s.targets[0]);
-            const roster=['ranger','ranger','vanguard','skimmer'];
-            if(s.held>30)roster.push('strider');
-            reinforce(g,1,roster,worldPoint([1110,255]),u);
+        if (owned) {
+          if (!s.held) missionUpdate(g);
+          s.held += 0.5;
+          if ([8, 31, 54].includes(s.held)) {
+            const u = g.get(s.targets[0]);
+            const roster = ['ranger', 'ranger', 'vanguard', 'skimmer'];
+            if (s.held > 30) roster.push('strider');
+            reinforce(g, 1, roster, worldPoint([1110, 255]), u);
           }
-          if(s.held>=75)g.finish(0,'The bridge relay is secure.');
-        }else s.held=0;
+          if (s.held >= 75) g.finish(0, 'The bridge relay is secure.');
+        } else s.held = 0;
         break;
       case 'landing':
-        if(!s.ports.some(id=>g.get(id))){
+        if (!s.ports.some(id => g.get(id))) {
           missionUpdate(g);
-          if(owned)g.finish(0,'Blockade lifted. The cable is online.');
+          if (owned) g.finish(0, 'Blockade lifted. The cable is online.');
         }
         break;
       case 'countdown':
-        if(s.targets.some(id=>!g.get(id)))missionUpdate(g);
-        if(s.targets.every(id=>!g.get(id)))g.finish(0,'Both resonance spires are offline.');
-        else if(g.time>=s.deadline)g.finish(1,'The Meridian array reached critical output.');
+        if (s.targets.some(id => !g.get(id))) missionUpdate(g);
+        if (s.targets.every(id => !g.get(id))) g.finish(0, 'Both resonance spires are offline.');
+        else if (g.time >= s.deadline) g.finish(1, 'The Meridian array reached critical output.');
         break;
       case 'economy':
-        if(player.mined>=3000)missionUpdate(g);
-        if(player.mined>=6000&&owned)g.finish(0,'The outbound convoy is fueled.');
+        if (player.mined >= 3000) missionUpdate(g);
+        if (player.mined >= 6000 && owned) g.finish(0, 'The outbound convoy is fueled.');
         break;
       case 'theft':
-        if(!s.theft&&!g.get(s.lab))g.finish(1,'The laboratory was destroyed before the theft.');
-        else if(s.theft){
-          const courier=g.get(s.courier);
-          if(!courier)g.finish(1,'The memory core was lost.');
-          else if(!courier.inside&&g.list(0,'hq').some(u=>near(courier,u,170)))g.finish(0,'Memory core extracted.');
+        if (!s.theft && !g.get(s.lab)) g.finish(1, 'The laboratory was destroyed before the theft.');
+        else if (s.theft) {
+          const courier = g.get(s.courier);
+          if (!courier) g.finish(1, 'The memory core was lost.');
+          else if (!courier.inside && g.list(0, 'hq').some(u => near(courier, u, 170)))
+            g.finish(0, 'Memory core extracted.');
         }
         break;
-      case 'defense':waveTick(g);break;
+      case 'defense':
+        waveTick(g);
+        break;
       case 'collapse':
-        if(owned===2)missionUpdate(g);
-        if(s.collapsed)g.finish(0,'The last echo fell silent.');
+        if (owned === 2) missionUpdate(g);
+        if (s.collapsed) g.finish(0, 'The last echo fell silent.');
         break;
     }
     return;
   }
-  for(const t of g.teams){
-    if(t.out)continue;
-    const alive=g.actors.some(u=>u.team===t.id&&u.hp>0&&(
-      g.options.mode==='elimination'?u.type==='builder'||u.type==='hq'||(u.building&&types[u.type].cost&&!types[u.type].defense):u.type==='hq'));
-    if(!alive)defeatArmy(g,t);
+  for (const t of g.teams) {
+    if (t.out) continue;
+    const alive = g.actors.some(
+      u =>
+        u.team === t.id &&
+        u.hp > 0 &&
+        (g.options.mode === 'elimination'
+          ? u.type === 'builder' || u.type === 'hq' || (u.building && types[u.type].cost && !types[u.type].defense)
+          : u.type === 'hq')
+    );
+    if (!alive) defeatArmy(g, t);
   }
-  const remaining=[...new Set(g.teams.filter(t=>!t.out).map(t=>t.alliance))];
-  if(remaining.length<2)g.finish(remaining[0]??-1,remaining.length?'Only one alliance remains.':'Both commands fell.');
-  if(s.kind==='control')for(const id of remaining)if(signal(g,id)>=300)g.finish(id,'Signal control established.');
+  const remaining = [...new Set(g.teams.filter(t => !t.out).map(t => t.alliance))];
+  if (remaining.length < 2)
+    g.finish(remaining[0] ?? -1, remaining.length ? 'Only one alliance remains.' : 'Both commands fell.');
+  if (s.kind === 'control')
+    for (const id of remaining) if (signal(g, id) >= 300) g.finish(id, 'Signal control established.');
 }
-const signal=(g,id)=>Math.floor(g.teams.filter(t=>t.alliance===id).reduce((n,t)=>n+t.signal,0));
+const signal = (g, id) => Math.floor(g.teams.filter(t => t.alliance === id).reduce((n, t) => n + t.signal, 0));
 
-function objective(g,team=0){
-  if(g.options.training)return lessonPlan(g);
-  if(g.options.mode==='raid')return raidGoal(g);
-  const s=g.story,t=g.teams[team],sites=s.targets.map(i=>g.get(i)).filter(Boolean);
-  const goal=sites.find(u=>!g.allied(team,u.team))||sites[0],enemy=g.nearestEnemy(team,t.home);
-  const centers=g.actors.filter(u=>u.type==='uplink');
-  const focus=goal||enemy||t.home;
-  const name=g.mission?.name||rulesets[g.options.mode][0];
-  const summary=(label,target=focus,marks=[target])=>({name,label,target,marks:marks.filter(Boolean)});
-  switch(s.kind){
-    case 'capture':return summary(s.held?'Hold uplink · '+timing(Math.ceil(75-s.held)):'Capture the bridge uplink');
-    case 'convoy':{
-      const lead=sites.filter(u=>!u.arrived).sort((a,b)=>b.x-a.x)[0];
-      return summary('Archive delivered · '+s.arrived+' / 3',lead||g.get(s.depot),[g.get(s.depot),lead]);
+function objective(g, team = 0) {
+  if (g.options.training) return lessonPlan(g);
+  if (g.options.mode === 'raid') return raidGoal(g);
+  const s = g.story,
+    t = g.teams[team],
+    sites = s.targets.map(i => g.get(i)).filter(Boolean);
+  const goal = sites.find(u => !g.allied(team, u.team)) || sites[0],
+    enemy = g.nearestEnemy(team, t.home);
+  const centers = g.actors.filter(u => u.type === 'uplink');
+  const focus = goal || enemy || t.home;
+  const name = g.mission?.name || rulesets[g.options.mode][0];
+  const summary = (label, target = focus, marks = [target]) => ({ name, label, target, marks: marks.filter(Boolean) });
+  switch (s.kind) {
+    case 'capture':
+      return summary(s.held ? 'Hold uplink · ' + timing(Math.ceil(75 - s.held)) : 'Capture the bridge uplink');
+    case 'convoy': {
+      const lead = sites.filter(u => !u.arrived).sort((a, b) => b.x - a.x)[0];
+      return summary('Archive delivered · ' + s.arrived + ' / 3', lead || g.get(s.depot), [g.get(s.depot), lead]);
     }
-    case 'landing':{
-      const ports=s.ports.map(id=>g.get(id)).filter(Boolean);
-      return ports.length?summary('Destroy shipyards · '+(2-ports.length)+' / 2',ports[0],ports):summary('Capture eastern uplink');
+    case 'landing': {
+      const ports = s.ports.map(id => g.get(id)).filter(Boolean);
+      return ports.length
+        ? summary('Destroy shipyards · ' + (2 - ports.length) + ' / 2', ports[0], ports)
+        : summary('Capture eastern uplink');
     }
-    case 'countdown':return summary('Spires left · '+sites.length+'   /   '+timing(Math.ceil(s.deadline-g.time)),goal,sites);
-    case 'economy':return summary('Mine '+Math.min(6000,Math.floor(t.mined))+' / 6,000 · '+(sites.some(u=>u.team===0)?'Pump held':'Capture pump'),goal,sites);
-    case 'theft':return s.theft?summary('Return courier to HQ',g.get(s.courier),[g.get(s.courier),g.list(team,'hq')[0]]):summary('Infiltrate Meridian lab');
-    case 'defense':case 'survival':{
-      const left=g.list(1).length;
-      return summary(s.wave<s.maxWaves?'Wave '+(s.wave+1)+' / '+s.maxWaves+' in '+timing(Math.ceil(s.nextWave-g.time)):'Final wave · '+left+' left',s.kind==='defense'?sites[0]:g.teams[1].home);
+    case 'countdown':
+      return summary('Spires left · ' + sites.length + '   /   ' + timing(Math.ceil(s.deadline - g.time)), goal, sites);
+    case 'economy':
+      return summary(
+        'Mine ' +
+          Math.min(6000, Math.floor(t.mined)) +
+          ' / 6,000 · ' +
+          (sites.some(u => u.team === 0) ? 'Pump held' : 'Capture pump'),
+        goal,
+        sites
+      );
+    case 'theft':
+      return s.theft
+        ? summary('Return courier to HQ', g.get(s.courier), [g.get(s.courier), g.list(team, 'hq')[0]])
+        : summary('Infiltrate Meridian lab');
+    case 'defense':
+    case 'survival': {
+      const left = g.list(1).length;
+      return summary(
+        s.wave < s.maxWaves
+          ? 'Wave ' + (s.wave + 1) + ' / ' + s.maxWaves + ' in ' + timing(Math.ceil(s.nextWave - g.time))
+          : 'Final wave · ' + left + ' left',
+        s.kind === 'defense' ? sites[0] : g.teams[1].home
+      );
     }
-    case 'collapse':{
-      const pulse=g.hazards.find(h=>h.linked);
-      if(pulse)return summary('Sunfall linked · '+timing(Math.ceil(pulse.until-g.time)),s.vent);
-      const n=sites.filter(u=>g.allied(0,u.team)).length;
-      return n===2?summary(t.ready.nexus?'Cast Sunfall into crater':'Build a Nexus for Sunfall',s.vent):summary('Secure rim uplinks · '+n+' / 2',goal,sites);
+    case 'collapse': {
+      const pulse = g.hazards.find(h => h.linked);
+      if (pulse) return summary('Sunfall linked · ' + timing(Math.ceil(pulse.until - g.time)), s.vent);
+      const n = sites.filter(u => g.allied(0, u.team)).length;
+      return n === 2
+        ? summary(t.ready.nexus ? 'Cast Sunfall into crater' : 'Build a Nexus for Sunfall', s.vent)
+        : summary('Secure rim uplinks · ' + n + ' / 2', goal, sites);
     }
-    case 'control':return summary('Signal · '+signal(g,t.alliance)+' / 300',closest(t.home,centers,u=>!g.allied(team,u.team))||centers[0],centers);
-    case 'elimination':return summary('Eliminate all enemy bases',enemy||closest(t.home,g.actors,u=>g.hostile(team,u.team)&&(u.building||u.type==='builder')));
-    default:return summary(g.teams.filter(a=>!a.out&&g.hostile(team,a.id)).length>1?'Destroy enemy headquarters':'Destroy the enemy HQ',enemy||t.home);
+    case 'control':
+      return summary(
+        'Signal · ' + signal(g, t.alliance) + ' / 300',
+        closest(t.home, centers, u => !g.allied(team, u.team)) || centers[0],
+        centers
+      );
+    case 'elimination':
+      return summary(
+        'Eliminate all enemy bases',
+        enemy || closest(t.home, g.actors, u => g.hostile(team, u.team) && (u.building || u.type === 'builder'))
+      );
+    default:
+      return summary(
+        g.teams.filter(a => !a.out && g.hostile(team, a.id)).length > 1
+          ? 'Destroy enemy headquarters'
+          : 'Destroy the enemy HQ',
+        enemy || t.home
+      );
   }
 }

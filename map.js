@@ -9,11 +9,11 @@ const COLS = WIDTH / CELL,
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 // Engines can disagree on the last bit of hypot and trigonometric functions.
 // Keep the same precision on every host before paths or targets can diverge.
-const length2D=(x,y)=>Math.sqrt(x*x+y*y);
-const quantize=n=>Math.round(n*1e9)/1e9||0;
-const simSin=a=>quantize(Math.sin(a));
-const simCos=a=>quantize(Math.cos(a));
-const simAngle=(y,x)=>quantize(Math.atan2(y,x));
+const length2D = (x, y) => Math.sqrt(x * x + y * y);
+const quantize = n => Math.round(n * 1e9) / 1e9 || 0;
+const simSin = a => quantize(Math.sin(a));
+const simCos = a => quantize(Math.cos(a));
+const simAngle = (y, x) => quantize(Math.atan2(y, x));
 const dist = (a, b) => length2D(a.x - b.x, a.y - b.y);
 const indexAt = (x, y) => clamp(Math.floor(y / CELL), 0, ROWS - 1) * COLS + clamp(Math.floor(x / CELL), 0, COLS - 1);
 const centerOf = i => ({ x: ((i % COLS) + 0.5) * CELL, y: (Math.floor(i / COLS) + 0.5) * CELL });
@@ -164,268 +164,708 @@ const mesas = [
   ],
 ];
 
-const worldPoint = ([x,y]) => ({x:x*2,y:y*2});
+const worldPoint = ([x, y]) => ({ x: x * 2, y: y * 2 });
 const soundCoast = [
-  [0,450,1090],[75,467,1080],[132,433,986],[213,489,958],[275,487,992],[342,546,1010],
-  [412,530,984],[493,460,951],[545,443,998],[606,468,1037],[664,460,1019],[733,504,1005],
-  [810,455,1085],[875,414,1113],[920,416,1120],[975,360,1150],[1024,355,1158],
+  [0, 450, 1090],
+  [75, 467, 1080],
+  [132, 433, 986],
+  [213, 489, 958],
+  [275, 487, 992],
+  [342, 546, 1010],
+  [412, 530, 984],
+  [493, 460, 951],
+  [545, 443, 998],
+  [606, 468, 1037],
+  [664, 460, 1019],
+  [733, 504, 1005],
+  [810, 455, 1085],
+  [875, 414, 1113],
+  [920, 416, 1120],
+  [975, 360, 1150],
+  [1024, 355, 1158],
 ];
 const iceCoast = [
-  [425,633,635],[450,566,681],[498,533,919],[541,499,959],[586,436,1068],
-  [631,415,1092],[695,406,1050],[749,406,1051],[791,382,1106],[873,339,1184],[1024,245,1265],
+  [425, 633, 635],
+  [450, 566, 681],
+  [498, 533, 919],
+  [541, 499, 959],
+  [586, 436, 1068],
+  [631, 415, 1092],
+  [695, 406, 1050],
+  [749, 406, 1051],
+  [791, 382, 1106],
+  [873, 339, 1184],
+  [1024, 245, 1265],
 ];
-const atollCoast=[
-  [0,324,666],[60,338,662],[140,316,683],[216,337,661],[344,322,665],[426,326,685],
-  [500,317,671],[584,329,683],[650,324,659],[751,320,673],[814,313,659],[900,335,679],
-  [987,319,685],[1070,335,662],[1144,321,672],[1250,337,661],[1340,318,668],[1410,323,677],[1536,324,667],
+const atollCoast = [
+  [0, 324, 666],
+  [60, 338, 662],
+  [140, 316, 683],
+  [216, 337, 661],
+  [344, 322, 665],
+  [426, 326, 685],
+  [500, 317, 671],
+  [584, 329, 683],
+  [650, 324, 659],
+  [751, 320, 673],
+  [814, 313, 659],
+  [900, 335, 679],
+  [987, 319, 685],
+  [1070, 335, 662],
+  [1144, 321, 672],
+  [1250, 337, 661],
+  [1340, 318, 668],
+  [1410, 323, 677],
+  [1536, 324, 667],
 ];
 const maps = {
   valley: {
-    name:'Twin Crossing', description:'Green valleys split by a river. Two repairable bridges control the route east.', weather:'Breeze',
-    spawns:[[285,510],[1238,461]], teams:[[340,328],[1178,618],[313,695],[1184,300]],
-    deposits:[[123,651],[482,772],[475,181],[1391,296],[1065,741],[1044,175],[157,366],[1377,590]],
-    uplinks:[[895,248],[610,699]], pumps:[[527,450],[962,563]], bridges:[[743,257],[759,699]],
-    houses:[[547,586],[978,362]], crates:[[562,290],[972,688],[889,888],[573,125]],
+    name: 'Twin Crossing',
+    description: 'Green valleys split by a river. Two repairable bridges control the route east.',
+    weather: 'Breeze',
+    spawns: [
+      [285, 510],
+      [1238, 461],
+    ],
+    teams: [
+      [340, 328],
+      [1178, 618],
+      [313, 695],
+      [1184, 300],
+    ],
+    deposits: [
+      [123, 651],
+      [482, 772],
+      [475, 181],
+      [1391, 296],
+      [1065, 741],
+      [1044, 175],
+      [157, 366],
+      [1377, 590],
+    ],
+    uplinks: [
+      [895, 248],
+      [610, 699],
+    ],
+    pumps: [
+      [527, 450],
+      [962, 563],
+    ],
+    bridges: [
+      [743, 257],
+      [759, 699],
+    ],
+    houses: [
+      [547, 586],
+      [978, 362],
+    ],
+    crates: [
+      [562, 290],
+      [972, 688],
+      [889, 888],
+      [573, 125],
+    ],
   },
   basin: {
-    name:'Red Basin', description:'A fast, open canyon with rich seams in the central pass.', weather:'Dust',
-    spawns:[[292,491],[1244,492]],teams:[[315,340],[1220,680],[315,681],[1218,344]],
-    deposits:[[130,676],[693,406],[1388,302],[844,580],[159,307],[1375,700],[539,252],[973,756]],
-    uplinks:[[655,555],[873,443]],pumps:[[536,653],[1008,311]],depots:[[765,495]],crates:[[588,378],[940,606],[480,776],[1028,213]],
+    name: 'Red Basin',
+    description: 'A fast, open canyon with rich seams in the central pass.',
+    weather: 'Dust',
+    spawns: [
+      [292, 491],
+      [1244, 492],
+    ],
+    teams: [
+      [315, 340],
+      [1220, 680],
+      [315, 681],
+      [1218, 344],
+    ],
+    deposits: [
+      [130, 676],
+      [693, 406],
+      [1388, 302],
+      [844, 580],
+      [159, 307],
+      [1375, 700],
+      [539, 252],
+      [973, 756],
+    ],
+    uplinks: [
+      [655, 555],
+      [873, 443],
+    ],
+    pumps: [
+      [536, 653],
+      [1008, 311],
+    ],
+    depots: [[765, 495]],
+    crates: [
+      [588, 378],
+      [940, 606],
+      [480, 776],
+      [1028, 213],
+    ],
   },
   sound: {
-    name:'Azure Strait', description:'Two islands and one narrow reef. Bring ships, aircraft and amphibious transports.', weather:'Sea mist',naval:true,islands:true,
-    spawns:[[241,478],[1283,493]],teams:[[253,271],[1242,729],[248,727],[1243,283]],
-    deposits:[[103,660],[335,139],[1405,325],[1186,830],[98,293],[1397,696],[341,827],[1177,171]],
-    uplinks:[[754,495],[383,577],[1095,441]],pumps:[[394,345],[1141,658]],
-    crates:[[354,649],[1089,540],[313,901],[1115,298]],
+    name: 'Azure Strait',
+    description: 'Two islands and one narrow reef. Bring ships, aircraft and amphibious transports.',
+    weather: 'Sea mist',
+    naval: true,
+    islands: true,
+    spawns: [
+      [241, 478],
+      [1283, 493],
+    ],
+    teams: [
+      [253, 271],
+      [1242, 729],
+      [248, 727],
+      [1243, 283],
+    ],
+    deposits: [
+      [103, 660],
+      [335, 139],
+      [1405, 325],
+      [1186, 830],
+      [98, 293],
+      [1397, 696],
+      [341, 827],
+      [1177, 171],
+    ],
+    uplinks: [
+      [754, 495],
+      [383, 577],
+      [1095, 441],
+    ],
+    pumps: [
+      [394, 345],
+      [1141, 658],
+    ],
+    crates: [
+      [354, 649],
+      [1089, 540],
+      [313, 901],
+      [1115, 298],
+    ],
   },
   frost: {
-    name:'Pale Reach', description:'An ice shelf, a northern road and a deep bay for flanking by sea.', weather:'Snow',naval:true,
-    spawns:[[272,505],[1258,496]],teams:[[328,271],[1273,652],[235,647],[1208,275]],
-    deposits:[[112,613],[366,178],[1410,584],[1161,186],[609,197],[925,324],[190,316],[1368,356]],
-    uplinks:[[704,325],[861,182]],pumps:[[496,325],[1034,338]],houses:[[609,298],[911,221]],
-    crates:[[555,184],[936,371],[368,586],[1174,629]],
+    name: 'Pale Reach',
+    description: 'An ice shelf, a northern road and a deep bay for flanking by sea.',
+    weather: 'Snow',
+    naval: true,
+    spawns: [
+      [272, 505],
+      [1258, 496],
+    ],
+    teams: [
+      [328, 271],
+      [1273, 652],
+      [235, 647],
+      [1208, 275],
+    ],
+    deposits: [
+      [112, 613],
+      [366, 178],
+      [1410, 584],
+      [1161, 186],
+      [609, 197],
+      [925, 324],
+      [190, 316],
+      [1368, 356],
+    ],
+    uplinks: [
+      [704, 325],
+      [861, 182],
+    ],
+    pumps: [
+      [496, 325],
+      [1034, 338],
+    ],
+    houses: [
+      [609, 298],
+      [911, 221],
+    ],
+    crates: [
+      [555, 184],
+      [936, 371],
+      [368, 586],
+      [1174, 629],
+    ],
   },
   junction: {
-    name:'Meridian', description:'A rain-soaked industrial hub. Garrison tenements to control the crossroads.', weather:'Rain',
-    spawns:[[311,502],[1223,506]],teams:[[368,306],[1162,681],[376,693],[1160,307]],
-    deposits:[[207,695],[556,162],[1318,317],[982,849],[196,319],[1317,687],[974,148],[542,856]],
-    uplinks:[[779,292],[765,722],[766,500]],pumps:[[472,500],[1058,498]],depots:[[768,126],[761,877]],
-    houses:[[571,350],[940,362],[579,645],[947,625],[188,486],[1347,478],[654,475],[874,527]],
-    crates:[[504,260],[1034,752],[542,744],[1029,235]],
+    name: 'Meridian',
+    description: 'A rain-soaked industrial hub. Garrison tenements to control the crossroads.',
+    weather: 'Rain',
+    spawns: [
+      [311, 502],
+      [1223, 506],
+    ],
+    teams: [
+      [368, 306],
+      [1162, 681],
+      [376, 693],
+      [1160, 307],
+    ],
+    deposits: [
+      [207, 695],
+      [556, 162],
+      [1318, 317],
+      [982, 849],
+      [196, 319],
+      [1317, 687],
+      [974, 148],
+      [542, 856],
+    ],
+    uplinks: [
+      [779, 292],
+      [765, 722],
+      [766, 500],
+    ],
+    pumps: [
+      [472, 500],
+      [1058, 498],
+    ],
+    depots: [
+      [768, 126],
+      [761, 877],
+    ],
+    houses: [
+      [571, 350],
+      [940, 362],
+      [579, 645],
+      [947, 625],
+      [188, 486],
+      [1347, 478],
+      [654, 475],
+      [874, 527],
+    ],
+    crates: [
+      [504, 260],
+      [1034, 752],
+      [542, 744],
+      [1029, 235],
+    ],
   },
   caldera: {
-    name:'Cinder Crown', description:'A ring of four plateaus around an impassable volcanic vent.', weather:'Ashfall',
-    spawns:[[330,512],[1206,512]],teams:[[330,308],[1206,707],[330,707],[1206,308]],
-    deposits:[[159,672],[518,180],[1372,312],[1018,839],[170,322],[1357,713],[1005,179],[511,831]],
-    uplinks:[[768,277],[768,720]],pumps:[[533,512],[1008,512]],depots:[[306,512],[1230,512]],
-    crates:[[597,326],[944,698],[595,688],[962,318]],
+    name: 'Cinder Crown',
+    description: 'A ring of four plateaus around an impassable volcanic vent.',
+    weather: 'Ashfall',
+    spawns: [
+      [330, 512],
+      [1206, 512],
+    ],
+    teams: [
+      [330, 308],
+      [1206, 707],
+      [330, 707],
+      [1206, 308],
+    ],
+    deposits: [
+      [159, 672],
+      [518, 180],
+      [1372, 312],
+      [1018, 839],
+      [170, 322],
+      [1357, 713],
+      [1005, 179],
+      [511, 831],
+    ],
+    uplinks: [
+      [768, 277],
+      [768, 720],
+    ],
+    pumps: [
+      [533, 512],
+      [1008, 512],
+    ],
+    depots: [
+      [306, 512],
+      [1230, 512],
+    ],
+    crates: [
+      [597, 326],
+      [944, 698],
+      [595, 688],
+      [962, 318],
+    ],
   },
-  atoll:{
-    name:'Beacon Atoll',description:'Opposing coasts and a contested island. Cross by air or ferry engineers to the island uplink.',weather:'Golden tide',naval:true,islands:true,horizontal:true,
-    spawns:[[496,177],[1041,824]],teams:[[378,190],[1165,814],[1139,185],[381,816]],
-    deposits:[[196,171],[633,119],[894,168],[1361,214],[117,788],[609,836],[878,900],[1292,750]],
-    uplinks:[[758,504],[765,249],[770,762]],pumps:[[92,241],[1434,836]],
-    depots:[[1450,161],[182,882]],crates:[[667,502],[848,498],[289,281],[1209,724],[1095,261],[427,716]],
+  atoll: {
+    name: 'Beacon Atoll',
+    description: 'Opposing coasts and a contested island. Cross by air or ferry engineers to the island uplink.',
+    weather: 'Golden tide',
+    naval: true,
+    islands: true,
+    horizontal: true,
+    spawns: [
+      [496, 177],
+      [1041, 824],
+    ],
+    teams: [
+      [378, 190],
+      [1165, 814],
+      [1139, 185],
+      [381, 816],
+    ],
+    deposits: [
+      [196, 171],
+      [633, 119],
+      [894, 168],
+      [1361, 214],
+      [117, 788],
+      [609, 836],
+      [878, 900],
+      [1292, 750],
+    ],
+    uplinks: [
+      [758, 504],
+      [765, 249],
+      [770, 762],
+    ],
+    pumps: [
+      [92, 241],
+      [1434, 836],
+    ],
+    depots: [
+      [1450, 161],
+      [182, 882],
+    ],
+    crates: [
+      [667, 502],
+      [848, 498],
+      [289, 281],
+      [1209, 724],
+      [1095, 261],
+      [427, 716],
+    ],
   },
-  hollow:{
-    name:'Nightglass',description:'Two winding roads flank a vast fissure. Hold the rim to support both routes.',weather:'Drifting spores',
-    spawns:[[281,476],[1241,496]],teams:[[313,305],[1217,656],[316,657],[1213,307]],
-    deposits:[[116,343],[502,241],[1077,248],[1379,352],[133,590],[482,734],[1027,731],[1396,573]],
-    uplinks:[[739,171],[796,814]],pumps:[[444,463],[1088,508]],depots:[[538,574],[979,389]],
-    crates:[[226,238],[1316,737],[601,301],[937,678],[757,891],[760,100]],
+  hollow: {
+    name: 'Nightglass',
+    description: 'Two winding roads flank a vast fissure. Hold the rim to support both routes.',
+    weather: 'Drifting spores',
+    spawns: [
+      [281, 476],
+      [1241, 496],
+    ],
+    teams: [
+      [313, 305],
+      [1217, 656],
+      [316, 657],
+      [1213, 307],
+    ],
+    deposits: [
+      [116, 343],
+      [502, 241],
+      [1077, 248],
+      [1379, 352],
+      [133, 590],
+      [482, 734],
+      [1027, 731],
+      [1396, 573],
+    ],
+    uplinks: [
+      [739, 171],
+      [796, 814],
+    ],
+    pumps: [
+      [444, 463],
+      [1088, 508],
+    ],
+    depots: [
+      [538, 574],
+      [979, 389],
+    ],
+    crates: [
+      [226, 238],
+      [1316, 737],
+      [601, 301],
+      [937, 678],
+      [757, 891],
+      [760, 100],
+    ],
   },
 };
-function terrainType(map,x,y) {
-  if (x<12 || x>1524 || y<12 || y>1012) return 1;
-  const ellipse=(cx,cy,w,h)=>((x-cx)/w)**2+((y-cy)/h)**2<1;
-  switch(map) {
+function terrainType(map, x, y) {
+  if (x < 12 || x > 1524 || y < 12 || y > 1012) return 1;
+  const ellipse = (cx, cy, w, h) => ((x - cx) / w) ** 2 + ((y - cy) / h) ** 2 < 1;
+  switch (map) {
     case 'valley':
-      if (inRiver(x,y,banks)) return y>=236 && y<=279 ? 3 : y>=677 && y<=721 ? 4 : 2;
-      return Number(cliffs.some(p=>inside(x,y,p)) || outcrops.some(o=>ellipse(...o)));
-    case 'basin': return Number(mesas.some(p=>inside(x,y,p)));
+      if (inRiver(x, y, banks)) return y >= 236 && y <= 279 ? 3 : y >= 677 && y <= 721 ? 4 : 2;
+      return Number(cliffs.some(p => inside(x, y, p)) || outcrops.some(o => ellipse(...o)));
+    case 'basin':
+      return Number(mesas.some(p => inside(x, y, p)));
     case 'sound':
-      if (ellipse(754,495,68,38)) return 0;
-      if (inRiver(x,y,soundCoast)) return 2;
-      return Number(ellipse(0,0,236,149)||ellipse(1536,0,265,168)||ellipse(0,1024,198,224)||ellipse(1536,1024,244,240));
+      if (ellipse(754, 495, 68, 38)) return 0;
+      if (inRiver(x, y, soundCoast)) return 2;
+      return Number(
+        ellipse(0, 0, 236, 149) ||
+          ellipse(1536, 0, 265, 168) ||
+          ellipse(0, 1024, 198, 224) ||
+          ellipse(1536, 1024, 244, 240)
+      );
     case 'frost':
-      if (y>=425 && (inRiver(x,y,iceCoast)||ellipse(881,493,75,65))) return 2;
-      return Number(y<69 || ellipse(0,0,523,151)||ellipse(1536,0,603,123)||ellipse(0,0,174,432)||ellipse(1536,0,166,442)||ellipse(0,1024,262,229)||ellipse(1536,1024,294,201));
-    case 'junction': return Number(y<68||y>943||x<78||x>1451||ellipse(0,1024,225,259)||ellipse(1536,0,344,171)||ellipse(1536,1024,166,216));
+      if (y >= 425 && (inRiver(x, y, iceCoast) || ellipse(881, 493, 75, 65))) return 2;
+      return Number(
+        y < 69 ||
+          ellipse(0, 0, 523, 151) ||
+          ellipse(1536, 0, 603, 123) ||
+          ellipse(0, 0, 174, 432) ||
+          ellipse(1536, 0, 166, 442) ||
+          ellipse(0, 1024, 262, 229) ||
+          ellipse(1536, 1024, 294, 201)
+      );
+    case 'junction':
+      return Number(
+        y < 68 ||
+          y > 943 ||
+          x < 78 ||
+          x > 1451 ||
+          ellipse(0, 1024, 225, 259) ||
+          ellipse(1536, 0, 344, 171) ||
+          ellipse(1536, 1024, 166, 216)
+      );
     case 'atoll':
-      if(ellipse(759,504,141,63))return 0;
-      if(inRiver(y,x,atollCoast))return 2;
-      return Number(y<51||y>969||ellipse(0,0,266,148)||ellipse(1304,0,283,108)||ellipse(125,1024,384,117)||ellipse(1442,1024,310,132));
+      if (ellipse(759, 504, 141, 63)) return 0;
+      if (inRiver(y, x, atollCoast)) return 2;
+      return Number(
+        y < 51 ||
+          y > 969 ||
+          ellipse(0, 0, 266, 148) ||
+          ellipse(1304, 0, 283, 108) ||
+          ellipse(125, 1024, 384, 117) ||
+          ellipse(1442, 1024, 310, 132)
+      );
     case 'hollow':
-      return Number(y<70||y>934||x<38||x>1495||ellipse(759,479,194,211)||ellipse(0,0,206,282)||ellipse(1536,0,243,275)||ellipse(0,1024,301,285)||ellipse(1536,1024,239,300));
-    case 'caldera': return Number(x<61||x>1463||y<59||y>925||ellipse(767,484,118,88)||ellipse(0,0,310,204)||ellipse(1536,0,252,207)||ellipse(0,1024,234,244)||ellipse(1536,1024,245,235));
+      return Number(
+        y < 70 ||
+          y > 934 ||
+          x < 38 ||
+          x > 1495 ||
+          ellipse(759, 479, 194, 211) ||
+          ellipse(0, 0, 206, 282) ||
+          ellipse(1536, 0, 243, 275) ||
+          ellipse(0, 1024, 301, 285) ||
+          ellipse(1536, 1024, 239, 300)
+      );
+    case 'caldera':
+      return Number(
+        x < 61 ||
+          x > 1463 ||
+          y < 59 ||
+          y > 925 ||
+          ellipse(767, 484, 118, 88) ||
+          ellipse(0, 0, 310, 204) ||
+          ellipse(1536, 0, 252, 207) ||
+          ellipse(0, 1024, 234, 244) ||
+          ellipse(1536, 1024, 245, 235)
+      );
   }
 }
 const terrainCache = new Map();
-const landscapeFields=['deposits','crates','uplinks','pumps','houses','depots','rocks','groves'];
-const launchSlots=format=>format==='duel'?2:4;
-function landingPositions(o,arena=arenaFor(o)){
-  const points=o.format==='duel'?arena.spawns:arena.teams;
-  const first=(o.position||0)%points.length;
-  return points.map((_,i)=>points[first^i]);
+const landscapeFields = ['deposits', 'crates', 'uplinks', 'pumps', 'houses', 'depots', 'rocks', 'groves'];
+const launchSlots = format => (format === 'duel' ? 2 : 4);
+function landingPositions(o, arena = arenaFor(o)) {
+  const points = o.format === 'duel' ? arena.spawns : arena.teams;
+  const first = (o.position || 0) % points.length;
+  return points.map((_, i) => points[first ^ i]);
 }
-function arenaFor(o){
-  const arena=maps[o.map],layout=o.layout;
-  if(o.mission!=null||!layout||o.map!==layout.map||layout.starts.length!==launchSlots(o.format))return arena;
-  const changes=Object.fromEntries(landscapeFields.map(k=>[k,layout[k]]));
-  changes[o.format==='duel'?'spawns':'teams']=layout.starts;
-  return {...arena,...changes,name:layout.name,custom:true};
+function arenaFor(o) {
+  const arena = maps[o.map],
+    layout = o.layout;
+  if (o.mission != null || !layout || o.map !== layout.map || layout.starts.length !== launchSlots(o.format))
+    return arena;
+  const changes = Object.fromEntries(landscapeFields.map(k => [k, layout[k]]));
+  changes[o.format === 'duel' ? 'spawns' : 'teams'] = layout.starts;
+  return { ...arena, ...changes, name: layout.name, custom: true };
 }
 function makeTerrain(map) {
-  if (!terrainCache.has(map)) terrainCache.set(map,Uint8Array.from({length:COLS*ROWS},(_,i)=>{
-    const p=centerOf(i);
-    return terrainType(map,p.x/2,p.y/2);
-  }));
+  if (!terrainCache.has(map))
+    terrainCache.set(
+      map,
+      Uint8Array.from({ length: COLS * ROWS }, (_, i) => {
+        const p = centerOf(i);
+        return terrainType(map, p.x / 2, p.y / 2);
+      })
+    );
   return terrainCache.get(map);
 }
 
 // Each cell has a separate passability bit for land, ships and hovercraft.
 // Air traffic bypasses the grid. Ordered groups share paths toward the same cell.
-const land=1, sea=2, hover=4;
-const routeMask={land,sea,hover};
+const land = 1,
+  sea = 2,
+  hover = 4;
+const routeMask = { land, sea, hover };
 class Navigation {
-  constructor(map,arena=maps[map]) {
-    this.terrain=makeTerrain(map);
-    if(arena.custom){
-      this.terrain=this.terrain.slice();
-      for(const [cx,cy] of [...arena.rocks,...arena.groves]){
-        for(let i=-4;i<=4;i++)for(let j=-3;j<=3;j++){
-          const off=indexAt(cx*2+i*CELL,cy*2+j*CELL),q=centerOf(off);
-          if(((q.x-cx*2)/52)**2+((q.y-cy*2)/37)**2<1)this.terrain[off]=1;
-        }
+  constructor(map, arena = maps[map]) {
+    this.terrain = makeTerrain(map);
+    if (arena.custom) {
+      this.terrain = this.terrain.slice();
+      for (const [cx, cy] of [...arena.rocks, ...arena.groves]) {
+        for (let i = -4; i <= 4; i++)
+          for (let j = -3; j <= 3; j++) {
+            const off = indexAt(cx * 2 + i * CELL, cy * 2 + j * CELL),
+              q = centerOf(off);
+            if (((q.x - cx * 2) / 52) ** 2 + ((q.y - cy * 2) / 37) ** 2 < 1) this.terrain[off] = 1;
+          }
       }
     }
-    this.blocked=new Uint8Array(COLS*ROWS);
-    this.cost=new Int32Array(COLS*ROWS);
-    this.version=0;
-    this.routes=new Map();
-    this.rebuild([],[]);
+    this.blocked = new Uint8Array(COLS * ROWS);
+    this.cost = new Int32Array(COLS * ROWS);
+    this.version = 0;
+    this.routes = new Map();
+    this.rebuild([], []);
   }
   rebuild(buildings, ore) {
-    const broken=buildings.filter(u=>u.type==='bridge'&&u.broken).map(u=>u.crossing);
-    for (let i=0;i<this.terrain.length;i++) {
-      const t=this.terrain[i];
-      this.blocked[i] = t===1 ? 7 : t===2 || broken.includes(t) ? land : sea;
+    const broken = buildings.filter(u => u.type === 'bridge' && u.broken).map(u => u.crossing);
+    for (let i = 0; i < this.terrain.length; i++) {
+      const t = this.terrain[i];
+      this.blocked[i] = t === 1 ? 7 : t === 2 || broken.includes(t) ? land : sea;
     }
     for (const obj of [...buildings, ...ore]) {
-      if (obj.type==='bridge'||obj.hp<=0 || obj.stock<=0) continue;
-      const rx=obj.radius+(obj.type==='wall'?2:7),ry=obj.radius*0.71+7;
-      for (let y=obj.y-ry-CELL;y<=obj.y+ry+CELL;y+=CELL)
-        for (let x=obj.x-rx-CELL;x<=obj.x+rx+CELL;x+=CELL) {
-          const i=indexAt(x,y),p=centerOf(i);
-          if (((p.x-obj.x)/rx)**2+((p.y-obj.y)/ry)**2<=1) this.blocked[i]=7;
+      if (obj.type === 'bridge' || obj.hp <= 0 || obj.stock <= 0) continue;
+      const rx = obj.radius + (obj.type === 'wall' ? 2 : 7),
+        ry = obj.radius * 0.71 + 7;
+      for (let y = obj.y - ry - CELL; y <= obj.y + ry + CELL; y += CELL)
+        for (let x = obj.x - rx - CELL; x <= obj.x + rx + CELL; x += CELL) {
+          const i = indexAt(x, y),
+            p = centerOf(i);
+          if (((p.x - obj.x) / rx) ** 2 + ((p.y - obj.y) / ry) ** 2 <= 1) this.blocked[i] = 7;
         }
     }
     this.version++;
     this.routes.clear();
   }
-  free(x,y,domain='land') {
-    return x>=10&&y>=10&&x<WIDTH-10&&y<HEIGHT-10&&!(this.blocked[indexAt(x,y)] & routeMask[domain]);
+  free(x, y, domain = 'land') {
+    return (
+      x >= 10 && y >= 10 && x < WIDTH - 10 && y < HEIGHT - 10 && !(this.blocked[indexAt(x, y)] & routeMask[domain])
+    );
   }
-  nearest(x,y,domain='land',limit=COLS) {
-    const cell=indexAt(x,y),mask=routeMask[domain];
-    if (!(this.blocked[cell]&mask)) return cell;
-    const cx=cell%COLS,cy=Math.floor(cell/COLS);
-    for (let r=1;r<=limit;r++) {
-      let best=-1,score=Infinity;
-      for (let dy=-r;dy<=r;dy++) {
-        const b=cy+dy;
-        if (b<0||b>=ROWS) continue;
-        for (let dx=-r;dx<=r;dx+=Math.abs(dy)===r?1:r*2) {
-          const a=cx+dx,i=b*COLS+a;
-          if (a<0||a>=COLS||this.blocked[i]&mask) continue;
-          const d=((a+0.5)*CELL-x)**2+((b+0.5)*CELL-y)**2;
-          if (d<score) { best=i;score=d; }
+  nearest(x, y, domain = 'land', limit = COLS) {
+    const cell = indexAt(x, y),
+      mask = routeMask[domain];
+    if (!(this.blocked[cell] & mask)) return cell;
+    const cx = cell % COLS,
+      cy = Math.floor(cell / COLS);
+    for (let r = 1; r <= limit; r++) {
+      let best = -1,
+        score = Infinity;
+      for (let dy = -r; dy <= r; dy++) {
+        const b = cy + dy;
+        if (b < 0 || b >= ROWS) continue;
+        for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : r * 2) {
+          const a = cx + dx,
+            i = b * COLS + a;
+          if (a < 0 || a >= COLS || this.blocked[i] & mask) continue;
+          const d = ((a + 0.5) * CELL - x) ** 2 + ((b + 0.5) * CELL - y) ** 2;
+          if (d < score) {
+            best = i;
+            score = d;
+          }
         }
       }
-      if (best>=0) return best;
+      if (best >= 0) return best;
     }
     return -1;
   }
-  clear(a,b,domain) {
-    let i=indexAt(a.x,a.y);
-    const end=indexAt(b.x,b.y),dx=b.x-a.x,dy=b.y-a.y;
-    const sx=Math.sign(dx),sy=Math.sign(dy)*COLS,mask=routeMask[domain];
-    const tx=CELL/Math.abs(dx),ty=CELL/Math.abs(dy);
-    let x=dx?((Math.floor(a.x/CELL)+(dx>0))*CELL-a.x)/dx:Infinity;
-    let y=dy?((Math.floor(a.y/CELL)+(dy>0))*CELL-a.y)/dy:Infinity;
-    while(i!==end) {
-      if (Math.floor(i/COLS)===Math.floor(end/COLS)||(i%COLS!==end%COLS&&x<y)) {i+=sx;x+=tx;}
-      else {i+=sy;y+=ty;}
-      if (this.blocked[i]&mask) return false;
+  clear(a, b, domain) {
+    let i = indexAt(a.x, a.y);
+    const end = indexAt(b.x, b.y),
+      dx = b.x - a.x,
+      dy = b.y - a.y;
+    const sx = Math.sign(dx),
+      sy = Math.sign(dy) * COLS,
+      mask = routeMask[domain];
+    const tx = CELL / Math.abs(dx),
+      ty = CELL / Math.abs(dy);
+    let x = dx ? ((Math.floor(a.x / CELL) + (dx > 0)) * CELL - a.x) / dx : Infinity;
+    let y = dy ? ((Math.floor(a.y / CELL) + (dy > 0)) * CELL - a.y) / dy : Infinity;
+    while (i !== end) {
+      if (Math.floor(i / COLS) === Math.floor(end / COLS) || (i % COLS !== end % COLS && x < y)) {
+        i += sx;
+        x += tx;
+      } else {
+        i += sy;
+        y += ty;
+      }
+      if (this.blocked[i] & mask) return false;
     }
     return true;
   }
-  flow(end,mask) {
-    const key=end*8+mask;
-    if(this.routes.has(key))return this.routes.get(key);
-    const {cost,blocked}=this;
+  flow(end, mask) {
+    const key = end * 8 + mask;
+    if (this.routes.has(key)) return this.routes.get(key);
+    const { cost, blocked } = this;
     // Bucketed Dijkstra keeps diagonal movement from creating long zigzags.
-    const next=new Int16Array(blocked.length).fill(-1);
-    const buckets=[[end],[],[],[]];
+    const next = new Int16Array(blocked.length).fill(-1);
+    const buckets = [[end], [], [], []];
     cost.fill(1e8);
-    cost[end]=0;
-    next[end]=end;
-    let queued=1,distance=0;
-    while(queued){
-      const bucket=buckets[distance%4];
-      if(!bucket.length){distance++;continue;}
-      const i=bucket.pop();
+    cost[end] = 0;
+    next[end] = end;
+    let queued = 1,
+      distance = 0;
+    while (queued) {
+      const bucket = buckets[distance % 4];
+      if (!bucket.length) {
+        distance++;
+        continue;
+      }
+      const i = bucket.pop();
       queued--;
-      if(cost[i]!==distance)continue;
-      for(let dy=-COLS;dy<=COLS;dy+=COLS)
-        for(let dx=-1;dx<=1;dx++){
-          const n=i+dx+dy;
-          const alt=distance+(dx&&dy?3:2);
-          if(cost[n]<=alt||(blocked[n]|blocked[i+dx]|blocked[i+dy])&mask)continue;
-          cost[n]=alt;
-          next[n]=i;
-          buckets[alt%4].push(n);
+      if (cost[i] !== distance) continue;
+      for (let dy = -COLS; dy <= COLS; dy += COLS)
+        for (let dx = -1; dx <= 1; dx++) {
+          const n = i + dx + dy;
+          const alt = distance + (dx && dy ? 3 : 2);
+          if (cost[n] <= alt || (blocked[n] | blocked[i + dx] | blocked[i + dy]) & mask) continue;
+          cost[n] = alt;
+          next[n] = i;
+          buckets[alt % 4].push(n);
           queued++;
         }
     }
-    if(this.routes.size>=84)this.routes.delete(this.routes.keys().next().value);
-    this.routes.set(key,next);
+    if (this.routes.size >= 84) this.routes.delete(this.routes.keys().next().value);
+    this.routes.set(key, next);
     return next;
   }
-  path(from,to,domain='land') {
-    const dest={x:clamp(to.x,24,WIDTH-24),y:clamp(to.y,24,HEIGHT-24)};
-    if(domain==='air')return [dest];
-    const start=this.nearest(from.x,from.y,domain),end=this.nearest(dest.x,dest.y,domain);
-    if(start<0||end<0)return [];
-    const goal=this.free(dest.x,dest.y,domain)?dest:centerOf(end);
-    if(this.clear(from,goal,domain))return [goal];
+  path(from, to, domain = 'land') {
+    const dest = { x: clamp(to.x, 24, WIDTH - 24), y: clamp(to.y, 24, HEIGHT - 24) };
+    if (domain === 'air') return [dest];
+    const start = this.nearest(from.x, from.y, domain),
+      end = this.nearest(dest.x, dest.y, domain);
+    if (start < 0 || end < 0) return [];
+    const goal = this.free(dest.x, dest.y, domain) ? dest : centerOf(end);
+    if (this.clear(from, goal, domain)) return [goal];
 
     // A formation shares one flow field. Trace both ends toward its center,
     // then smooth across the join so units fan out before the last turn.
-    const mask=routeMask[domain],anchor=to.anchor;
-    let via=anchor?this.nearest(anchor.x,anchor.y,domain):end;
-    let next=this.flow(via,mask);
-    if(via!==end&&(next[start]<0||next[end]<0)){
-      via=end;next=this.flow(end,mask);
+    const mask = routeMask[domain],
+      anchor = to.anchor;
+    let via = anchor ? this.nearest(anchor.x, anchor.y, domain) : end;
+    let next = this.flow(via, mask);
+    if (via !== end && (next[start] < 0 || next[end] < 0)) {
+      via = end;
+      next = this.flow(end, mask);
     }
-    if(next[start]<0)return [];
-    const route=[],tail=[];
-    let last=from,previous=start;
-    const visit=i=>{
-      const p=i===end?goal:centerOf(i);
-      if(previous!==start&&!this.clear(last,p,domain))route.push(last=centerOf(previous));
-      previous=i;
+    if (next[start] < 0) return [];
+    const route = [],
+      tail = [];
+    let last = from,
+      previous = start;
+    const visit = i => {
+      const p = i === end ? goal : centerOf(i);
+      if (previous !== start && !this.clear(last, p, domain)) route.push((last = centerOf(previous)));
+      previous = i;
     };
-    for(let i=end;i!==via;i=next[i])tail.push(i);
-    for(let i=start;i!==via;i=next[i]){
-      if(via!==end&&i!==start&&this.clear(centerOf(i),goal,domain)){
-        visit(end);route.push(goal);return route;
+    for (let i = end; i !== via; i = next[i]) tail.push(i);
+    for (let i = start; i !== via; i = next[i]) {
+      if (via !== end && i !== start && this.clear(centerOf(i), goal, domain)) {
+        visit(end);
+        route.push(goal);
+        return route;
       }
       visit(next[i]);
     }
-    while(tail.length)visit(tail.pop());
+    while (tail.length) visit(tail.pop());
     route.push(goal);
     return route;
   }

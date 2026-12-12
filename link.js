@@ -1,383 +1,550 @@
 'use strict';
 
-const roomAlphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const randomCode=(size=6)=>Array.from(crypto.getRandomValues(new Uint8Array(size)),x=>roomAlphabet[x%roomAlphabet.length]).join('');
-const localFile=location.protocol==='file:';
+const roomAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const randomCode = (size = 6) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(size)), x => roomAlphabet[x % roomAlphabet.length]).join('');
+const localFile = location.protocol === 'file:';
 
 // A tab keeps its seat through short Wi-Fi drops and browser stream resets.
 // Reopen explicitly so even a fatal EventSource error gets a retry.
-function lanPort(path,opened){
-  let stream,deadline,retry,ready=false,closed=false,failed=false;
-  let pending=Promise.resolve(),seq=0,last=0;
-  function lost(){
-    if(closed)return;
-    failed=true;
+function lanPort(path, opened) {
+  let stream,
+    deadline,
+    retry,
+    ready = false,
+    closed = false,
+    failed = false;
+  let pending = Promise.resolve(),
+    seq = 0,
+    last = 0;
+  function lost() {
+    if (closed) return;
+    failed = true;
     net.disconnected();
   }
-  function listen(){
-    deadline??=setTimeout(lost,4000);
-    stream=new EventSource(path+(ready?'?after='+last:''));
-    stream.onopen=()=>{
-      clearTimeout(deadline);deadline=null;
-      if(!ready){ready=true;opened();}
+  function listen() {
+    deadline ??= setTimeout(lost, 4000);
+    stream = new EventSource(path + (ready ? '?after=' + last : ''));
+    stream.onopen = () => {
+      clearTimeout(deadline);
+      deadline = null;
+      if (!ready) {
+        ready = true;
+        opened();
+      }
     };
-    stream.onmessage=event=>{
-      const n=Number(event.lastEventId);
-      if(n<=last)return;
-      if(n!==last+1){lost();return;}
-      last=n;
+    stream.onmessage = event => {
+      const n = Number(event.lastEventId);
+      if (n <= last) return;
+      if (n !== last + 1) {
+        lost();
+        return;
+      }
+      last = n;
       net.receive(JSON.parse(event.data));
     };
-    stream.onerror=()=>{
+    stream.onerror = () => {
       stream.close();
-      if(!closed)retry=setTimeout(listen,250);
+      if (!closed) retry = setTimeout(listen, 250);
     };
   }
-  async function send(body,leaving){
-    if(failed)return;
-    const until=performance.now()+4000;
-    while(performance.now()<until){
-      try{
-        const signal=AbortSignal.timeout(Math.max(1,Math.min(1200,Math.ceil(until-performance.now()))));
-        const response=await fetch(path,{method:'POST',body,keepalive:leaving,signal});
-        if(response.ok)return;
-        if(response.status<500)break;
-      }catch{}
-      if(closed)return;
-      await new Promise(resolve=>setTimeout(resolve,160));
+  async function send(body, leaving) {
+    if (failed) return;
+    const until = performance.now() + 4000;
+    while (performance.now() < until) {
+      try {
+        const signal = AbortSignal.timeout(Math.max(1, Math.min(1200, Math.ceil(until - performance.now()))));
+        const response = await fetch(path, { method: 'POST', body, keepalive: leaving, signal });
+        if (response.ok) return;
+        if (response.status < 500) break;
+      } catch {}
+      if (closed) return;
+      await new Promise(resolve => setTimeout(resolve, 160));
     }
     lost();
   }
   listen();
   return {
-    postMessage(data){
-      const body=JSON.stringify({...data,seq:++seq}),leaving=data.type==='bye';
-      pending=pending.then(()=>send(body,leaving));
+    postMessage(data) {
+      const body = JSON.stringify({ ...data, seq: ++seq }),
+        leaving = data.type === 'bye';
+      pending = pending.then(() => send(body, leaving));
     },
-    close(){
-      closed=true;
-      clearTimeout(deadline);clearTimeout(retry);
+    close() {
+      closed = true;
+      clearTimeout(deadline);
+      clearTimeout(retry);
       stream.close();
     },
   };
 }
-const net={
-  active:false,room:null,port:null,id:null,hostId:null,players:[],options:null,mySide:null,
-  get owner(){return !!this.hostId&&this.hostId===this.id;},
-  get invite(){return localFile?this.room:(this.origin||location.origin)+'/#join='+this.room;},
-  get size(){return cooperative(this.options.mode)||this.options.format==='duel'?2:4;},
-  get seats(){
-    const order=this.options.format==='teams'?[0,2,1,3]:[0,1,2,3];
-    return order.slice(0,this.size);
+const net = {
+  active: false,
+  room: null,
+  port: null,
+  id: null,
+  hostId: null,
+  players: [],
+  options: null,
+  mySide: null,
+  get owner() {
+    return !!this.hostId && this.hostId === this.id;
   },
-  get name(){return ($('nickname')?.value||recall('nickname','Commander')).trim().slice(0,20)||'Commander';},
-  join(){
-    const code=$('room-code').value.trim().toUpperCase();
-    if(!/^[A-Z2-9]{6}$/.test(code)){toast('Enter the six-character room code.');return;}
-    this.connect(code,false);
+  get invite() {
+    return localFile ? this.room : (this.origin || location.origin) + '/#join=' + this.room;
   },
-  host(){
-    this.options={...battleSetup,mission:null};
-    this.connect(randomCode(),true);
+  get size() {
+    return cooperative(this.options.mode) || this.options.format === 'duel' ? 2 : 4;
   },
-  connect(code,owner){
-    if(this.room)return;
-    const name=this.name;
-    remember('nickname',name);
-    this.id=randomCode(16);
-    this.room=code;this.active=false;this.hostId=owner?this.id:null;
-    this.lobbyChat=[];this.draft='';this.origin=null;
-    this.players=[{id:this.id,name,seat:0,ready:owner,side:owner?this.mySide??battleSetup.side:battleSetup.side,commander:battleSetup.commander}];
-    const opened=()=>{
-      if(owner)renderScreen('lobby');
-      else{
-        this.broadcast('hello',this.players[0]);
-        this.joinTimer=setTimeout(()=>{
-          if(this.room===code&&!this.hostId){this.close();renderScreen('multiplayer');toast('Room not found. Check the code and connection.');}
-        },5200);
+  get seats() {
+    const order = this.options.format === 'teams' ? [0, 2, 1, 3] : [0, 1, 2, 3];
+    return order.slice(0, this.size);
+  },
+  get name() {
+    return ($('nickname')?.value || recall('nickname', 'Commander')).trim().slice(0, 20) || 'Commander';
+  },
+  join() {
+    const code = $('room-code').value.trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) {
+      toast('Enter the six-character room code.');
+      return;
+    }
+    this.connect(code, false);
+  },
+  host() {
+    this.options = { ...battleSetup, mission: null };
+    this.connect(randomCode(), true);
+  },
+  connect(code, owner) {
+    if (this.room) return;
+    const name = this.name;
+    remember('nickname', name);
+    this.id = randomCode(16);
+    this.room = code;
+    this.active = false;
+    this.hostId = owner ? this.id : null;
+    this.lobbyChat = [];
+    this.draft = '';
+    this.origin = null;
+    this.players = [
+      {
+        id: this.id,
+        name,
+        seat: 0,
+        ready: owner,
+        side: owner ? (this.mySide ?? battleSetup.side) : battleSetup.side,
+        commander: battleSetup.commander,
+      },
+    ];
+    const opened = () => {
+      if (owner) renderScreen('lobby');
+      else {
+        this.broadcast('hello', this.players[0]);
+        this.joinTimer = setTimeout(() => {
+          if (this.room === code && !this.hostId) {
+            this.close();
+            renderScreen('multiplayer');
+            toast('Room not found. Check the code and connection.');
+          }
+        }, 5200);
       }
     };
-    if(localFile){
-      if(!window.BroadcastChannel){this.close();toast('Use the LAN edition in this browser.');return;}
-      this.port=new BroadcastChannel('riftline-2-'+code);
-      this.port.onmessage=e=>this.receive(e.data);
+    if (localFile) {
+      if (!window.BroadcastChannel) {
+        this.close();
+        toast('Use the LAN edition in this browser.');
+        return;
+      }
+      this.port = new BroadcastChannel('riftline-2-' + code);
+      this.port.onmessage = e => this.receive(e.data);
       opened();
-    }else{
-      this.port=lanPort('/rooms/'+code+'/'+this.id,opened);
-      if(owner)fetch('/invite').then(r=>r.ok?r.text():'').then(origin=>{
-        if(!/^http:\/\/[0-9.]+:\d+$/.test(origin))return;
-        this.origin=origin;
-        if($('invite'))$('invite').value=this.invite;
-      }).catch(()=>{});
+    } else {
+      this.port = lanPort('/rooms/' + code + '/' + this.id, opened);
+      if (owner)
+        fetch('/invite')
+          .then(r => (r.ok ? r.text() : ''))
+          .then(origin => {
+            if (!/^http:\/\/[0-9.]+:\d+$/.test(origin)) return;
+            this.origin = origin;
+            if ($('invite')) $('invite').value = this.invite;
+          })
+          .catch(() => {});
     }
   },
-  broadcast(type,data={}){
-    this.port?.postMessage({type,from:this.id,...data});
+  broadcast(type, data = {}) {
+    this.port?.postMessage({ type, from: this.id, ...data });
   },
-  share(){
-    this.broadcast('lobby',{options:this.options,players:this.players});
+  share() {
+    this.broadcast('lobby', { options: this.options, players: this.players });
     renderScreen('lobby');
   },
-  changeSlot(key,value){
-    if(this.owner)this.assign(this.players[0],key,value);
-    else this.broadcast('pick',{key,value});
+  changeSlot(key, value) {
+    if (this.owner) this.assign(this.players[0], key, value);
+    else this.broadcast('pick', { key, value });
   },
-  assign(player,key,value){
-    if(key==='seat'){
-      if(!this.seats.includes(value)||this.players.some(p=>p.seat===value))return;
-    }else if(key==='ready')value=!!value;
-    else if(key==='side'){if(![0,1].includes(value))return;}
-    else if(key==='commander'){if(![0,1,2].includes(value))return;}
-    else return;
-    player[key]=value;
-    if(key!=='ready'&&player.id!==this.hostId)player.ready=false;
+  assign(player, key, value) {
+    if (key === 'seat') {
+      if (!this.seats.includes(value) || this.players.some(p => p.seat === value)) return;
+    } else if (key === 'ready') value = !!value;
+    else if (key === 'side') {
+      if (![0, 1].includes(value)) return;
+    } else if (key === 'commander') {
+      if (![0, 1, 2].includes(value)) return;
+    } else return;
+    player[key] = value;
+    if (key !== 'ready' && player.id !== this.hostId) player.ready = false;
     this.share();
   },
-  receive(msg){
-    if(!msg||!this.room||this.id===msg.from)return;
-    const p=this.players.find(a=>a.id===msg.from);
-    if(this.owner){
-      if(msg.type==='hello'){
-        if(this.active||this.players.length>=this.size){
-          this.broadcast('reject',{target:msg.from,reason:this.active?'This match has started.':'This room is full.'});
+  receive(msg) {
+    if (!msg || !this.room || this.id === msg.from) return;
+    const p = this.players.find(a => a.id === msg.from);
+    if (this.owner) {
+      if (msg.type === 'hello') {
+        if (this.active || this.players.length >= this.size) {
+          this.broadcast('reject', {
+            target: msg.from,
+            reason: this.active ? 'This match has started.' : 'This room is full.',
+          });
           return;
         }
-        const seat=this.seats.find(id=>!this.players.some(a=>a.seat===id));
-        if(!p)this.players.push({id:msg.from,seat,ready:false,name:String(msg.name).slice(0,20),side:msg.side===1?1:0,commander:[0,1,2].includes(msg.commander)?msg.commander:0});
-        this.share();return;
+        const seat = this.seats.find(id => !this.players.some(a => a.seat === id));
+        if (!p)
+          this.players.push({
+            id: msg.from,
+            seat,
+            ready: false,
+            name: String(msg.name).slice(0, 20),
+            side: msg.side === 1 ? 1 : 0,
+            commander: [0, 1, 2].includes(msg.commander) ? msg.commander : 0,
+          });
+        this.share();
+        return;
       }
-      if(!p)return;
-      if(msg.type==='pick'&&!this.active)this.assign(p,msg.key,msg.value);
-      if(msg.type==='order'&&this.active&&!game.result)this.apply(p.seat,msg.cmd);
+      if (!p) return;
+      if (msg.type === 'pick' && !this.active) this.assign(p, msg.key, msg.value);
+      if (msg.type === 'order' && this.active && !game.result) this.apply(p.seat, msg.cmd);
     }
-    if(msg.type==='reject'&&msg.target===this.id&&!this.hostId){this.close();renderScreen('multiplayer');toast(msg.reason);return;}
-    if(msg.type==='lobby'&&!this.active&&(!this.hostId||this.hostId===msg.from)&&msg.players.some(a=>a.id===this.id)){
+    if (msg.type === 'reject' && msg.target === this.id && !this.hostId) {
+      this.close();
+      renderScreen('multiplayer');
+      toast(msg.reason);
+      return;
+    }
+    if (
+      msg.type === 'lobby' &&
+      !this.active &&
+      (!this.hostId || this.hostId === msg.from) &&
+      msg.players.some(a => a.id === this.id)
+    ) {
       clearTimeout(this.joinTimer);
-      this.hostId=msg.from;this.players=msg.players;this.options=msg.options;
+      this.hostId = msg.from;
+      this.players = msg.players;
+      this.options = msg.options;
       renderScreen('lobby');
     }
-    if(msg.type==='bye'&&p){this.depart(p);return;}
-    if(msg.type==='chat'&&p){
-      const text=String(msg.text).slice(0,150);
-      if(this.active)chatLine(p.name,text);else lobbyLine(p.name,text);
+    if (msg.type === 'bye' && p) {
+      this.depart(p);
+      return;
     }
-    if(msg.from!==this.hostId)return;
-    if(msg.type==='begin'&&!this.active){
-      this.players=msg.players;this.start(msg.options);
+    if (msg.type === 'chat' && p) {
+      const text = String(msg.text).slice(0, 150);
+      if (this.active) chatLine(p.name, text);
+      else lobbyLine(p.name, text);
     }
-    if(msg.type==='frames'&&this.active&&!game.result){
-      if(msg.until<this.until)return;
-      this.until=msg.until;
+    if (msg.from !== this.hostId) return;
+    if (msg.type === 'begin' && !this.active) {
+      this.players = msg.players;
+      this.start(msg.options);
+    }
+    if (msg.type === 'frames' && this.active && !game.result) {
+      if (msg.until < this.until) return;
+      this.until = msg.until;
       this.inputs.push(...msg.inputs);
-      for(const [frame,id,cmd] of msg.inputs)groupLog.push([frame,cmd,id]);
-      if(msg.state){
+      for (const [frame, id, cmd] of msg.inputs) groupLog.push([frame, cmd, id]);
+      if (msg.state) {
         // The host periodically corrects clock drift and browser math differences.
         game.importState(msg.state);
-        this.inputs=[];
+        this.inputs = [];
       }
-      while(game.frame<this.until-3&&!game.result)this.clientTick();
-      if(game.result)endGame();
+      while (game.frame < this.until - 3 && !game.result) this.clientTick();
+      if (game.result) endGame();
     }
-    if(msg.type==='error'&&msg.target===this.id)failure(msg.text);
+    if (msg.type === 'error' && msg.target === this.id) failure(msg.text);
   },
-  launch(){
-    if(!this.owner||this.players.length<2||this.active)return;
-    const o={...this.options,humans:[],sides:[],leaders:[],names:[],seed:Math.floor(Math.random()*2**31)+1};
-    for(const p of this.players){
-      o.humans.push(p.seat);o.sides[p.seat]=p.side;o.leaders[p.seat]=p.commander;o.names[p.seat]=p.name;
+  launch() {
+    if (!this.owner || this.players.length < 2 || this.active) return;
+    const o = {
+      ...this.options,
+      humans: [],
+      sides: [],
+      leaders: [],
+      names: [],
+      seed: Math.floor(Math.random() * 2 ** 31) + 1,
+    };
+    for (const p of this.players) {
+      o.humans.push(p.seat);
+      o.sides[p.seat] = p.side;
+      o.leaders[p.seat] = p.commander;
+      o.names[p.seat] = p.name;
     }
-    o.side=o.sides[0]??o.side;
-    if(this.start(o))this.broadcast('begin',{options:o,players:this.players});
+    o.side = o.sides[0] ?? o.side;
+    if (this.start(o)) this.broadcast('begin', { options: o, players: this.players });
   },
-  start(opts){
-    this.options=opts;this.active=true;this.inputs=[];this.until=0;
-    const local=this.players.find(p=>p.id===this.id);
-    if(!beginGame(opts,null,null,local.seat)){
-      this.active=false;
-      if(!this.owner)this.leave();
+  start(opts) {
+    this.options = opts;
+    this.active = true;
+    this.inputs = [];
+    this.until = 0;
+    const local = this.players.find(p => p.id === this.id);
+    if (!beginGame(opts, null, null, local.seat)) {
+      this.active = false;
+      if (!this.owner) this.leave();
       return false;
     }
-    this.lastFrameAt=performance.now();
-    this.background=setInterval(()=>{
-      if(!document.hidden||!game||game.result||!this.active)return;
-      const now=performance.now(),elapsed=clamp(Math.floor((now-this.lastFrameAt)/50),0,40);
-      for(let i=0;i<elapsed&&!game.result;i++)this.advance();
-      if(game.result)endGame();
-    },200);
+    this.lastFrameAt = performance.now();
+    this.background = setInterval(() => {
+      if (!document.hidden || !game || game.result || !this.active) return;
+      const now = performance.now(),
+        elapsed = clamp(Math.floor((now - this.lastFrameAt) / 50), 0, 40);
+      for (let i = 0; i < elapsed && !game.result; i++) this.advance();
+      if (game.result) endGame();
+    }, 200);
     return true;
   },
-  sendCommand(cmd){
-    if(this.owner)this.apply(seat,cmd);
-    else this.broadcast('order',{cmd});
+  sendCommand(cmd) {
+    if (this.owner) this.apply(seat, cmd);
+    else this.broadcast('order', { cmd });
   },
-  record(id,cmd){
-    this.inputs.push([game.frame,id,cmd]);
-    groupLog.push([game.frame,cmd,id]);
+  record(id, cmd) {
+    this.inputs.push([game.frame, id, cmd]);
+    groupLog.push([game.frame, cmd, id]);
   },
-  apply(id,cmd){
-    if(!cmd||cmd.act==='takeover'||!Number.isInteger(id))return;
-    const err=game.command(id,cmd);
-    this.record(id,cmd);
-    if(err){
-      if(id===seat)failure(err);
-      else this.broadcast('error',{target:this.players.find(p=>p.seat===id)?.id,text:err});
+  apply(id, cmd) {
+    if (!cmd || cmd.act === 'takeover' || !Number.isInteger(id)) return;
+    const err = game.command(id, cmd);
+    this.record(id, cmd);
+    if (err) {
+      if (id === seat) failure(err);
+      else this.broadcast('error', { target: this.players.find(p => p.seat === id)?.id, text: err });
     }
   },
-  clientTick(){
-    while(this.inputs.length&&this.inputs[0][0]<=game.frame){
-      const [,id,cmd]=this.inputs.shift();
-      if(cmd?.act==='takeover')game.teams[id].human=false;
-      else game.command(id,cmd);
+  clientTick() {
+    while (this.inputs.length && this.inputs[0][0] <= game.frame) {
+      const [, id, cmd] = this.inputs.shift();
+      if (cmd?.act === 'takeover') game.teams[id].human = false;
+      else game.command(id, cmd);
     }
     game.tick();
   },
-  advance(){
-    this.lastFrameAt=performance.now();
-    if(!this.owner){
-      if(game.frame<this.until)this.clientTick();
+  advance() {
+    this.lastFrameAt = performance.now();
+    if (!this.owner) {
+      if (game.frame < this.until) this.clientTick();
       return;
     }
     game.tick();
-    if(game.frame%2===0||game.result){
-      const state=game.frame%120===0||game.result?game.exportState():null;
-      this.broadcast('frames',{until:game.frame,inputs:this.inputs.splice(0),state});
+    if (game.frame % 2 === 0 || game.result) {
+      const state = game.frame % 120 === 0 || game.result ? game.exportState() : null;
+      this.broadcast('frames', { until: game.frame, inputs: this.inputs.splice(0), state });
     }
   },
-  depart(player){
-    this.players=this.players.filter(p=>p!==player);
-    if(player.id===this.hostId){
-      this.hostId=this.players[0]?.id;
-      if(this.owner&&this.active){
-        while(game.frame<this.until&&!game.result)this.clientTick();
-        this.inputs=[];
-      }else if(this.owner)this.players[0].ready=true;
+  depart(player) {
+    this.players = this.players.filter(p => p !== player);
+    if (player.id === this.hostId) {
+      this.hostId = this.players[0]?.id;
+      if (this.owner && this.active) {
+        while (game.frame < this.until && !game.result) this.clientTick();
+        this.inputs = [];
+      } else if (this.owner) this.players[0].ready = true;
     }
-    if(this.active){
-      if(!game.result){
-        if(this.owner){
-          game.teams[player.seat].human=false;
-          this.record(player.seat,{act:'takeover'});
+    if (this.active) {
+      if (!game.result) {
+        if (this.owner) {
+          game.teams[player.seat].human = false;
+          this.record(player.seat, { act: 'takeover' });
         }
-        chatLine('System',player.name+' left. Computer taking over.');
+        chatLine('System', player.name + ' left. Computer taking over.');
       }
-    }else if(this.owner)this.share();
+    } else if (this.owner) this.share();
     else renderScreen('lobby');
   },
-  disconnected(){
-    if(!this.room)return;
+  disconnected() {
+    if (!this.room) return;
     this.close();
-    if(game)mainMenu();
+    if (game) mainMenu();
     renderScreen('multiplayer');
     toast('Room connection lost. Check the LAN host.');
   },
-  close(){
-    clearTimeout(this.joinTimer);clearInterval(this.background);
-    if(this.room)this.broadcast('bye');
-    this.port?.close();this.port=null;
-    this.room=null;this.hostId=null;this.active=false;this.players=[];
+  close() {
+    clearTimeout(this.joinTimer);
+    clearInterval(this.background);
+    if (this.room) this.broadcast('bye');
+    this.port?.close();
+    this.port = null;
+    this.room = null;
+    this.hostId = null;
+    this.active = false;
+    this.players = [];
   },
-  leave(){this.close();renderScreen('multiplayer');},
-  async copy(){
-    const text=this.invite;
-    try{await navigator.clipboard.writeText(text);toast('Invite copied');}
-    catch{
-      const input=$('invite');input.focus();input.select();
-      if(document.execCommand?.('copy'))toast('Invite copied');
+  leave() {
+    this.close();
+    renderScreen('multiplayer');
+  },
+  async copy() {
+    const text = this.invite;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Invite copied');
+    } catch {
+      const input = $('invite');
+      input.focus();
+      input.select();
+      if (document.execCommand?.('copy')) toast('Invite copied');
       else toast('Select and copy the invite.');
     }
   },
 };
 
-function networkScreen(){
-  const code=location.hash.slice(6).toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,6);
-  return `${heading('Multiplayer',localFile?'Local device':'Local network')}<div class="shell-content net-screen">
+function networkScreen() {
+  const code = location.hash
+    .slice(6)
+    .toUpperCase()
+    .replace(/[^A-Z2-9]/g, '')
+    .slice(0, 6);
+  return `${heading('Multiplayer', localFile ? 'Local device' : 'Local network')}<div class="shell-content net-screen">
     <section>
       <small>Command identity</small><input id="nickname" aria-label="Commander name" maxlength="20" autocomplete="nickname" value="${escapeText(net.name)}">
       <div class="cap"><b>Create a match</b></div>
       <p>Host a duel, team up against the computer, defend a shared front or fight for yourself. Two to four commanders.</p>
-      ${regularButton('host','Host match','network')}
+      ${regularButton('host', 'Host match', 'network')}
       <div class="cap"><b>Join a match</b></div>
-      <div class="join-form"><input id="room-code" aria-label="Room code" maxlength="6" autocomplete="off" placeholder="Room code" value="${code}">${regularButton('join-room','Join')}</div>
+      <div class="join-form"><input id="room-code" aria-label="Room code" maxlength="6" autocomplete="off" placeholder="Room code" value="${code}">${regularButton('join-room', 'Join')}</div>
     </section>
     <section class="network-info">
-      ${figure('mission 2',780,440)}<h3>${localFile?'Playing on two devices?':'Invite your squad'}</h3>
-      ${localFile?`<p>This offline file connects windows in the same browser. Open another window with this file and enter the host’s room code.</p>
-        <p>For separate devices, download the LAN bundle from the <a href="https://github.com/davidhu2000/riftline/releases/latest" target="_blank" rel="noopener noreferrer">release page</a>. Extract both files and run <code>node server.mjs</code> on one computer. Open the printed network address on each device.</p>`:
-        '<p>Share the room link with players on the same network. Leave the LAN server running during the match. The host chooses the battlefield and rules. Every player picks their own faction.</p>'}
+      ${figure('mission 2', 780, 440)}<h3>${localFile ? 'Playing on two devices?' : 'Invite your squad'}</h3>
+      ${
+        localFile
+          ? `<p>This offline file connects windows in the same browser. Open another window with this file and enter the host’s room code.</p>
+        <p>For separate devices, download the LAN bundle from the <a href="https://github.com/davidhu2000/riftline/releases/latest" target="_blank" rel="noopener noreferrer">release page</a>. Extract both files and run <code>node server.mjs</code> on one computer. Open the printed network address on each device.</p>`
+          : '<p>Share the room link with players on the same network. Leave the LAN server running during the match. The host chooses the battlefield and rules. Every player picks their own faction.</p>'
+      }
     </section></div>`;
 }
-function lobbyScreen(){
-  const me=net.players.find(p=>p.id===net.id),o=net.options;
-  const url=net.invite,arena=arenaFor(o),teams=o.format==='teams';
-  const spots=net.seats.map((id,i)=>{
-    const p=net.players.find(a=>a.seat===id);
-    const label=teams?(id%2?'B':'A'):pad(i+1);
-    const army=o.armies?.[id];
-    const alternate=army?.captain==null?'Computer':cast[army.captain][0];
-    const state=p?.id===net.hostId?'Host':p?.ready?'Ready':'Choosing';
-    return '<div class="'+(p===me?'current':'')+'"><span>'+label+'</span>'+
-      (p?'<b>'+escapeText(p.name)+(p===me?' · You':'')+'</b><span>'+cast[p.side*3+p.commander][0]+'</span><small class="'+(p.ready?'check-in':'')+'">'+state+'</small>':
-       '<b>'+alternate+'</b><span>'+modes[army?.difficulty||o.difficulty].label+' AI</span>'+go('sit-'+id,'Take seat','next'))+'</div>';
-  }).join('');
-  return `${heading('Match lobby',rulesets[o.mode][0])}
+function lobbyScreen() {
+  const me = net.players.find(p => p.id === net.id),
+    o = net.options;
+  const url = net.invite,
+    arena = arenaFor(o),
+    teams = o.format === 'teams';
+  const spots = net.seats
+    .map((id, i) => {
+      const p = net.players.find(a => a.seat === id);
+      const label = teams ? (id % 2 ? 'B' : 'A') : pad(i + 1);
+      const army = o.armies?.[id];
+      const alternate = army?.captain == null ? 'Computer' : cast[army.captain][0];
+      const state = p?.id === net.hostId ? 'Host' : p?.ready ? 'Ready' : 'Choosing';
+      return (
+        '<div class="' +
+        (p === me ? 'current' : '') +
+        '"><span>' +
+        label +
+        '</span>' +
+        (p
+          ? '<b>' +
+            escapeText(p.name) +
+            (p === me ? ' · You' : '') +
+            '</b><span>' +
+            cast[p.side * 3 + p.commander][0] +
+            '</span><small class="' +
+            (p.ready ? 'check-in' : '') +
+            '">' +
+            state +
+            '</small>'
+          : '<b>' +
+            alternate +
+            '</b><span>' +
+            modes[army?.difficulty || o.difficulty].label +
+            ' AI</span>' +
+            go('sit-' + id, 'Take seat', 'next')) +
+        '</div>'
+      );
+    })
+    .join('');
+  return `${heading('Match lobby', rulesets[o.mode][0])}
   <div class="shell-content net-screen lobby">
     <section>
       <div class="cap"><b>Room code</b><h3 class="code">${net.room}</h3></div>
-      <div class="join-form"><input id="invite" readonly aria-label="Invite" value="${escapeText(url)}">${go('copy-code','Copy','copy','outline')}</div>
+      <div class="join-form"><input id="invite" readonly aria-label="Invite" value="${escapeText(url)}">${go('copy-code', 'Copy', 'copy', 'outline')}</div>
       <div class="cap"><b>Commanders</b><small>${net.players.length} / ${net.size}</small></div>
       <div class="players">${spots}</div>
-      <p>${teams&&!cooperative(o.mode)?'Take an A or B seat to pick a team. ':''}${net.size>2?'Empty seats use the host’s army settings.':''}</p>
+      <p>${teams && !cooperative(o.mode) ? 'Take an A or B seat to pick a team. ' : ''}${net.size > 2 ? 'Empty seats use the host’s army settings.' : ''}</p>
       <div class="room-comms"><div id="lobby-chat" role="log" aria-label="Room chat">${lobbyMessages()}</div>
       <form class="join-form" id="room-form"><input id="lobby-input" placeholder="Message the room" aria-label="Room message" maxlength="150" autocomplete="off" value="${escapeText(net.draft)}"><button type="submit" aria-label="Send message">${icon('next')}</button></form></div>
-      <div class="join-form">${go('leave-room','Leave','exit','outline')}${net.owner?go('launch-room','Start battle','play','cta',net.players.length<2):go('ready-room',me.ready?'Ready · Undo':'Ready','check',me.ready?'outline checked':'cta')}</div>
+      <div class="join-form">${go('leave-room', 'Leave', 'exit', 'outline')}${net.owner ? go('launch-room', 'Start battle', 'play', 'cta', net.players.length < 2) : go('ready-room', me.ready ? 'Ready · Undo' : 'Ready', 'check', me.ready ? 'outline checked' : 'cta')}</div>
     </section><section class="network-info">
-      <div class="room-map">${figure(o.map,815,385)}<h3>${escapeText(arena.name)}</h3></div>
+      <div class="room-map">${figure(o.map, 815, 385)}<h3>${escapeText(arena.name)}</h3></div>
       <p>${rulesets[o.mode][1]}</p>
       <small>Your faction</small>
-      ${segments('roomSide',{0:teamMark(0)+'Aster',1:teamMark(1)+'Ember'},me.side,'faction-switch')}
-      ${commanderPicker(me.side,me.commander,'roomCommander')}</section>
+      ${segments('roomSide', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, me.side, 'faction-switch')}
+      ${commanderPicker(me.side, me.commander, 'roomCommander')}</section>
   </div>`;
 }
-function lobbyMessages(){
-  return net.lobbyChat.map(([n,m])=>'<p><b>'+escapeText(n)+'</b> '+escapeText(m)+'</p>').join('')||'<p>Room chat</p>';
+function lobbyMessages() {
+  return (
+    net.lobbyChat.map(([n, m]) => '<p><b>' + escapeText(n) + '</b> ' + escapeText(m) + '</p>').join('') ||
+    '<p>Room chat</p>'
+  );
 }
-function lobbyLine(name,text){
-  net.lobbyChat.push([name,text]);
-  if(net.lobbyChat.length>18)net.lobbyChat.shift();
-  const box=$('lobby-chat');
-  if(box){box.innerHTML=lobbyMessages();box.scrollTop=box.scrollHeight;}
-}
-document.addEventListener('input',e=>{if(e.target.id==='lobby-input')net.draft=e.target.value;});
-document.addEventListener('submit',e=>{
-  if(e.target.id!=='room-form')return;
-  e.preventDefault();
-  const input=$('lobby-input'),text=input.value.trim();
-  if(!text)return;
-  net.broadcast('chat',{text});lobbyLine('You',text);
-  input.value=net.draft='';input.focus();
-});
-function chatLine(name,text){
-  const line=document.createElement('p');
-  line.textContent=name+' · '+text;
-  $('chat-log').append(line);
-  if($('chat-log').childElementCount>5)$('chat-log').firstChild.remove();
-  setTimeout(()=>line.remove(),12000);
-}
-function showChat(){
-  $('chat-form').hidden=false;$('chat-input').focus();
-}
-$('chat').onclick=showChat;
-$('chat-form').onsubmit=e=>{
-  e.preventDefault();
-  const text=$('chat-input').value.trim();
-  if(net.active&&text){
-    net.broadcast('chat',{text});
-    chatLine('You',text);
+function lobbyLine(name, text) {
+  net.lobbyChat.push([name, text]);
+  if (net.lobbyChat.length > 18) net.lobbyChat.shift();
+  const box = $('lobby-chat');
+  if (box) {
+    box.innerHTML = lobbyMessages();
+    box.scrollTop = box.scrollHeight;
   }
-  $('chat-input').value='';$('chat-form').hidden=true;
-};
-document.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target.id==='room-code')net.join();
-  if(e.key==='Escape'&&e.target.id==='chat-input'){$('chat-form').hidden=true;$('chat-input').blur();}
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'lobby-input') net.draft = e.target.value;
 });
-window.addEventListener('pagehide',()=>net.close());
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'room-form') return;
+  e.preventDefault();
+  const input = $('lobby-input'),
+    text = input.value.trim();
+  if (!text) return;
+  net.broadcast('chat', { text });
+  lobbyLine('You', text);
+  input.value = net.draft = '';
+  input.focus();
+});
+function chatLine(name, text) {
+  const line = document.createElement('p');
+  line.textContent = name + ' · ' + text;
+  $('chat-log').append(line);
+  if ($('chat-log').childElementCount > 5) $('chat-log').firstChild.remove();
+  setTimeout(() => line.remove(), 12000);
+}
+function showChat() {
+  $('chat-form').hidden = false;
+  $('chat-input').focus();
+}
+$('chat').onclick = showChat;
+$('chat-form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('chat-input').value.trim();
+  if (net.active && text) {
+    net.broadcast('chat', { text });
+    chatLine('You', text);
+  }
+  $('chat-input').value = '';
+  $('chat-form').hidden = true;
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'room-code') net.join();
+  if (e.key === 'Escape' && e.target.id === 'chat-input') {
+    $('chat-form').hidden = true;
+    $('chat-input').blur();
+  }
+});
+window.addEventListener('pagehide', () => net.close());

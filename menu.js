@@ -1,19 +1,44 @@
 'use strict';
 
-const shell=$('shell'),screenEl=$('screen');
-const escapeText=str=>String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pad=n=>String(n).padStart(2,'0');
-const currency=n=>Math.floor(n).toLocaleString('en-US');
-const figure=(name,w=240,h=w)=>'<canvas data-picture="'+name+'" width="'+w+'" height="'+h+'"></canvas>';
-const unitPicture=(type,side,w=154,h=118)=>'<canvas data-sprite="'+type+' '+side+'" width="'+w+'" height="'+h+'"></canvas>';
-const go=(action,label,symbol='',cls='',disabled=false)=>'<button class="'+cls+'" data-go="'+action+'"'+(disabled?' disabled':'')+'>'+(symbol?icon(symbol):'')+label+'</button>';
-const tool=(key,title,symbol)=>'<button data-go="'+key+'" aria-label="'+title+'" title="'+title+'">'+icon(symbol)+'</button>';
-const teamMark=side=>'<svg class="sigil" viewBox="0 0 60 60" fill="currentColor" aria-hidden="true">'+(side?
-  '<path d="M2 13l22 8 6 13 7-15 16-7-11 29-12 11-13-13zM20 4l10 8L40 4l-10 21zM4 29l17 19-9-2zm52 0L39 48l9-2z"/>':
-  '<path d="M30 4 2 47l17-5 11-19 11 19 17 5zM30 31 17 53l13-7 13 7zM3 26l13-9L3 41zm54 0-13-9 13 24z"/>')+'</svg>';
-const regularButton=(id,label,symbol='next')=>go(id,label+icon(symbol),'','cta');
-const speakerChip=i=>'<div class="speaker">'+figure('cast '+i,110)+'<span><small>'+cast[i][1]+'</small><b>'+cast[i][0]+'</b></span></div>';
-const wordmark=`<svg class="wordmark" role="img" aria-label="Riftline" viewBox="0 0 524 98" fill-rule="evenodd">
+const shell = $('shell'),
+  screenEl = $('screen');
+const escapeText = str =>
+  String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const pad = n => String(n).padStart(2, '0');
+const currency = n => Math.floor(n).toLocaleString('en-US');
+const figure = (name, w = 240, h = w) =>
+  '<canvas data-picture="' + name + '" width="' + w + '" height="' + h + '"></canvas>';
+const unitPicture = (type, side, w = 154, h = 118) =>
+  '<canvas data-sprite="' + type + ' ' + side + '" width="' + w + '" height="' + h + '"></canvas>';
+const go = (action, label, symbol = '', cls = '', disabled = false) =>
+  '<button class="' +
+  cls +
+  '" data-go="' +
+  action +
+  '"' +
+  (disabled ? ' disabled' : '') +
+  '>' +
+  (symbol ? icon(symbol) : '') +
+  label +
+  '</button>';
+const tool = (key, title, symbol) =>
+  '<button data-go="' + key + '" aria-label="' + title + '" title="' + title + '">' + icon(symbol) + '</button>';
+const teamMark = side =>
+  '<svg class="sigil" viewBox="0 0 60 60" fill="currentColor" aria-hidden="true">' +
+  (side
+    ? '<path d="M2 13l22 8 6 13 7-15 16-7-11 29-12 11-13-13zM20 4l10 8L40 4l-10 21zM4 29l17 19-9-2zm52 0L39 48l9-2z"/>'
+    : '<path d="M30 4 2 47l17-5 11-19 11 19 17 5zM30 31 17 53l13-7 13 7zM3 26l13-9L3 41zm54 0-13-9 13 24z"/>') +
+  '</svg>';
+const regularButton = (id, label, symbol = 'next') => go(id, label + icon(symbol), '', 'cta');
+const speakerChip = i =>
+  '<div class="speaker">' +
+  figure('cast ' + i, 110) +
+  '<span><small>' +
+  cast[i][1] +
+  '</small><b>' +
+  cast[i][0] +
+  '</b></span></div>';
+const wordmark = `<svg class="wordmark" role="img" aria-label="Riftline" viewBox="0 0 524 98" fill-rule="evenodd">
   <defs>
     <linearGradient id="titanium" x1="0" y1="0" x2=".08" y2="1"><stop stop-color="#fff"/><stop offset=".42" stop-color="#e5edf0"/><stop offset="1" stop-color="#a5b6bf"/></linearGradient>
     <linearGradient id="heat" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#ff5626"/><stop offset=".5" stop-color="#ffb53d"/><stop offset="1" stop-color="#ea421b"/></linearGradient>
@@ -26,478 +51,946 @@ const wordmark=`<svg class="wordmark" role="img" aria-label="Riftline" viewBox="
   </g>
   <path d="M277 0l-38 45 12-2-25 55 44-52-13 3z" fill="url(#heat)"/>
 </svg>`;
-const progressDefaults={completed:{},honors:{},leaders:{},matches:0,victories:0,lost:0,kills:0,mined:0,seconds:0,history:[]};
-const profile={...progressDefaults,...recall('profile',{})};
-let screenPage='',selectedMission=recall('mission',0),manualTab='controls',bookSide=0,bookEntry='vanguard',archiveTab='saves';
-const battleSetup={...gameOptions,...recall('skirmish',{})};
-let missionDifficulty=recall('difficulty','standard'),dialogPrevious='',lastScroll=0;
-function toast(text){
-  $('toast').textContent=text;$('toast').hidden=false;
-  clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,3100);
+const progressDefaults = {
+  completed: {},
+  honors: {},
+  leaders: {},
+  matches: 0,
+  victories: 0,
+  lost: 0,
+  kills: 0,
+  mined: 0,
+  seconds: 0,
+  history: [],
+};
+const profile = { ...progressDefaults, ...recall('profile', {}) };
+let screenPage = '',
+  selectedMission = recall('mission', 0),
+  manualTab = 'controls',
+  bookSide = 0,
+  bookEntry = 'vanguard',
+  archiveTab = 'saves';
+const battleSetup = { ...gameOptions, ...recall('skirmish', {}) };
+let missionDifficulty = recall('difficulty', 'standard'),
+  dialogPrevious = '',
+  lastScroll = 0;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => ($('toast').hidden = true), 3100);
 }
-function homeMenu(){
-  const save=latestSave();
-  const items=[
-    ...(save?[['continue','Continue']]:[]),
-    ['campaign','Campaign'],['skirmish','Skirmish'],['multiplayer','Multiplayer'],['training','Training'],['archive','War room'],['manual','Field manual'],['settings','Settings'],
+function homeMenu() {
+  const save = latestSave();
+  const items = [
+    ...(save ? [['continue', 'Continue']] : []),
+    ['campaign', 'Campaign'],
+    ['skirmish', 'Skirmish'],
+    ['multiplayer', 'Multiplayer'],
+    ['training', 'Training'],
+    ['archive', 'War room'],
+    ['manual', 'Field manual'],
+    ['settings', 'Settings'],
   ];
   return `<div class="landing">
     <div class="mast">${wordmark}<div><em></em><span>THE FRACTURE WAR</span><em></em></div></div>
-    <nav id="primary-menu" aria-label="Main menu">${items.map(([id,title],i)=>
-      go(id,'<span>'+title+'</span><i>'+glyph('chevron')+'</i>','',i===0?'focused':'')).join('')}</nav>
+    <nav id="primary-menu" aria-label="Main menu">${items
+      .map(([id, title], i) =>
+        go(id, '<span>' + title + '</span><i>' + glyph('chevron') + '</i>', '', i === 0 ? 'focused' : '')
+      )
+      .join('')}</nav>
     <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V0.2.0</div>
-      <div class="utilities">${tool('sound','Toggle sound',settings.sound?'sound':'mute')}${tool('fullscreen','Fullscreen',document.fullscreenElement?'window':'fullscreen')}</div>
+      <div class="utilities">${tool('sound', 'Toggle sound', settings.sound ? 'sound' : 'mute')}${tool('fullscreen', 'Fullscreen', document.fullscreenElement ? 'window' : 'fullscreen')}</div>
     </footer></div>`;
 }
-function heading(title,sub='',back='back'){
-  return `<div class="heading">${go(back,icon('back')+'<span>Back</span>','','back-button')}<span></span><h2>${title}</h2><small>${sub}</small>
-    <div class="utilities">${tool('sound','Toggle sound',settings.sound?'sound':'mute')}${tool('fullscreen','Fullscreen',document.fullscreenElement?'window':'fullscreen')}</div></div>`;
+function heading(title, sub = '', back = 'back') {
+  return `<div class="heading">${go(back, icon('back') + '<span>Back</span>', '', 'back-button')}<span></span><h2>${title}</h2><small>${sub}</small>
+    <div class="utilities">${tool('sound', 'Toggle sound', settings.sound ? 'sound' : 'mute')}${tool('fullscreen', 'Fullscreen', document.fullscreenElement ? 'window' : 'fullscreen')}</div></div>`;
 }
-function segments(key,options,value,cls=''){
-  return '<div class="segments '+cls+'">'+Object.entries(options).map(([k,label])=>
-    '<button data-choose="'+key+'" data-value="'+k+'" aria-pressed="'+(String(value)===k)+'">'+label+'</button>').join('')+'</div>';
+function segments(key, options, value, cls = '') {
+  return (
+    '<div class="segments ' +
+    cls +
+    '">' +
+    Object.entries(options)
+      .map(
+        ([k, label]) =>
+          '<button data-choose="' +
+          key +
+          '" data-value="' +
+          k +
+          '" aria-pressed="' +
+          (String(value) === k) +
+          '">' +
+          label +
+          '</button>'
+      )
+      .join('') +
+    '</div>'
+  );
 }
-const diffOptions=Object.fromEntries(Object.entries(modes).map(([k,v])=>[k,v.label]));
-function toggle(id,label,value,disabled=false){
-  return '<button class="toggle" data-toggle="'+id+'" role="switch" aria-checked="'+value+'"'+(disabled?' disabled':'')+'><span>'+label+'</span><i></i></button>';
+const diffOptions = Object.fromEntries(Object.entries(modes).map(([k, v]) => [k, v.label]));
+function toggle(id, label, value, disabled = false) {
+  return (
+    '<button class="toggle" data-toggle="' +
+    id +
+    '" role="switch" aria-checked="' +
+    value +
+    '"' +
+    (disabled ? ' disabled' : '') +
+    '><span>' +
+    label +
+    '</span><i></i></button>'
+  );
 }
-function missionUnlocked(i){
-  return i%4===0||!!profile.completed[i-1]||!!profile.completed[i];
+function missionUnlocked(i) {
+  return i % 4 === 0 || !!profile.completed[i - 1] || !!profile.completed[i];
 }
-function campaignScreen(){
-  const i=selectedMission,m=missions[i],side=i<4?0:1,arc=campaigns[side];
-  const list=missions.map((v,n)=>{
-    if(Math.floor(n/4)!==side)return '';
-    const clear=profile.completed[n];
-    return go('mission-'+n,'<span>'+pad(n%4+1)+'</span><div><b>'+v.name+'</b><small>'+maps[v.map].name+'</small></div>'+
-      icon(!missionUnlocked(n)?'lock':clear?.bonus?'star':clear?'check':'chevron'),'',n===i?'current':'',!missionUnlocked(n));
-  }).join('');
-  return `${heading('Campaign','Operation '+pad(i%4+1)+' / 04')}
+function campaignScreen() {
+  const i = selectedMission,
+    m = missions[i],
+    side = i < 4 ? 0 : 1,
+    arc = campaigns[side];
+  const list = missions
+    .map((v, n) => {
+      if (Math.floor(n / 4) !== side) return '';
+      const clear = profile.completed[n];
+      return go(
+        'mission-' + n,
+        '<span>' +
+          pad((n % 4) + 1) +
+          '</span><div><b>' +
+          v.name +
+          '</b><small>' +
+          maps[v.map].name +
+          '</small></div>' +
+          icon(!missionUnlocked(n) ? 'lock' : clear?.bonus ? 'star' : clear ? 'check' : 'chevron'),
+        '',
+        n === i ? 'current' : '',
+        !missionUnlocked(n)
+      );
+    })
+    .join('');
+  return `${heading('Campaign', 'Operation ' + pad((i % 4) + 1) + ' / 04')}
   <div class="operation shell-content" style="--team:${factions[side].color}">
     <section class="campaign-list">
-      ${segments('campaign',{0:teamMark(0)+'Aster',1:teamMark(1)+'Ember'},side,'faction-switch')}
+      ${segments('campaign', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, side, 'faction-switch')}
       <div class="arc"><small>${factions[side].name}</small><h3>${arc[0]}</h3><p>${arc[1]}</p></div>
       <div class="mission-cards">${list}</div>
-      <div class="difficulty"><small>Difficulty</small>${segments('difficulty',diffOptions,missionDifficulty)}</div>
+      <div class="difficulty"><small>Difficulty</small>${segments('difficulty', diffOptions, missionDifficulty)}</div>
     </section>
     <section class="brief">
-      <div class="mission-art">${figure('mission '+i,1120,630)}
-        <div class="film-label"><span></span>${maps[m.map].name} &nbsp; / &nbsp; OP ${pad(i%4+1)}</div>
+      <div class="mission-art">${figure('mission ' + i, 1120, 630)}
+        <div class="film-label"><span></span>${maps[m.map].name} &nbsp; / &nbsp; OP ${pad((i % 4) + 1)}</div>
         <h3>${m.name}</h3>
       </div>
-      <div class="story-text"><div>${speakerChip(m.voice)}${tool('replay-brief','Replay briefing','sound')}</div><p>“${m.intro}”</p></div>
+      <div class="story-text"><div>${speakerChip(m.voice)}${tool('replay-brief', 'Replay briefing', 'sound')}</div><p>“${m.intro}”</p></div>
       <div class="mission-task">
         <div><p>${icon('objective')}${m.task}</p><p>${icon('star')}${m.bonus}</p></div>
-        ${regularButton('launch-mission','Deploy')}
+        ${regularButton('launch-mission', 'Deploy')}
       </div>
     </section>
   </div>`;
 }
-function mapTile(key,m,active){
+function mapTile(key, m, active) {
   return `<button data-choose="map" data-value="${key}" class="map-tile" aria-pressed="${active}">
-    ${figure(key,365,218)}<span>${m.name}</span><i>${glyph('check')}</i></button>`;
+    ${figure(key, 365, 218)}<span>${m.name}</span><i>${glyph('check')}</i></button>`;
 }
-function commanderPicker(side,slot,choice='commander'){
-  const index=side*3+slot,[type,perk]=commanders[index],unit=types[type];
-  const options=Object.fromEntries([0,1,2].map(i=>{
-    const n=side*3+i;
-    return [i,figure('cast '+n,132)+'<span>'+cast[n][0]+'</span>'];
-  }));
-  return '<div class="commanders" style="--team:'+factions[side].color+'">'+segments(choice,options,slot,'command-picks')+
-    '<div class="trait">'+unitPicture(type,side,135,107)+'<p><b>'+unit.name+'</b> · '+perk+' '+unit.desc.split('. ')[0]+'.</p></div></div>';
+function commanderPicker(side, slot, choice = 'commander') {
+  const index = side * 3 + slot,
+    [type, perk] = commanders[index],
+    unit = types[type];
+  const options = Object.fromEntries(
+    [0, 1, 2].map(i => {
+      const n = side * 3 + i;
+      return [i, figure('cast ' + n, 132) + '<span>' + cast[n][0] + '</span>'];
+    })
+  );
+  return (
+    '<div class="commanders" style="--team:' +
+    factions[side].color +
+    '">' +
+    segments(choice, options, slot, 'command-picks') +
+    '<div class="trait">' +
+    unitPicture(type, side, 135, 107) +
+    '<p><b>' +
+    unit.name +
+    '</b> · ' +
+    perk +
+    ' ' +
+    unit.desc.split('. ')[0] +
+    '.</p></div></div>'
+  );
 }
-function setupScreen(online=false){
-  const o=battleSetup,survival=cooperative(o.mode);
-  const formats=online?(survival?{teams:'Co-op'}:{duel:'1 vs 1',teams:'2 vs 2',ffa:'Free-for-all'}):
-    (survival?{duel:'Solo',teams:'With ally'}:{duel:'1 vs 1',teams:'2 vs 2',ffa:'Free-for-all'});
-  if(!Object.hasOwn(formats,o.format))o.format=Object.keys(formats)[0];
-  const selected=online?net.mySide??o.side:o.side,arena=arenaFor(o);
-  return `${heading(online?'Host match':'Skirmish',online?'Local network':'Custom battle')}
+function setupScreen(online = false) {
+  const o = battleSetup,
+    survival = cooperative(o.mode);
+  const formats = online
+    ? survival
+      ? { teams: 'Co-op' }
+      : { duel: '1 vs 1', teams: '2 vs 2', ffa: 'Free-for-all' }
+    : survival
+      ? { duel: 'Solo', teams: 'With ally' }
+      : { duel: '1 vs 1', teams: '2 vs 2', ffa: 'Free-for-all' };
+  if (!Object.hasOwn(formats, o.format)) o.format = Object.keys(formats)[0];
+  const selected = online ? (net.mySide ?? o.side) : o.side,
+    arena = arenaFor(o);
+  return `${heading(online ? 'Host match' : 'Skirmish', online ? 'Local network' : 'Custom battle')}
     <div class="shell-content setup">
       <section class="map-select">
-        <div class="cap"><b>Battlefield</b><div class="map-tools"><small>${arena.weather} ${arena.naval?' &nbsp; / &nbsp; Naval':''}</small>${go('workshop','Edit map','editor')}</div></div>
-        <div class="map-tiles">${Object.entries(maps).map(([k,a])=>mapTile(k,a,k===o.map)).join('')}</div>
-        <div class="map-info">${icon('location')}${arena.custom?'<b>'+escapeText(arena.name)+'</b> · Custom '+go('default-map','Use original','restart'):arena.description}</div>
+        <div class="cap"><b>Battlefield</b><div class="map-tools"><small>${arena.weather} ${arena.naval ? ' &nbsp; / &nbsp; Naval' : ''}</small>${go('workshop', 'Edit map', 'editor')}</div></div>
+        <div class="map-tiles">${Object.entries(maps)
+          .map(([k, a]) => mapTile(k, a, k === o.map))
+          .join('')}</div>
+        <div class="map-info">${icon('location')}${arena.custom ? '<b>' + escapeText(arena.name) + '</b> · Custom ' + go('default-map', 'Use original', 'restart') : arena.description}</div>
         <div class="cap"><b>Command</b><small>${factions[selected].bonus}</small></div>
-        ${segments('side',{0:teamMark(0)+factions[0].name,1:teamMark(1)+factions[1].name},selected,'faction-switch command-side')}
-        ${commanderPicker(selected,o.commander)}
+        ${segments('side', { 0: teamMark(0) + factions[0].name, 1: teamMark(1) + factions[1].name }, selected, 'faction-switch command-side')}
+        ${commanderPicker(selected, o.commander)}
       </section>
       <section class="parameters">
-        <div class="cap"><b>Match rules</b><div class="map-tools">${go('armies','Army setup','army')}</div></div>
-        ${segments('mode',{conquest:'Conquest',control:'Grid control',elimination:'Annihilation',survival:'Last stand',raid:'Colossus raid'},o.mode,'mode-picks')}
-        <p>${o.mode==='raid'?'<strong>'+raidName(arena)+'</strong> · ':''}${rulesets[o.mode][1]}</p>
-        <div><small>Armies</small>${segments('format',formats,o.format)}</div>
-        <div><small>AI difficulty</small>${segments('difficulty',diffOptions,o.difficulty)}</div>
-        <div><small>Opening forces</small>${segments('start',{outpost:'Outpost',base:'Base',fortress:'Fortress'},o.start)}</div>
-        <div><small>Starting credits</small>${segments('credits',{2000:'2,000',4200:'4,200',8000:'8,000',16000:'16,000'},o.credits)}</div>
-        <div class="switches">${toggle('fog','Fog of war',o.fog)}${toggle('superpowers','Strategic powers',o.superpowers)}${toggle('crates','Supply crates',o.crates)}</div>
-        ${regularButton(online?'host-room':'deploy',online?'Create room':'Start battle')}
+        <div class="cap"><b>Match rules</b><div class="map-tools">${go('armies', 'Army setup', 'army')}</div></div>
+        ${segments('mode', { conquest: 'Conquest', control: 'Grid control', elimination: 'Annihilation', survival: 'Last stand', raid: 'Colossus raid' }, o.mode, 'mode-picks')}
+        <p>${o.mode === 'raid' ? '<strong>' + raidName(arena) + '</strong> · ' : ''}${rulesets[o.mode][1]}</p>
+        <div><small>Armies</small>${segments('format', formats, o.format)}</div>
+        <div><small>AI difficulty</small>${segments('difficulty', diffOptions, o.difficulty)}</div>
+        <div><small>Opening forces</small>${segments('start', { outpost: 'Outpost', base: 'Base', fortress: 'Fortress' }, o.start)}</div>
+        <div><small>Starting credits</small>${segments('credits', { 2000: '2,000', 4200: '4,200', 8000: '8,000', 16000: '16,000' }, o.credits)}</div>
+        <div class="switches">${toggle('fog', 'Fog of war', o.fog)}${toggle('superpowers', 'Strategic powers', o.superpowers)}${toggle('crates', 'Supply crates', o.crates)}</div>
+        ${regularButton(online ? 'host-room' : 'deploy', online ? 'Create room' : 'Start battle')}
       </section>
     </div>`;
 }
-function settingsScreen(){
-  const slider=(id,name,min=0,max=100)=>`<label class="range"><span>${name}</span><input data-slider="${id}" aria-label="${name}" type="range" min="${min}" max="${max}" value="${settings[id]}"><b>${settings[id]}</b></label>`;
-  return `${heading('Settings','Saved on this device')}<div class="shell-content preferences">
+function settingsScreen() {
+  const slider = (id, name, min = 0, max = 100) =>
+    `<label class="range"><span>${name}</span><input data-slider="${id}" aria-label="${name}" type="range" min="${min}" max="${max}" value="${settings[id]}"><b>${settings[id]}</b></label>`;
+  return `${heading('Settings', 'Saved on this device')}<div class="shell-content preferences">
     <section>
       <div class="cap"><b>${icon('sound')} Audio</b></div>
-      ${toggle('sound','Master audio',settings.sound)}
-      ${slider('music','Music')}${slider('effects','Effects')}${slider('ambience','Ambience')}${slider('voices','Radio')}
-      <small>Soundtrack</small>${segments('track',{auto:'Adaptive',0:'Surface',1:'Slipstream',2:'Foundry',3:'Overload'},settings.track)}
-      ${toggle('subtitles','Radio subtitles',settings.subtitles)}
-      ${toggle('cinematics','Mission introductions',settings.cinematics,!settings.motion)}
+      ${toggle('sound', 'Master audio', settings.sound)}
+      ${slider('music', 'Music')}${slider('effects', 'Effects')}${slider('ambience', 'Ambience')}${slider('voices', 'Radio')}
+      <small>Soundtrack</small>${segments('track', { auto: 'Adaptive', 0: 'Surface', 1: 'Slipstream', 2: 'Foundry', 3: 'Overload' }, settings.track)}
+      ${toggle('subtitles', 'Radio subtitles', settings.subtitles)}
+      ${toggle('cinematics', 'Mission introductions', settings.cinematics, !settings.motion)}
       <div class="cap"><b>${icon('save')} Progress</b></div>
-      ${toggle('autosave','Autosave once a minute',settings.autosave)}
+      ${toggle('autosave', 'Autosave once a minute', settings.autosave)}
     </section>
     <section>
       <div class="cap"><b>${icon('eye')} Display</b></div>
-      <small>Detail</small>${segments('quality',{low:'Performance',high:'High'},settings.quality)}
-      <small>Health bars</small>${segments('bars',{selected:'Selected',adaptive:'Adaptive',always:'Always'},settings.bars)}
-      <small>Battlefield lighting</small>${segments('lighting',{theater:'Theater',day:'Day',night:'Night',cycle:'Cycle'},settings.lighting)}
-      ${slider('brightness','Brightness',65,130)}
-      ${toggle('weather','Weather effects',settings.weather)}${toggle('motion','Camera shake and motion',settings.motion)}
+      <small>Detail</small>${segments('quality', { low: 'Performance', high: 'High' }, settings.quality)}
+      <small>Health bars</small>${segments('bars', { selected: 'Selected', adaptive: 'Adaptive', always: 'Always' }, settings.bars)}
+      <small>Battlefield lighting</small>${segments('lighting', { theater: 'Theater', day: 'Day', night: 'Night', cycle: 'Cycle' }, settings.lighting)}
+      ${slider('brightness', 'Brightness', 65, 130)}
+      ${toggle('weather', 'Weather effects', settings.weather)}${toggle('motion', 'Camera shake and motion', settings.motion)}
       <div class="cap"><b>${icon('move')} Controls</b></div>
-      ${slider('camera','Pan speed',15,100)}${toggle('edge','Pan at screen edge',settings.edge)}${toggle('classic','Left click selects, right click commands',settings.classic)}
+      ${slider('camera', 'Pan speed', 15, 100)}${toggle('edge', 'Pan at screen edge', settings.edge)}${toggle('classic', 'Left click selects, right click commands', settings.classic)}
     </section>
-    <div class="prefs-footer">${go('reset-settings','Restore defaults','restart','outline')}${regularButton('back','Done','check')}</div>
+    <div class="prefs-footer">${go('reset-settings', 'Restore defaults', 'restart', 'outline')}${regularButton('back', 'Done', 'check')}</div>
   </div>`;
 }
 
-const manualKeys=[
-  ['Select units','Click or drag a box'],['Add to selection','Shift + click or drag'],['Select a unit type','Double-click a unit'],['Selected types across the map','W'],['Give a contextual order','Click or right-click'],['Queue another order','Hold Shift'],['Train five at once','Shift + click a unit card'],['Pan the camera','Arrows or right / middle drag'],['Zoom','Wheel, pinch or + / −'],['Tactical overview','Tab'],['Focus selection / base','Space / H'],['Select army / idle units','F / I'],['Select next harvester','J'],['Cycle idle producers','O'],['Center last alert','L'],['Save / recall camera','Shift + F1–F4 / F1–F4'],['Assign / recall group','Ctrl + 1–9 / 1–9'],['Append units to group','Ctrl + Shift + 1–9'],['Add group to selection','Shift + 1–9'],['Minimap command','Right-click or A + click'],['Move / attack move','M / A'],['Change formation','Q'],['Move in formation','M or A, then drag to face'],['Patrol / guard','R / D'],['Stop / hold / seek','S / G / E'],['Deploy / unload','V / U'],['Build / train / research','B / T / Y'],['Area powers','Z / X / C / N'],['Tactical pause / execute','K / Enter'],['Undo planned order','Ctrl or ⌘ + Z'],['Cancel / pause','Esc / P'],['Quick save / load','F5 / F9'],['Chat / ping','Enter / Alt + click'],['Request allied AI support','Alt + click a location'],['Hide interface','F8'],
+const manualKeys = [
+  ['Select units', 'Click or drag a box'],
+  ['Add to selection', 'Shift + click or drag'],
+  ['Select a unit type', 'Double-click a unit'],
+  ['Selected types across the map', 'W'],
+  ['Give a contextual order', 'Click or right-click'],
+  ['Queue another order', 'Hold Shift'],
+  ['Train five at once', 'Shift + click a unit card'],
+  ['Pan the camera', 'Arrows or right / middle drag'],
+  ['Zoom', 'Wheel, pinch or + / −'],
+  ['Tactical overview', 'Tab'],
+  ['Focus selection / base', 'Space / H'],
+  ['Select army / idle units', 'F / I'],
+  ['Select next harvester', 'J'],
+  ['Cycle idle producers', 'O'],
+  ['Center last alert', 'L'],
+  ['Save / recall camera', 'Shift + F1–F4 / F1–F4'],
+  ['Assign / recall group', 'Ctrl + 1–9 / 1–9'],
+  ['Append units to group', 'Ctrl + Shift + 1–9'],
+  ['Add group to selection', 'Shift + 1–9'],
+  ['Minimap command', 'Right-click or A + click'],
+  ['Move / attack move', 'M / A'],
+  ['Change formation', 'Q'],
+  ['Move in formation', 'M or A, then drag to face'],
+  ['Patrol / guard', 'R / D'],
+  ['Stop / hold / seek', 'S / G / E'],
+  ['Deploy / unload', 'V / U'],
+  ['Build / train / research', 'B / T / Y'],
+  ['Area powers', 'Z / X / C / N'],
+  ['Tactical pause / execute', 'K / Enter'],
+  ['Undo planned order', 'Ctrl or ⌘ + Z'],
+  ['Cancel / pause', 'Esc / P'],
+  ['Quick save / load', 'F5 / F9'],
+  ['Chat / ping', 'Enter / Alt + click'],
+  ['Request allied AI support', 'Alt + click a location'],
+  ['Hide interface', 'F8'],
 ];
-function manualScreen(){
-  const pages={controls:'Controls',field:'Fieldcraft',roster:'Arsenal',research:'Technology'};
-  let body='';
-  if(manualTab==='controls')body=`<div class="keys">${manualKeys.map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('')}</div>
+function manualScreen() {
+  const pages = { controls: 'Controls', field: 'Fieldcraft', roster: 'Arsenal', research: 'Technology' };
+  let body = '';
+  if (manualTab === 'controls')
+    body = `<div class="keys">${manualKeys.map(([a, b]) => '<div><span>' + a + '</span><b>' + b + '</b></div>').join('')}</div>
     <p class="touch-note">Touch controls · Tap a unit, then tap a destination or target. Drag to pan. Hold briefly and drag to select a group. Pinch to zoom. Tap the bottom icons to open production.</p>`;
-  if(manualTab==='field'){
-    const lessons=[
-      ['refinery','Fund the base','Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Build more harvesters at the Factory.'],
-      ['plant','Keep the grid online','Watch power consumption against supply. A blackout slows construction and suspends defenses and power charging. Select a damaged building to turn on paid repairs.'],
-      ['engineer','Capture and repair','Send engineers to gold sites. Pumps earn credits, uplinks reveal territory and depots service units. Engineers repair allied buildings and broken bridges. Taking an enemy building below half health consumes the engineer.'],
-      ['spy','Cloak and infiltrate','Ghosts and Shades can enter an enemy building to steal credits, disrupt power and scan the enemy base. Scouts, towers, relays and scans reveal them. The infiltrator stays behind.'],
-      ['carrier','Move passengers','Select infantry or light vehicles, then click your transport. Move to clear land, select the transport and unload. Rangers can also occupy civilian buildings and bunkers to fire from cover.'],
-      ['siege','Manage engagements','Attack move engages enemies along a route. Guard follows a friendly unit. Patrol repeats a route. Deploy a siege crawler for extra reach. Attack a bridge directly to break it.'],
-      ['builder','Expand production','Deploy a constructor on clear land for a new headquarters. Each factory has its own queue. Choose a producing building and set a rally point to direct reinforcements. Click a queued item for a refund.'],
-      ['nexus','Use command powers','A Relay enables recon. Hangars drop infantry, Labs unlock a faction field, and a Nexus charges a strategic attack. Use a scan to see a distant target before designating it.'],
-      ['sub','Control the sea','Build a shipyard in shallow water. Cutters detect hidden vessels and attack aircraft. Submersibles hunt ships. Use cruisers for distant shores and transports for landings.'],
+  if (manualTab === 'field') {
+    const lessons = [
+      [
+        'refinery',
+        'Fund the base',
+        'Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Build more harvesters at the Factory.',
+      ],
+      [
+        'plant',
+        'Keep the grid online',
+        'Watch power consumption against supply. A blackout slows construction and suspends defenses and power charging. Select a damaged building to turn on paid repairs.',
+      ],
+      [
+        'engineer',
+        'Capture and repair',
+        'Send engineers to gold sites. Pumps earn credits, uplinks reveal territory and depots service units. Engineers repair allied buildings and broken bridges. Taking an enemy building below half health consumes the engineer.',
+      ],
+      [
+        'spy',
+        'Cloak and infiltrate',
+        'Ghosts and Shades can enter an enemy building to steal credits, disrupt power and scan the enemy base. Scouts, towers, relays and scans reveal them. The infiltrator stays behind.',
+      ],
+      [
+        'carrier',
+        'Move passengers',
+        'Select infantry or light vehicles, then click your transport. Move to clear land, select the transport and unload. Rangers can also occupy civilian buildings and bunkers to fire from cover.',
+      ],
+      [
+        'siege',
+        'Manage engagements',
+        'Attack move engages enemies along a route. Guard follows a friendly unit. Patrol repeats a route. Deploy a siege crawler for extra reach. Attack a bridge directly to break it.',
+      ],
+      [
+        'builder',
+        'Expand production',
+        'Deploy a constructor on clear land for a new headquarters. Each factory has its own queue. Choose a producing building and set a rally point to direct reinforcements. Click a queued item for a refund.',
+      ],
+      [
+        'nexus',
+        'Use command powers',
+        'A Relay enables recon. Hangars drop infantry, Labs unlock a faction field, and a Nexus charges a strategic attack. Use a scan to see a distant target before designating it.',
+      ],
+      [
+        'sub',
+        'Control the sea',
+        'Build a shipyard in shallow water. Cutters detect hidden vessels and attack aircraft. Submersibles hunt ships. Use cruisers for distant shores and transports for landings.',
+      ],
     ];
-    body='<div class="lessons">'+lessons.map(([type,title,text])=>'<article>'+unitPicture(type,0)+'<div><b>'+title+'</b><p>'+text+'</p></div></article>').join('')+'</div>';
+    body =
+      '<div class="lessons">' +
+      lessons
+        .map(
+          ([type, title, text]) =>
+            '<article>' + unitPicture(type, 0) + '<div><b>' + title + '</b><p>' + text + '</p></div></article>'
+        )
+        .join('') +
+      '</div>';
   }
-  if(manualTab==='roster'||manualTab==='research'){
-    const tech=manualTab==='research',catalog=tech?[...techs,...Object.keys(powers)]:['hq',...structures,...troops,'uplink','pump','house','depot','tidemother','crown','tidal','shard'].filter(k=>inRoster(k,bookSide));
-    if(!catalog.includes(bookEntry))bookEntry=catalog[0];
-    const d=types[bookEntry]||powers[bookEntry],side=bookSide,perk=!types[bookEntry];
-    const values={
-      Integrity:d.hp?Math.round(d.hp*(side&&!d.building?1.15:1)):0,Damage:d.damage?Math.round(d.damage*(side?1.1:1)):0,
-      Range:d.range,Speed:d.speed?Math.round(d.speed*(side?1:1.12)):0,Power:d.power,Capacity:d.cap,Cost:d.cost?currency(d.cost):0,
-      Time:d.time&&d.time+' s',Cooldown:d.cooldown&&d.cooldown+' s',Requires:[d.source,d.requires].filter(Boolean).map(k=>types[k].name).join(' + '),
+  if (manualTab === 'roster' || manualTab === 'research') {
+    const tech = manualTab === 'research',
+      catalog = tech
+        ? [...techs, ...Object.keys(powers)]
+        : [
+            'hq',
+            ...structures,
+            ...troops,
+            'uplink',
+            'pump',
+            'house',
+            'depot',
+            'tidemother',
+            'crown',
+            'tidal',
+            'shard',
+          ].filter(k => inRoster(k, bookSide));
+    if (!catalog.includes(bookEntry)) bookEntry = catalog[0];
+    const d = types[bookEntry] || powers[bookEntry],
+      side = bookSide,
+      perk = !types[bookEntry];
+    const values = {
+      Integrity: d.hp ? Math.round(d.hp * (side && !d.building ? 1.15 : 1)) : 0,
+      Damage: d.damage ? Math.round(d.damage * (side ? 1.1 : 1)) : 0,
+      Range: d.range,
+      Speed: d.speed ? Math.round(d.speed * (side ? 1 : 1.12)) : 0,
+      Power: d.power,
+      Capacity: d.cap,
+      Cost: d.cost ? currency(d.cost) : 0,
+      Time: d.time && d.time + ' s',
+      Cooldown: d.cooldown && d.cooldown + ' s',
+      Requires: [d.source, d.requires]
+        .filter(Boolean)
+        .map(k => types[k].name)
+        .join(' + '),
     };
-    body=`<div class="book"><section><div class="catalog-index">${catalog.map(k=>go('book-'+k,
-      (types[k]?unitPicture(types[k].icon||k,side,100,75):icon(k))+'<span>'+displayName(types[k]||powers[k],side)+'</span>','',bookEntry===k?'current':'')).join('')}</div></section>
-      <section class="spec" style="--team:${factions[side].color}">${segments('bookside',{0:teamMark(0)+'Aster',1:teamMark(1)+'Ember'},side,'faction-switch')}
-      <div class="spec-image">${perk?icon(bookEntry):unitPicture(d.icon||bookEntry,side,600,400)}</div>
-      <small>${d.role||'Command power'}</small><h3>${displayName(d,side)}</h3><p>${side&&d.emberDesc||d.desc}</p>
-      <div class="spec-values">${Object.entries(values).filter(([,v])=>v).map(([k,v])=>'<div>'+k+' <b>'+v+'</b></div>').join('')}</div></section></div>`;
+    body = `<div class="book"><section><div class="catalog-index">${catalog
+      .map(k =>
+        go(
+          'book-' + k,
+          (types[k] ? unitPicture(types[k].icon || k, side, 100, 75) : icon(k)) +
+            '<span>' +
+            displayName(types[k] || powers[k], side) +
+            '</span>',
+          '',
+          bookEntry === k ? 'current' : ''
+        )
+      )
+      .join('')}</div></section>
+      <section class="spec" style="--team:${factions[side].color}">${segments('bookside', { 0: teamMark(0) + 'Aster', 1: teamMark(1) + 'Ember' }, side, 'faction-switch')}
+      <div class="spec-image">${perk ? icon(bookEntry) : unitPicture(d.icon || bookEntry, side, 600, 400)}</div>
+      <small>${d.role || 'Command power'}</small><h3>${displayName(d, side)}</h3><p>${(side && d.emberDesc) || d.desc}</p>
+      <div class="spec-values">${Object.entries(values)
+        .filter(([, v]) => v)
+        .map(([k, v]) => '<div>' + k + ' <b>' + v + '</b></div>')
+        .join('')}</div></section></div>`;
   }
-  return `${heading('Field manual','Command reference')}<div class="shell-content manual">${segments('manual',pages,manualTab)}${body}</div>`;
+  return `${heading('Field manual', 'Command reference')}<div class="shell-content manual">${segments('manual', pages, manualTab)}${body}</div>`;
 }
-function pauseScreen(){
-  const live=!!net.active;
+function pauseScreen() {
+  const live = !!net.active;
   return `<div class="pause-screen">
     <div class="mast">${wordmark}</div><small>${escapeText(game.arena.name)} &nbsp; / &nbsp; ${timing(game.time)}</small>
-    <h2>${live?'Command menu':replay?'Replay paused':'Paused'}</h2>
-    ${live?'<p>The match continues while this menu is open.</p>':''}
+    <h2>${live ? 'Command menu' : replay ? 'Replay paused' : 'Paused'}</h2>
+    ${live ? '<p>The match continues while this menu is open.</p>' : ''}
     <div class="pause-buttons">
-      ${regularButton('resume','Resume','play')}
-      ${live||replay||game.teams[seat].out?'':go('planning',planner.active?'Execute orders':'Plan orders','clock')}
-      ${go('intel','Objectives','objective')}
-      ${live||replay?'':go('save','Save and load','save')+go('restart','Restart','restart')}
-      ${go('manual','Field manual','manual')}${go('settings','Settings','settings')}
-      ${replay||game.options.training||game.teams[seat].out?'':go('withdraw','Withdraw army','rally')}
-      ${go('leave',live?'Leave match':'Main menu','exit')}
+      ${regularButton('resume', 'Resume', 'play')}
+      ${live || replay || game.teams[seat].out ? '' : go('planning', planner.active ? 'Execute orders' : 'Plan orders', 'clock')}
+      ${go('intel', 'Objectives', 'objective')}
+      ${live || replay ? '' : go('save', 'Save and load', 'save') + go('restart', 'Restart', 'restart')}
+      ${go('manual', 'Field manual', 'manual')}${go('settings', 'Settings', 'settings')}
+      ${replay || game.options.training || game.teams[seat].out ? '' : go('withdraw', 'Withdraw army', 'rally')}
+      ${go('leave', live ? 'Leave match' : 'Main menu', 'exit')}
     </div>
   </div>`;
 }
-function intelScreen(){
-  const m=game.mission,goal=objective(game,seat),o=game.options,t=game.teams[seat];
-  const details=goal.text||m?.hint||(
-    o.mode==='survival'?'Build defenses along the approach and prepare interceptors for later waves. Repair structures between attacks.':
-    o.mode==='control'?'Select an engineer and order it onto a marked uplink. Defend each connected station for as long as possible.':
-    'Harvest crystals, build up production and scout enemy positions. Use attack move to engage forces on your way. Capture pump stations for extra income.');
-  return `${heading('Objectives',escapeText(game.arena.name))}<div class="shell-content dossier"><section>${m?figure('mission '+o.mission,800,450):figure(game.map,800,470)}</section>
+function intelScreen() {
+  const m = game.mission,
+    goal = objective(game, seat),
+    o = game.options,
+    t = game.teams[seat];
+  const details =
+    goal.text ||
+    m?.hint ||
+    (o.mode === 'survival'
+      ? 'Build defenses along the approach and prepare interceptors for later waves. Repair structures between attacks.'
+      : o.mode === 'control'
+        ? 'Select an engineer and order it onto a marked uplink. Defend each connected station for as long as possible.'
+        : 'Harvest crystals, build up production and scout enemy positions. Use attack move to engage forces on your way. Capture pump stations for extra income.');
+  return `${heading('Objectives', escapeText(game.arena.name))}<div class="shell-content dossier"><section>${m ? figure('mission ' + o.mission, 800, 450) : figure(game.map, 800, 470)}</section>
     <section><small>${factions[t.side].name} &nbsp; / &nbsp; ${modes[o.difficulty].label}</small><h3>${goal.name}</h3>
-      <p class="primary-task">${icon('objective')}${o.training?goal.label:m?.task||rulesets[o.mode][1]}</p>
-      ${m?'<p class="bonus">'+icon('star')+m.bonus+'</p>':''}
+      <p class="primary-task">${icon('objective')}${o.training ? goal.label : m?.task || rulesets[o.mode][1]}</p>
+      ${m ? '<p class="bonus">' + icon('star') + m.bonus + '</p>' : ''}
       <p>${details}</p>
       <p class="commander-intel">${cast[t.commander][0]} · ${commanders[t.commander][1]} Signature unit · ${types[commanders[t.commander][0]].name}</p>
-      <div class="standings">${game.teams.filter(a=>!a.raiders).map(a=>'<div><span style="color:'+armyColor(game,a.id,seat)+'">'+(a.id===seat?'You':game.allied(a.id,seat)?'Ally':'Rival')+' · '+armyName(a)+'</span><b>'+(a.out?'Defeated':o.mode==='control'?Math.floor(a.signal)+' pts':a.kills+' kills')+'</b></div>').join('')}</div>
-      ${regularButton('locate','Show objective','locate')}
+      <div class="standings">${game.teams
+        .filter(a => !a.raiders)
+        .map(
+          a =>
+            '<div><span style="color:' +
+            armyColor(game, a.id, seat) +
+            '">' +
+            (a.id === seat ? 'You' : game.allied(a.id, seat) ? 'Ally' : 'Rival') +
+            ' · ' +
+            armyName(a) +
+            '</span><b>' +
+            (a.out ? 'Defeated' : o.mode === 'control' ? Math.floor(a.signal) + ' pts' : a.kills + ' kills') +
+            '</b></div>'
+        )
+        .join('')}</div>
+      ${regularButton('locate', 'Show objective', 'locate')}
     </section></div>`;
 }
-function saveEntry(slot,writing){
-  const v=recall('slot-'+slot+'-meta',null),name=slot==='auto'?'Autosave':slot==='quick'?'Quick save':'Slot '+slot;
-  return `<article class="slot">${v?figure(v.map,240,145):'<div class="empty-slot">'+icon('save')+'</div>'}<section>
-    <small>${name}</small><b>${v?escapeText(v.name):'Empty'}</b>
-    ${v?'<p>'+escapeText(v.when)+' · '+timing(v.time)+'</p>':''}</section>
-    <div>${writing&&Number.isInteger(slot)?go('write-'+slot,'Save','save','outline'):''}
-    ${v?go('load-'+slot,'Load','load','outline'):''}</div></article>`;
+function saveEntry(slot, writing) {
+  const v = recall('slot-' + slot + '-meta', null),
+    name = slot === 'auto' ? 'Autosave' : slot === 'quick' ? 'Quick save' : 'Slot ' + slot;
+  return `<article class="slot">${v ? figure(v.map, 240, 145) : '<div class="empty-slot">' + icon('save') + '</div>'}<section>
+    <small>${name}</small><b>${v ? escapeText(v.name) : 'Empty'}</b>
+    ${v ? '<p>' + escapeText(v.when) + ' · ' + timing(v.time) + '</p>' : ''}</section>
+    <div>${writing && Number.isInteger(slot) ? go('write-' + slot, 'Save', 'save', 'outline') : ''}
+    ${v ? go('load-' + slot, 'Load', 'load', 'outline') : ''}</div></article>`;
 }
-function archiveScreen(writing){
-  const title=writing?'Save and load':'War room';
-  const stats=[['Battles',profile.matches],['Victories',profile.victories],['Destroyed',profile.kills],['Mined',profile.mined]];
-  return `${heading(title,'Local records')}<div class="shell-content archive">
-    ${writing?'':segments('archive',{saves:'Saved games',records:'Service record',honors:'Honors',replays:'Replays'},archiveTab)}
-    ${writing||archiveTab==='saves'?'<div class="slots">'+saveSlots.map(k=>saveEntry(k,writing)).join('')+'</div>':''}
-    ${!writing&&archiveTab==='records'?`<div class="career">${stats.map(([k,v])=>'<div><small>'+k+'</small><b>'+currency(v)+'</b></div>').join('')}</div>
-      <div class="record-list">${profile.history.length?profile.history.map(e=>'<article><b class="'+(e.win?'cyan':'red')+'">'+(e.win?'Victory':'Defeat')+'</b><span>'+escapeText(e.name)+'</span><span>'+escapeText(e.when)+'</span><b>'+timing(e.time)+'</b></article>').join(''):'<p>Completed battles will appear here.</p>'}</div>`:''}
-    ${!writing&&archiveTab==='honors'?honorRoll():''}
-    ${!writing&&archiveTab==='replays'?replayEntries():''}
+function archiveScreen(writing) {
+  const title = writing ? 'Save and load' : 'War room';
+  const stats = [
+    ['Battles', profile.matches],
+    ['Victories', profile.victories],
+    ['Destroyed', profile.kills],
+    ['Mined', profile.mined],
+  ];
+  return `${heading(title, 'Local records')}<div class="shell-content archive">
+    ${writing ? '' : segments('archive', { saves: 'Saved games', records: 'Service record', honors: 'Honors', replays: 'Replays' }, archiveTab)}
+    ${writing || archiveTab === 'saves' ? '<div class="slots">' + saveSlots.map(k => saveEntry(k, writing)).join('') + '</div>' : ''}
+    ${
+      !writing && archiveTab === 'records'
+        ? `<div class="career">${stats.map(([k, v]) => '<div><small>' + k + '</small><b>' + currency(v) + '</b></div>').join('')}</div>
+      <div class="record-list">${profile.history.length ? profile.history.map(e => '<article><b class="' + (e.win ? 'cyan' : 'red') + '">' + (e.win ? 'Victory' : 'Defeat') + '</b><span>' + escapeText(e.name) + '</span><span>' + escapeText(e.when) + '</span><b>' + timing(e.time) + '</b></article>').join('') : '<p>Completed battles will appear here.</p>'}</div>`
+        : ''
+    }
+    ${!writing && archiveTab === 'honors' ? honorRoll() : ''}
+    ${!writing && archiveTab === 'replays' ? replayEntries() : ''}
   </div>`;
 }
-function confirmation(title,text,next,back,label='Confirm'){
-  dialogPrevious=back;
-  return `<div class="confirm"><small>Command decision</small><h2>${title}</h2><p>${text}</p><div>${go(back,'Cancel','back','outline')}${regularButton(next,label)}</div></div>`;
+function confirmation(title, text, next, back, label = 'Confirm') {
+  dialogPrevious = back;
+  return `<div class="confirm"><small>Command decision</small><h2>${title}</h2><p>${text}</p><div>${go(back, 'Cancel', 'back', 'outline')}${regularButton(next, label)}</div></div>`;
 }
-function armyName(army){
-  if(army.raiders)return game.story.kind==='raid'?raidName(game.arena):game.options.training?'Outpost':'Raiders';
-  return escapeText(game.options.names?.[army.id]||cast[army.commander][0])+(army.human?'':' · AI');
+function armyName(army) {
+  if (army.raiders)
+    return game.story.kind === 'raid' ? raidName(game.arena) : game.options.training ? 'Outpost' : 'Raiders';
+  return escapeText(game.options.names?.[army.id] || cast[army.commander][0]) + (army.human ? '' : ' · AI');
 }
-function debriefScreen(){
-  const t=game.teams[seat],win=wonBattle(),m=game.mission,id=game.options.mission;
-  const next=m&&win&&id%4<3;
+function debriefScreen() {
+  const t = game.teams[seat],
+    win = wonBattle(),
+    m = game.mission,
+    id = game.options.mission;
+  const next = m && win && id % 4 < 3;
   return `<div class="shell-content debrief">
-    <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||escapeText(game.arena.name)}</small>
-    <h2>${replay?.incomplete?'Replay stopped':t.withdrew?'Withdrew':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${t.withdrew?'Your army left the battlefield.':game.result.reason}</p>
-    ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
+    <section class="outcome ${win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${m?.name || escapeText(game.arena.name)}</small>
+    <h2>${replay?.incomplete ? 'Replay stopped' : t.withdrew ? 'Withdrew' : win ? 'Victory' : game.result.alliance === -1 ? 'Draw' : 'Defeat'}</h2><p>${t.withdrew ? 'Your army left the battlefield.' : game.result.reason}</p>
+    ${m && win ? `<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus ? 'star' : 'close')}${m.bonus}</p>` : ''}
     ${battleHonors()}
-    <div class="end-actions">${game.options.training?regularButton('campaign','Campaign'):next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active&&!(replay&&game.options.humans)?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
-    ${game.recording?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
+    <div class="end-actions">${game.options.training ? regularButton('campaign', 'Campaign') : next ? regularButton('next-mission', 'Next mission') : m && win ? regularButton('campaign', 'Campaign') : !net.active && !(replay && game.options.humans) ? regularButton('rematch', m ? 'Retry mission' : 'Play again', 'restart') : ''}
+    ${game.recording ? go('watch-last', 'Replay', 'repeat', 'outline') : ''}${go('main', 'Main menu', 'exit', 'outline')}</div></section>
     <section class="performance">
       <div class="cap"><b>Battle report</b><small id="report-name"></small></div>
       <div class="totals" id="totals"></div>
-      ${segments('graph',['Units','Credits mined','Destroyed'],0,'metrics')}
+      ${segments('graph', ['Units', 'Credits mined', 'Destroyed'], 0, 'metrics')}
       <canvas id="strength" aria-label="Battle timeline" tabindex="0" role="slider" width="880" height="300"></canvas>
-      <div class="legend" aria-label="Inspect an army">${game.teams.map(a=>'<button style="--army:'+armyColor(game,a.id,seat)+'" data-army="'+a.id+'">'+(a.id===seat?'You':armyName(a))+' <b></b></button>').join('')}</div>
+      <div class="legend" aria-label="Inspect an army">${game.teams.map(a => '<button style="--army:' + armyColor(game, a.id, seat) + '" data-army="' + a.id + '">' + (a.id === seat ? 'You' : armyName(a)) + ' <b></b></button>').join('')}</div>
     </section></div>`;
 }
 
-function renderScreen(page,body='',keepPosition=false){
-  if(!keepPosition)lastScroll=0;
-  else lastScroll=screenEl.scrollTop;
-  const chatCursor=document.activeElement?.id==='lobby-input'?document.activeElement.selectionStart:null;
-  const bookScroll=keepPosition?screenEl.querySelector('.catalog-index')?.scrollTop:0;
-  screenPage=page;
-  shell.hidden=false;
-  shell.dataset.screen=page;
-  shell.classList.toggle('ingame',!!game);
-  if(game){resetInput();hideTip();}
-  const pageRenderers={main:homeMenu,campaign:campaignScreen,skirmish:setupScreen,settings:settingsScreen,manual:manualScreen,
-    pause:pauseScreen,archive:()=>archiveScreen(false),save:()=>archiveScreen(true),intel:intelScreen,
-    armies:()=>deployments.screen(),multiplayer:()=>networkScreen(),host:()=>setupScreen(true),lobby:()=>lobbyScreen(),debrief:debriefScreen};
-  screenEl.innerHTML=body||pageRenderers[page]();
-  drawAssets(screenEl);
-  if(page==='debrief')battleReport();
-  if(page==='lobby'){
-    $('lobby-chat').scrollTop=$('lobby-chat').scrollHeight;
-    if(chatCursor!=null){$('lobby-input').focus();$('lobby-input').setSelectionRange(chatCursor,chatCursor);}
+function renderScreen(page, body = '', keepPosition = false) {
+  if (!keepPosition) lastScroll = 0;
+  else lastScroll = screenEl.scrollTop;
+  const chatCursor = document.activeElement?.id === 'lobby-input' ? document.activeElement.selectionStart : null;
+  const bookScroll = keepPosition ? screenEl.querySelector('.catalog-index')?.scrollTop : 0;
+  screenPage = page;
+  shell.hidden = false;
+  shell.dataset.screen = page;
+  shell.classList.toggle('ingame', !!game);
+  if (game) {
+    resetInput();
+    hideTip();
   }
-  if(bookScroll&&screenEl.querySelector('.catalog-index'))screenEl.querySelector('.catalog-index').scrollTop=bookScroll;
-  screenEl.scrollTop=lastScroll;
+  const pageRenderers = {
+    main: homeMenu,
+    campaign: campaignScreen,
+    skirmish: setupScreen,
+    settings: settingsScreen,
+    manual: manualScreen,
+    pause: pauseScreen,
+    archive: () => archiveScreen(false),
+    save: () => archiveScreen(true),
+    intel: intelScreen,
+    armies: () => deployments.screen(),
+    multiplayer: () => networkScreen(),
+    host: () => setupScreen(true),
+    lobby: () => lobbyScreen(),
+    debrief: debriefScreen,
+  };
+  screenEl.innerHTML = body || pageRenderers[page]();
+  drawAssets(screenEl);
+  if (page === 'debrief') battleReport();
+  if (page === 'lobby') {
+    $('lobby-chat').scrollTop = $('lobby-chat').scrollHeight;
+    if (chatCursor != null) {
+      $('lobby-input').focus();
+      $('lobby-input').setSelectionRange(chatCursor, chatCursor);
+    }
+  }
+  if (bookScroll && screenEl.querySelector('.catalog-index'))
+    screenEl.querySelector('.catalog-index').scrollTop = bookScroll;
+  screenEl.scrollTop = lastScroll;
 }
-function briefing(){
+function briefing() {
   renderScreen('campaign');
-  remember('mission',selectedMission);
-  audio.speak('brief'+selectedMission,5);
+  remember('mission', selectedMission);
+  audio.speak('brief' + selectedMission, 5);
 }
-function menuBack(){
-  if(screenPage==='armies')renderScreen(deployments.from);
-  else if(screenPage==='workshop')workshop.leave();
-  else if(screenPage==='pause')resumeGame();
-  else if(screenPage==='confirm')menuAction(dialogPrevious);
-  else if(screenPage==='lobby')net.leave();
-  else if(screenPage==='host')renderScreen('multiplayer');
-  else if(screenPage==='main')return;
-  else if(screenPage==='debrief')mainMenu();
-  else if(screenPage==='intel'&&!pauseForInfo)resumeGame();
-  else if(game)renderScreen('pause');
-  else {audio.stopVoice();renderScreen('main');}
+function menuBack() {
+  if (screenPage === 'armies') renderScreen(deployments.from);
+  else if (screenPage === 'workshop') workshop.leave();
+  else if (screenPage === 'pause') resumeGame();
+  else if (screenPage === 'confirm') menuAction(dialogPrevious);
+  else if (screenPage === 'lobby') net.leave();
+  else if (screenPage === 'host') renderScreen('multiplayer');
+  else if (screenPage === 'main') return;
+  else if (screenPage === 'debrief') mainMenu();
+  else if (screenPage === 'intel' && !pauseForInfo) resumeGame();
+  else if (game) renderScreen('pause');
+  else {
+    audio.stopVoice();
+    renderScreen('main');
+  }
 }
-function selectOption(key,value){
-  if(screenPage==='armies'){deployments.change(key,value);return;}
-  if(key==='campaign'){
-    if(+value!==Math.floor(selectedMission/4)){
-      const start=+value*4;
-      selectedMission=missions.findIndex((_,i)=>i>=start&&i<start+4&&!profile.completed[i]&&missionUnlocked(i));
-      if(selectedMission<0)selectedMission=start;
+function selectOption(key, value) {
+  if (screenPage === 'armies') {
+    deployments.change(key, value);
+    return;
+  }
+  if (key === 'campaign') {
+    if (+value !== Math.floor(selectedMission / 4)) {
+      const start = +value * 4;
+      selectedMission = missions.findIndex(
+        (_, i) => i >= start && i < start + 4 && !profile.completed[i] && missionUnlocked(i)
+      );
+      if (selectedMission < 0) selectedMission = start;
       briefing();
     }
     return;
   }
-  if(key==='manual')manualTab=value;
-  else if(key==='bookside')bookSide=+value;
-  else if(key==='archive')archiveTab=value;
-  else if(key==='difficulty'&&screenPage==='campaign'){missionDifficulty=value;remember('difficulty',value);}
-  else if(screenPage==='settings'){
-    settings[key]=value;
+  if (key === 'manual') manualTab = value;
+  else if (key === 'bookside') bookSide = +value;
+  else if (key === 'archive') archiveTab = value;
+  else if (key === 'difficulty' && screenPage === 'campaign') {
+    missionDifficulty = value;
+    remember('difficulty', value);
+  } else if (screenPage === 'settings') {
+    settings[key] = value;
     applySettings();
-  }else if(key==='roomSide'||key==='roomCommander'){net.changeSlot(key==='roomSide'?'side':'commander',+value);return;}
-  else {
-    battleSetup[key]=['side','credits','commander'].includes(key)?Number(value):value;
-    if(screenPage==='host'&&key==='side')net.mySide=+value;
-    remember('skirmish',battleSetup);
+  } else if (key === 'roomSide' || key === 'roomCommander') {
+    net.changeSlot(key === 'roomSide' ? 'side' : 'commander', +value);
+    return;
+  } else {
+    battleSetup[key] = ['side', 'credits', 'commander'].includes(key) ? Number(value) : value;
+    if (screenPage === 'host' && key === 'side') net.mySide = +value;
+    remember('skirmish', battleSetup);
   }
-  renderScreen(screenPage,'',true);
+  renderScreen(screenPage, '', true);
 }
-function applySettings(){
-  remember('settings',settings);
-  document.body.classList.toggle('reduced',!settings.motion);
-  $('world').style.filter=settings.brightness===100?'':'brightness('+settings.brightness+'%)';
+function applySettings() {
+  remember('settings', settings);
+  document.body.classList.toggle('reduced', !settings.motion);
+  $('world').style.filter = settings.brightness === 100 ? '' : 'brightness(' + settings.brightness + '%)';
   audio.mix();
-  if(game)view.resize();
+  if (game) view.resize();
 }
-function fullscreen(){
-  const task=document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();
-  if(task)task.catch(()=>toast('Fullscreen unavailable. Try the browser menu.'));
+function fullscreen() {
+  const task = document.fullscreenElement
+    ? document.exitFullscreen?.()
+    : document.documentElement.requestFullscreen?.();
+  if (task) task.catch(() => toast('Fullscreen unavailable. Try the browser menu.'));
   else toast('Use your browser’s fullscreen control.');
 }
-document.addEventListener('fullscreenchange',()=>{
-  for(const el of document.querySelectorAll('[data-go="fullscreen"]'))el.innerHTML=icon(document.fullscreenElement?'window':'fullscreen');
+document.addEventListener('fullscreenchange', () => {
+  for (const el of document.querySelectorAll('[data-go="fullscreen"]'))
+    el.innerHTML = icon(document.fullscreenElement ? 'window' : 'fullscreen');
 });
-function menuAction(action){
-  switch(action){
-    case 'sound':audio.mute();return;
-    case 'fullscreen':fullscreen();return;
-    case 'resume':resumeGame();return;
-    case 'planning':resumeGame();planner.toggle();return;
-    case 'back':menuBack();return;
-    case 'main':mainMenu();return;
-    case 'pause':renderScreen('pause');return;
-    case 'continue':loadSlot(latestSave());return;
+function menuAction(action) {
+  switch (action) {
+    case 'sound':
+      audio.mute();
+      return;
+    case 'fullscreen':
+      fullscreen();
+      return;
+    case 'resume':
+      resumeGame();
+      return;
+    case 'planning':
+      resumeGame();
+      planner.toggle();
+      return;
+    case 'back':
+      menuBack();
+      return;
+    case 'main':
+      mainMenu();
+      return;
+    case 'pause':
+      renderScreen('pause');
+      return;
+    case 'continue':
+      loadSlot(latestSave());
+      return;
     case 'campaign':
-      if(game)mainMenu();
-      briefing();return;
-    case 'replay-brief':audio.speak('brief'+selectedMission,5);return;
+      if (game) mainMenu();
+      briefing();
+      return;
+    case 'replay-brief':
+      audio.speak('brief' + selectedMission, 5);
+      return;
     case 'deploy':
-      remember('skirmish',battleSetup);
-      beginGame({...battleSetup,mission:null});return;
-    case 'training':beginGame({training:true,map:'valley',start:'outpost',side:0,commander:1,credits:14000,difficulty:'story',crates:false});return;
+      remember('skirmish', battleSetup);
+      beginGame({ ...battleSetup, mission: null });
+      return;
+    case 'training':
+      beginGame({
+        training: true,
+        map: 'valley',
+        start: 'outpost',
+        side: 0,
+        commander: 1,
+        credits: 14000,
+        difficulty: 'story',
+        crates: false,
+      });
+      return;
     case 'launch-mission':
-      beginGame({mission:selectedMission,difficulty:missionDifficulty});return;
-    case 'next-mission':selectedMission=game.options.mission+1;mainMenu();briefing();return;
-    case 'manual':manualTab='controls';bookSide=game?.teams[seat].side??battleSetup.side;break;
-    case 'reset-settings':settings={...defaultSettings};applySettings();renderScreen('settings');return;
-    case 'archive':archiveTab='saves';break;
+      beginGame({ mission: selectedMission, difficulty: missionDifficulty });
+      return;
+    case 'next-mission':
+      selectedMission = game.options.mission + 1;
+      mainMenu();
+      briefing();
+      return;
+    case 'manual':
+      manualTab = 'controls';
+      bookSide = game?.teams[seat].side ?? battleSetup.side;
+      break;
+    case 'reset-settings':
+      settings = { ...defaultSettings };
+      applySettings();
+      renderScreen('settings');
+      return;
+    case 'archive':
+      archiveTab = 'saves';
+      break;
     case 'restart':
-      renderScreen('confirm',confirmation('Restart operation?','Your unsaved progress in this battle will be lost.','rematch','pause','Restart'));return;
-    case 'rematch':beginGame({...game.options});return;
+      renderScreen(
+        'confirm',
+        confirmation(
+          'Restart operation?',
+          'Your unsaved progress in this battle will be lost.',
+          'rematch',
+          'pause',
+          'Restart'
+        )
+      );
+      return;
+    case 'rematch':
+      beginGame({ ...game.options });
+      return;
     case 'withdraw':
-      renderScreen('confirm',confirmation('Withdraw your army?',game.mission||game.teams.length===2?'This ends the battle and records a defeat.':'Your forces will leave the field. You can spectate while the remaining armies fight. This counts as a defeat.','withdraw-now','pause','Withdraw'));return;
-    case 'withdraw-now':planner.close();resumeGame();dispatch({act:'withdraw'});return;
+      renderScreen(
+        'confirm',
+        confirmation(
+          'Withdraw your army?',
+          game.mission || game.teams.length === 2
+            ? 'This ends the battle and records a defeat.'
+            : 'Your forces will leave the field. You can spectate while the remaining armies fight. This counts as a defeat.',
+          'withdraw-now',
+          'pause',
+          'Withdraw'
+        )
+      );
+      return;
+    case 'withdraw-now':
+      planner.close();
+      resumeGame();
+      dispatch({ act: 'withdraw' });
+      return;
     case 'leave':
-      if(replay){mainMenu();return;}
-      renderScreen('confirm',confirmation('Leave the battlefield?',net.active?'A computer player will take command of your army.':'You can continue from your most recent save.','main','pause','Leave'));return;
-    case 'intel':pauseForInfo=true;break;
-    case 'locate':resumeGame();focusAt(objective(game,seat).target);return;
-    case 'host':remember('nickname',net.name);net.mySide=battleSetup.side;break;
-    case 'armies':deployments.open();return;
-    case 'reset-armies':deployments.reset();return;
-    case 'workshop':workshop.open();return;
-    case 'default-map':delete battleSetup.layout;remember('skirmish',battleSetup);renderScreen(screenPage,'',true);return;
-    case 'host-room':net.host();return;
-    case 'join-room':net.join();return;
-    case 'copy-code':net.copy();return;
-    case 'leave-room':net.leave();return;
-    case 'launch-room':net.launch();return;
-    case 'ready-room':net.changeSlot('ready',!net.players.find(p=>p.id===net.id).ready);return;
-    case 'watch-last':watchReplay('last');return;
-    default:{
-      const [key,id]=action.split('-');
-      if(key==='sit'){net.changeSlot('seat',+id);return;}
-      if(key==='mission'&&missionUnlocked(+id)){selectedMission=+id;briefing();return;}
-      if(key==='book'){bookEntry=id;renderScreen('manual','',true);return;}
-      if(key==='write'){
-        if(recall('slot-'+id+'-meta',null))renderScreen('confirm',confirmation('Overwrite slot '+id+'?','Replace this save with the current battle.','overwrite-'+id,'save','Overwrite'));
-        else {if(saveSlot(id))resumeGame();}
+      if (replay) {
+        mainMenu();
         return;
       }
-      if(key==='overwrite'){if(saveSlot(id))resumeGame();else renderScreen('save');return;}
-      if(key==='load'){
-        if(game)renderScreen('confirm',confirmation('Load saved game?','This will end your current battle.','read-'+id,'save','Load'));
+      renderScreen(
+        'confirm',
+        confirmation(
+          'Leave the battlefield?',
+          net.active
+            ? 'A computer player will take command of your army.'
+            : 'You can continue from your most recent save.',
+          'main',
+          'pause',
+          'Leave'
+        )
+      );
+      return;
+    case 'intel':
+      pauseForInfo = true;
+      break;
+    case 'locate':
+      resumeGame();
+      focusAt(objective(game, seat).target);
+      return;
+    case 'host':
+      remember('nickname', net.name);
+      net.mySide = battleSetup.side;
+      break;
+    case 'armies':
+      deployments.open();
+      return;
+    case 'reset-armies':
+      deployments.reset();
+      return;
+    case 'workshop':
+      workshop.open();
+      return;
+    case 'default-map':
+      delete battleSetup.layout;
+      remember('skirmish', battleSetup);
+      renderScreen(screenPage, '', true);
+      return;
+    case 'host-room':
+      net.host();
+      return;
+    case 'join-room':
+      net.join();
+      return;
+    case 'copy-code':
+      net.copy();
+      return;
+    case 'leave-room':
+      net.leave();
+      return;
+    case 'launch-room':
+      net.launch();
+      return;
+    case 'ready-room':
+      net.changeSlot('ready', !net.players.find(p => p.id === net.id).ready);
+      return;
+    case 'watch-last':
+      watchReplay('last');
+      return;
+    default: {
+      const [key, id] = action.split('-');
+      if (key === 'sit') {
+        net.changeSlot('seat', +id);
+        return;
+      }
+      if (key === 'mission' && missionUnlocked(+id)) {
+        selectedMission = +id;
+        briefing();
+        return;
+      }
+      if (key === 'book') {
+        bookEntry = id;
+        renderScreen('manual', '', true);
+        return;
+      }
+      if (key === 'write') {
+        if (recall('slot-' + id + '-meta', null))
+          renderScreen(
+            'confirm',
+            confirmation(
+              'Overwrite slot ' + id + '?',
+              'Replace this save with the current battle.',
+              'overwrite-' + id,
+              'save',
+              'Overwrite'
+            )
+          );
+        else {
+          if (saveSlot(id)) resumeGame();
+        }
+        return;
+      }
+      if (key === 'overwrite') {
+        if (saveSlot(id)) resumeGame();
+        else renderScreen('save');
+        return;
+      }
+      if (key === 'load') {
+        if (game)
+          renderScreen(
+            'confirm',
+            confirmation('Load saved game?', 'This will end your current battle.', 'read-' + id, 'save', 'Load')
+          );
         else loadSlot(id);
         return;
       }
-      if(key==='read'){loadSlot(id);return;}
-      if(key==='watch'){watchReplay(+id);return;}
+      if (key === 'read') {
+        loadSlot(id);
+        return;
+      }
+      if (key === 'watch') {
+        watchReplay(+id);
+        return;
+      }
     }
   }
   renderScreen(action);
 }
-screenEl.addEventListener('click',e=>{
-  const b=e.target.closest('button');
-  if(!b||b.disabled)return;
-  const data=b.dataset;
-  audio.play(data.go==='back'?'back':'click');
-  if(data.choose==='graph')return;
-  if(data.go)menuAction(data.go);
-  else if(data.choose)selectOption(data.choose,data.value);
-  else if(data.toggle){
-    const key=data.toggle;
-    if(screenPage==='settings'){
-      if(key==='sound')audio.mute();else settings[key]=!settings[key];
-      applySettings();b.setAttribute('aria-checked',settings[key]);
-      if(key==='motion')shell.querySelector('[data-toggle="cinematics"]').disabled=!settings.motion;
-    }else{
-      battleSetup[key]=!battleSetup[key];b.setAttribute('aria-checked',battleSetup[key]);
-      remember('skirmish',battleSetup);
+screenEl.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const data = b.dataset;
+  audio.play(data.go === 'back' ? 'back' : 'click');
+  if (data.choose === 'graph') return;
+  if (data.go) menuAction(data.go);
+  else if (data.choose) selectOption(data.choose, data.value);
+  else if (data.toggle) {
+    const key = data.toggle;
+    if (screenPage === 'settings') {
+      if (key === 'sound') audio.mute();
+      else settings[key] = !settings[key];
+      applySettings();
+      b.setAttribute('aria-checked', settings[key]);
+      if (key === 'motion') shell.querySelector('[data-toggle="cinematics"]').disabled = !settings.motion;
+    } else {
+      battleSetup[key] = !battleSetup[key];
+      b.setAttribute('aria-checked', battleSetup[key]);
+      remember('skirmish', battleSetup);
     }
   }
 });
-screenEl.addEventListener('input',e=>{
-  const key=e.target.dataset.slider;
-  if(!key)return;
-  settings[key]=+e.target.value;
-  e.target.nextElementSibling.textContent=e.target.value;
+screenEl.addEventListener('input', e => {
+  const key = e.target.dataset.slider;
+  if (!key) return;
+  settings[key] = +e.target.value;
+  e.target.nextElementSibling.textContent = e.target.value;
   applySettings();
 });
-function focusMain(b){
-  if(!b?.closest('#primary-menu'))return;
-  for(const item of $('primary-menu').children)item.classList.toggle('focused',item===b);
+function focusMain(b) {
+  if (!b?.closest('#primary-menu')) return;
+  for (const item of $('primary-menu').children) item.classList.toggle('focused', item === b);
 }
-screenEl.addEventListener('pointerover',e=>focusMain(e.target.closest('button')));
-screenEl.addEventListener('focusin',e=>focusMain(e.target.closest('button')));
-function menuKey(e){
-  if(e.key==='Escape'){e.preventDefault();menuBack();return;}
-  if(e.target.matches('input,textarea,select'))return;
-  if(e.key==='F11')return;
-  if(screenPage==='workshop'&&(e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();workshop.edit(e.shiftKey||e.key.toLowerCase()==='y'?'redo':'undo');return;}
-  if(screenPage==='main'){
-    const active=$('primary-menu').querySelector('.focused');
-    if(['ArrowDown','ArrowUp'].includes(e.key)){
+screenEl.addEventListener('pointerover', e => focusMain(e.target.closest('button')));
+screenEl.addEventListener('focusin', e => focusMain(e.target.closest('button')));
+function menuKey(e) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    menuBack();
+    return;
+  }
+  if (e.target.matches('input,textarea,select')) return;
+  if (e.key === 'F11') return;
+  if (screenPage === 'workshop' && (e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    workshop.edit(e.shiftKey || e.key.toLowerCase() === 'y' ? 'redo' : 'undo');
+    return;
+  }
+  if (screenPage === 'main') {
+    const active = $('primary-menu').querySelector('.focused');
+    if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
       e.preventDefault();
-      (e.key==='ArrowDown'?active.nextElementSibling||$('primary-menu').firstElementChild:active.previousElementSibling||$('primary-menu').lastElementChild).focus();
-    }else if(e.key==='Enter'&&!e.target.matches('button'))active.click();
-  }else if(e.code==='KeyP'&&screenPage==='pause')resumeGame();
-  else if(e.key==='Enter'&&!e.target.matches('button')){
-    if(screenPage==='campaign')menuAction('launch-mission');
-    if(screenPage==='skirmish')menuAction('deploy');
+      (e.key === 'ArrowDown'
+        ? active.nextElementSibling || $('primary-menu').firstElementChild
+        : active.previousElementSibling || $('primary-menu').lastElementChild
+      ).focus();
+    } else if (e.key === 'Enter' && !e.target.matches('button')) active.click();
+  } else if (e.code === 'KeyP' && screenPage === 'pause') resumeGame();
+  else if (e.key === 'Enter' && !e.target.matches('button')) {
+    if (screenPage === 'campaign') menuAction('launch-mission');
+    if (screenPage === 'skirmish') menuAction('deploy');
   }
 }
-function drawSky(time){
-  if(!settings.motion||game||screenPage!=='main')return;
-  const c=$('atmosphere'),w=innerWidth,h=innerHeight;
-  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
-  const ctx=c.getContext('2d');
-  ctx.clearRect(0,0,w,h);
-  ctx.globalCompositeOperation='lighter';
-  for(let i=0;i<112;i++){
-    const q=(i*111.427+time*(0.037+i%7*0.004))%1;
-    const x=(0.29+0.74*((i*0.61803)%1)+Math.sin(time*0.65+i)*0.012-q*0.08)*w;
-    const y=h*(1.05-q*0.94);
-    const r=0.45+(i%8)*0.13+Math.sin(i)*0.3;
-    ctx.globalAlpha=(1-q)*0.62*(0.65+Math.sin(i*14+time*6)*0.35);
-    line(ctx,x,y,x+1.5*r,y+r*1.9,'#ff8139',r*1.45);
-    oval(ctx,x,y,r*2.5,r*2.5,'#ff531d4d');
+function drawSky(time) {
+  if (!settings.motion || game || screenPage !== 'main') return;
+  const c = $('atmosphere'),
+    w = innerWidth,
+    h = innerHeight;
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
   }
-  ctx.globalAlpha=1;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 112; i++) {
+    const q = (i * 111.427 + time * (0.037 + (i % 7) * 0.004)) % 1;
+    const x = (0.29 + 0.74 * ((i * 0.61803) % 1) + Math.sin(time * 0.65 + i) * 0.012 - q * 0.08) * w;
+    const y = h * (1.05 - q * 0.94);
+    const r = 0.45 + (i % 8) * 0.13 + Math.sin(i) * 0.3;
+    ctx.globalAlpha = (1 - q) * 0.62 * (0.65 + Math.sin(i * 14 + time * 6) * 0.35);
+    line(ctx, x, y, x + 1.5 * r, y + r * 1.9, '#ff8139', r * 1.45);
+    oval(ctx, x, y, r * 2.5, r * 2.5, '#ff531d4d');
+  }
+  ctx.globalAlpha = 1;
 }
