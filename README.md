@@ -82,9 +82,11 @@ If a friend cannot find the room, check the label above the host's invite. **Onl
 
 Duels and cooperative operations have two seats. Team battles and free-for-alls have four. Anyone with the code can join until launch, so share it privately. No accounts or public matchmaking. Room chat goes to everyone in the match.
 
-Keep the tab open. A short interruption reconnects automatically and replays missed orders. Closing or reloading the tab gives up that seat. A computer takes over when a player leaves. If the host drops out, another player becomes host after the reconnect window. Press backtick or click the signal bars to see the roster and your round-trip time to the room.
+Keep the tab open. If you see **Retrying** or **Waiting for host**, leave the game running. The browser retries for up to 28 seconds and the server holds disconnected seats for 30 seconds. Closing or reloading the tab gives up that seat. A computer takes over when a player leaves. If the host drops out, another player becomes host after the reconnect window. Press backtick or click the signal bars to see the roster and your round-trip time to the room.
 
 The host's browser runs the clock and orders. A Cloudflare Worker routes WebSocket traffic through one Durable Object per room. Players simulate the battle locally from the same seed and commands. Play with people you trust. The host can influence the simulation.
+
+To recover from server restarts, the room temporarily saves seat credentials and a bounded history of setup changes and orders. Chat text and routine clock updates stay out of the saved history. The room deletes its recovery data when the last seat leaves or expires. Active rooms can defer Worker updates for up to two hours.
 
 ## Play on a trusted local network
 

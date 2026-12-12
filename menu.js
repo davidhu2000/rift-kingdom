@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.3.1';
+const gameVersion = '0.3.2';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>

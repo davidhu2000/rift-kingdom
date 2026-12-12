@@ -239,7 +239,7 @@ const net = {
     if (this.quality === 'online') {
       if (['lobby', 'begin'].includes(msg.type) && !roomProtocol.lobby(msg, this.id))
         return this.disconnected('Incompatible match settings. Refresh the game and try again.');
-      if (msg.type === 'frames' && (!this.active || !roomProtocol.frames(msg, this.until, game.teams)))
+      if (msg.type === 'frames' && (!this.active || !roomProtocol.frames(msg, this.until, game)))
         return this.disconnected('Match fell out of sync.');
     }
     const p = this.players.find(a => a.id === msg.from);
@@ -292,6 +292,14 @@ const net = {
       renderScreen('lobby');
     }
     if (msg.type === 'bye' && p) {
+      if (
+        this.active &&
+        p.id === this.hostId &&
+        Number.isSafeInteger(msg.until) &&
+        msg.until > this.until &&
+        msg.until <= game.frame + 800
+      )
+        this.until = msg.until;
       this.depart(p);
       return;
     }
@@ -319,7 +327,6 @@ const net = {
         game.importState(msg.state);
         this.inputs = [];
       }
-      while (game.frame < this.until - 3 && !game.result) this.clientTick();
       if (game.result) endGame();
     }
     if (msg.type === 'error' && msg.target === this.id) failure(msg.text);
@@ -403,7 +410,11 @@ const net = {
   advance() {
     this.lastFrameAt = performance.now();
     if (!this.owner) {
-      if (game.frame < this.until) this.clientTick();
+      if (game.frame < this.until) {
+        // Keep input and rendering responsive while replaying a long gap.
+        do this.clientTick();
+        while (game.frame < this.until - 3 && !game.result && performance.now() < this.lastFrameAt + 8);
+      }
       return;
     }
     if (this.reconnecting) return;
