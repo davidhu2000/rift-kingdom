@@ -177,17 +177,24 @@ class WaterSurface{
     this.reflection=this.canvas.getContext('2d').createPattern(ripples(),'repeat');
     const cells=g.nav.terrain;
     this.sparks=[];
+    let x1=COLS,x2=0,y1=ROWS,y2=0;
     for(let i=0;i<cells.length;i++){
       if(cells[i]!==2)continue;
+      const x=i%COLS,y=Math.floor(i/COLS);
+      x1=Math.min(x1,x);x2=Math.max(x2,x+1);
+      y1=Math.min(y1,y);y2=Math.max(y2,y+1);
       const inside=[i-1,i+1,i-COLS,i+COLS].every(j=>cells[j]===2);
       cut.fillStyle=inside?'#fff':'#ffffff45';
       cut.fillRect(i%COLS,Math.floor(i/COLS),1,1);
       if(inside&&Math.sin(i*327.92)>.72)this.sparks.push(centerOf(i));
     }
+    this.rect={x:x1*CELL,y:y1*CELL,w:(x2-x1)*CELL,h:(y2-y1)*CELL};
     this.next=0;
   }
   draw(ctx,t,view){
     if(settings.quality==='low'||!settings.motion)return;
+    const {x,y,w,h}=this.rect;
+    if(x>view.left+view.w/view.scale||x+w<view.left||y>view.top+view.h/view.scale||y+h<view.top)return;
     if(t>=this.next){
       const {width:w,height:h}=this.canvas,c=this.canvas.getContext('2d');
       this.next=t+.05;
@@ -204,7 +211,8 @@ class WaterSurface{
     }
     ctx.save();
     ctx.globalAlpha=.54;
-    ctx.drawImage(this.canvas,0,0,WIDTH,HEIGHT);
+    const sx=this.canvas.width/WIDTH,sy=this.canvas.height/HEIGHT;
+    ctx.drawImage(this.canvas,x*sx,y*sy,w*sx,h*sy,x,y,w,h);
     if(view.scale>.34)for(const p of this.sparks){
       if(!view.onScreen(p,40))continue;
       const a=t*2.15+Math.sin(p.x*.731+p.y*23)*319;

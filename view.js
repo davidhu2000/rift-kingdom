@@ -178,6 +178,7 @@ class Battlefield {
 
     this.terrain = game.map;
     this.water=game.arena.naval||game.map==='valley'?new WaterSurface(game):null;
+    this.backdrop=null;
     this.map = landscape(this.images[game.map], game);
     dressTerrain(this.map.getContext("2d"),game);
     const mapCtx = this.minimap.getContext('2d');
@@ -192,6 +193,7 @@ class Battlefield {
     const { width, height } = this.canvas.getBoundingClientRect();
     const dpr = Math.min(settings.quality==="high"?2:1, window.devicePixelRatio || 1),
       ratio = this.scale / this.normal || 1;
+    this.backdrop=null;
     this.canvas.width = Math.round(width * dpr);
     this.canvas.height = Math.round(height * dpr);
     this.w = width;
@@ -355,9 +357,31 @@ class Battlefield {
       this.fog.getContext('2d').putImageData(this.mask,0,0);
     }
   }
+  ground(ctx){
+    const k=this.dpr*this.scale,x=this.left,y=this.top;
+    // Panning draws the original map. With a stationary view, reuse a native
+    // resolution crop and include enough overscan for camera shake.
+    const plate=this.backdrop;
+    if(this.scene||this.canvas.width*this.canvas.height>4400000||this.stillX!==x||this.stillY!==y||this.stillScale!==k){
+      this.stillX=x;this.stillY=y;this.stillScale=k;this.still=0;
+      ctx.drawImage(this.map,0,0);
+      return;
+    }
+    if(++this.still<3){ctx.drawImage(this.map,0,0);return;}
+    const pad=Math.ceil(this.dpr*18);
+    const buffer=plate||surface(this.canvas.width+2*pad,this.canvas.height+2*pad);
+    if(!plate||this.still===3){
+      this.backdrop=buffer;
+      const c=buffer.getContext('2d',{alpha:false});
+      c.resetTransform();c.fillStyle='#0b141c';c.fillRect(0,0,buffer.width,buffer.height);
+      c.setTransform(k,0,0,k,pad-x*k,pad-y*k);
+      c.drawImage(this.map,0,0);
+    }
+    ctx.drawImage(buffer,x-pad/k,y-pad/k,buffer.width/k,buffer.height/k);
+  }
   drawTerrain(ctx,t){
     const g=this.game;
-    ctx.drawImage(this.map,0,0,WIDTH,HEIGHT);
+    this.ground(ctx);
     if(g.map==='caldera'){
       light(ctx,1537,966,200+Math.sin(t*3)*14,'#ff5218',0.32);
       for(let i=0;i<28;i++){
