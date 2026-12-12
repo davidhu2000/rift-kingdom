@@ -2,23 +2,23 @@
 
 [**Play Rift Kingdom in your browser**](https://davidhu.io/rift-kingdom/) · [Cloudflare mirror](https://rift-kingdom.davidhu.workers.dev/) · [Local network setup](#play-on-a-trusted-local-network)
 
-Hu Chengwei built orbital colonies for the Meridian Combine until it cut power to a town that missed a payment. Now he runs Shanhe Works out of a borrowed tug. His first call comes from Yunxi. Meridian has turned the orbital mirrors away from the sun, frost is forming on the clinic windows, and Hu still knows how to catch the light.
+Shen Zhao built orbital colonies for the Meridian Combine until it cut power to a town that missed a payment. Now he runs Shanhe Works out of a borrowed tug. His first call comes from Yunxi. Meridian has turned the orbital mirrors away from the sun, frost is forming on the clinic windows, and Zhao still knows how to catch the light.
 
 **Rift Kingdom** is an original real-time strategy game inspired by the Three Kingdoms. Rebuild power grids, escort convoys across an ice moon and defend communities from the Combine, the independent Nine Banners raiders and a steward selling his own people’s water.
 
-![Hu Chengwei above the river terraces on the title screen](docs/rift-kingdom.jpg)
+![Shen Zhao above the river terraces on the title screen](docs/rift-kingdom.jpg)
 
 **To play offline**, open [index.html](index.html) directly from a checkout. For a single portable file, run `node export.mjs` and open `dist/RiftKingdom.html`.
 
 ## Choose your first battle
 
 - **Training** walks you through eight steps, from moving a scout to funding and commanding a small army.
-- **Campaign** follows Hu through eight operations in *The Jade Mandate*. Start with **Act I → The Dying Sun**. Choose which of Yunxi’s three districts to heat first. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
+- **Campaign** follows Shen Zhao through eight operations in *The Jade Mandate*. Start with **Act I → The Dying Sun**. Choose which of Yunxi’s three districts to heat first. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
 - **Skirmish** lets you choose one of eight battlefields, starting forces, credits and rules. Try *Yunxi* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
 - **Multiplayer** supports two to four people. Host a 1v1, 2v2, free-for-all or two-player cooperative operation. Computer players fill open army slots.
 - **War room** holds local saves, the last four replays, your service record, twelve commendations and campaign bests.
 
-![Hu briefs the crew before the first operation of The River Oath](docs/river-oath.jpg)
+![Shen Zhao briefs the crew before the first operation of The River Oath](docs/river-oath.jpg)
 
 ### The Dying Sun
 
@@ -52,7 +52,7 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 
 ## Build and command
 
-**Shanhe Works** can move its power network across the battlefield. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Hu builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** covers 27 unit types, 18 constructible structures and nine research projects.
+**Shanhe Works** can move its power network across the battlefield. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Shen Zhao builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** covers 27 unit types, 18 constructible structures and nine research projects.
 
 ### Shanhe’s Sky Loom
 

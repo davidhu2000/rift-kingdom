@@ -1,7 +1,7 @@
 'use strict';
 
 // One sixteenth-note clock. Each melody entry gives the onset, MIDI note,
-// length and optional approach in semitones. Hu's D–A–G–F–D opens the score.
+// length and optional approach in semitones. Shen Zhao's D–A–G–F–D opens the score.
 // prettier-ignore
 const score = [
   {

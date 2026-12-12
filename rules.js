@@ -763,7 +763,7 @@ const types = {
     1090,
     17,
     69,
-    'Hu Chengwei · Mobile workshop',
+    'Shen Zhao · Mobile workshop',
     'Repairs nearby allied vehicles and buildings, including active defenses, at 23 health per second. One per army.',
     { requires: 'relay', heal: 23, range: 172, delay: 1, areaRepair: true, aura: 172 }
   ),

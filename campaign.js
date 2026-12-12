@@ -1,7 +1,7 @@
 'use strict';
 
 const cast = [
-  ['Hu Chengwei', 'Shanhe founder · Engineer'],
+  ['Shen Zhao', 'Shanhe founder · Engineer'],
   ['Lin Yue', 'Yunxi water council'],
   ['Shen Bo', 'Free captain'],
   ['Wei Lan', 'Meridian marshal'],
@@ -22,13 +22,13 @@ const missions = [
     enemy: 'Meridian Recovery',
     voice: 0,
     intro:
-      'I’m Hu Chengwei. I built colonies for Meridian until they cut off a town over a debt. This morning they turned Yunxi’s orbital mirrors away from the sun. I still know how to catch the light.',
+      'I’m Shen Zhao. I built colonies for Meridian until they cut off a town over a debt. This morning they turned Yunxi’s orbital mirrors away from the sun. I still know how to catch the light.',
     task: 'Keep a Sun Kite connected and heat two districts for 40 seconds before the freeze.',
     hint: 'Build a Sunwell near the Lantern at HQ and a Sky Loom. Research Silk Mirrors, then send a Sun Kite to each district you want to heat. Leave the Kites in place. If a line breaks, build a Lantern between the two ends.',
     bonus: 'Finish with all three districts warm',
     start: [
       1,
-      'Frost on the clinic windows, Hu. Build a Sunwell near your workshop. We can still reach two districts before the pipes freeze.',
+      'Frost on the clinic windows, Zhao. Build a Sunwell near your workshop. We can still reach two districts before the pipes freeze.',
     ],
     update: [
       0,
@@ -87,7 +87,7 @@ const missions = [
     update: [0, 'One spire down. The other can still stamp the deed on its own.'],
     end: [
       3,
-      'Engineer Hu, this is Marshal Wei Lan. My orders say the city was empty. I watched a hundred thousand people come up from the stations. My fleet is yours.',
+      'Engineer Shen, this is Marshal Wei Lan. My orders say the city was empty. I watched a hundred thousand people come up from the stations. My fleet is yours.',
     ],
   },
   {
@@ -97,7 +97,7 @@ const missions = [
     enemy: 'Qiao’s collectors',
     voice: 3,
     intro:
-      'Hu, your overalls are still hanging in my shipyard. Put them on. The miners of Chisha elected Steward Qiao Yun to guard their wells. Now he sells them their own water by the cup.',
+      'Zhao, your overalls are still hanging in my shipyard. Put them on. The miners of Chisha elected Steward Qiao Yun to guard their wells. Now he sells them their own water by the cup.',
     task: 'Run two Refineries, mine 6,000 credits and control a pump station.',
     hint: 'Build another Refinery near a crystal field. Each comes with a Collector. Send a Mechanic to either marked pump. Only crystal deliveries count toward the mining target. Spend the proceeds as you go.',
     bonus: 'Control both pump stations at handover',
