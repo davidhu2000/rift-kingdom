@@ -6,6 +6,16 @@ const randomCode = (size = 6) =>
 const staticSite = document.documentElement.hasAttribute('data-static');
 const onDevice = staticSite || location.protocol === 'file:';
 const supportsOnline = staticSite && roomRelay && window.WebSocket;
+const inviteParts = value => value.trim().match(/#(join|local)=([A-Z2-9]{6})$/i);
+const inviteMode = invite => (invite[1].toLowerCase() === 'local' ? 'device' : 'online');
+
+function openInvite() {
+  const invite = inviteParts(location.hash);
+  if (!invite || net.room || game || !['main', 'multiplayer'].includes(screenPage)) return;
+  if (supportsOnline) net.quality = inviteMode(invite);
+  renderScreen('multiplayer');
+}
+window.addEventListener('hashchange', openInvite);
 
 // A tab keeps its seat through short Wi-Fi drops and browser stream resets.
 // Reopen explicitly so even a fatal EventSource error gets a retry.
@@ -81,7 +91,7 @@ function lanPort(path, opened) {
   };
 }
 const net = {
-  quality: supportsOnline && !location.hash.startsWith('#local=') ? 'online' : onDevice ? 'device' : 'lan',
+  quality: supportsOnline ? 'online' : onDevice ? 'device' : 'lan',
   get label() {
     return { online: 'Online', device: 'Same browser', lan: 'Local network' }[this.quality];
   },
@@ -97,7 +107,8 @@ const net = {
     return !!this.hostId && this.hostId === this.id;
   },
   get invite() {
-    if (this.quality === 'online') return location.origin + location.pathname + '#join=' + this.room;
+    if (this.quality === 'online')
+      return location.origin + location.pathname + '?v=' + gameVersion + '#join=' + this.room;
     return onDevice ? this.room : (this.origin || location.origin) + '/#join=' + this.room;
   },
   get size() {
@@ -111,20 +122,31 @@ const net = {
     return ($('nickname')?.value || recall('nickname', 'Commander')).trim().slice(0, 20) || 'Commander';
   },
   join() {
-    const code = $('room-code').value.trim().toUpperCase();
+    const input = $('room-code').value.trim();
+    const invite = inviteParts(input);
+    const code = (invite?.[2] || input).toUpperCase();
     if (code.length !== 6 || [...code].some(c => !roomAlphabet.includes(c))) {
-      toast('Enter the six-character room code.');
+      toast('Enter a six-character code or paste the invite link.');
       return;
     }
+    if (supportsOnline && invite) this.quality = inviteMode(invite);
     this.connect(code, false);
   },
   host() {
     this.options = { ...battleSetup, mission: null };
     this.connect(randomCode(), true);
   },
-  connect(code, owner) {
+  takeOnline() {
+    if (!supportsOnline || this.quality !== 'device' || !this.owner || this.active || this.players.length !== 1) return;
+    const code = this.room,
+      host = this.players[0];
+    this.close();
+    this.quality = 'online';
+    this.connect(code, true, host);
+  },
+  connect(code, owner, host) {
     if (this.room) return;
-    const name = this.name;
+    const name = host?.name ?? this.name;
     remember('nickname', name);
     this.id = randomCode(16);
     this.room = code;
@@ -137,10 +159,10 @@ const net = {
       {
         id: this.id,
         name,
-        seat: 0,
+        seat: host?.seat ?? 0,
         ready: owner,
-        side: owner ? (this.mySide ?? battleSetup.side) : battleSetup.side,
-        commander: battleSetup.commander,
+        side: host?.side ?? (owner ? (this.mySide ?? battleSetup.side) : battleSetup.side),
+        commander: host?.commander ?? battleSetup.commander,
       },
     ];
     const opened = () => {
@@ -149,9 +171,11 @@ const net = {
         if (this.quality !== 'online') this.broadcast('hello', this.players[0]);
         this.joinTimer = setTimeout(() => {
           if (this.room === code && !this.hostId) {
-            this.close();
-            renderScreen('multiplayer');
-            toast('Room not found. Check the code and connection.');
+            this.disconnected(
+              this.quality === 'device'
+                ? 'No room in this browser. For another device, ask the host for an Online invite link.'
+                : 'The host did not respond. Check the code and keep the host lobby open.'
+            );
           }
         }, 5200);
       }
@@ -415,10 +439,14 @@ const net = {
   },
   disconnected(reason) {
     if (!this.room) return;
+    const retry = !this.hostId && this.room;
     this.close();
     if (game) mainMenu();
     renderScreen('multiplayer');
-    toast(reason || 'Room connection lost. Check the LAN host.');
+    if (retry && reason) {
+      $('room-code').value = retry;
+      $('join-error').textContent = reason;
+    } else toast(reason || 'Room connection lost. Check the LAN host.');
   },
   close() {
     clearTimeout(this.joinTimer);
@@ -454,7 +482,7 @@ const net = {
 };
 
 function networkScreen() {
-  const code = location.hash.match(/^#(?:join|local)=([a-z2-9]{6})$/i)?.[1].toUpperCase() || '';
+  const code = inviteParts(location.hash)?.[2].toUpperCase() || '';
   const online = net.quality === 'online';
   return `${heading('Multiplayer', net.label)}<div class="shell-content net-screen">
     <section>
@@ -464,7 +492,8 @@ function networkScreen() {
       <p>Challenge a friend, team up for a raid or fight a four-way battle.</p>
       ${regularButton('host', 'Host match', 'network')}
       <div class="cap"><b>Join a match</b></div>
-      <div class="join-form"><input id="room-code" aria-label="Room code" maxlength="6" autocomplete="off" placeholder="Room code" value="${code}">${regularButton('join-room', 'Join')}</div>
+      <div class="join-form"><input id="room-code" aria-label="Room code or invite link" maxlength="512" autocomplete="off" spellcheck="false" placeholder="Code or invite link" value="${code}">${regularButton('join-room', 'Join')}</div>
+      <p id="join-error" role="alert"></p>
     </section>
     <section class="network-info">
       ${figure('mission 2', 780, 440)}<h3>${online ? 'Play across the world' : onDevice ? 'Play in another tab' : 'Invite your squad'}</h3>
@@ -522,8 +551,12 @@ function lobbyScreen() {
   <div class="shell-content net-screen lobby">
     <section>
       <div class="cap"><b>${net.label} · Room code</b><h3 class="code">${net.room}</h3></div>
-      <div class="join-form"><input id="invite" readonly aria-label="Invite" value="${escapeText(url)}">${go('copy-code', 'Copy', 'copy', 'outline')}</div>
-      ${staticSite && net.quality === 'device' ? `<a href="#local=${net.room}" target="_blank" rel="noopener">Join in another tab on this device</a>` : ''}
+      ${
+        staticSite && net.quality === 'device'
+          ? `<div class="local-room"><p>This code only works in this browser. <a href="#local=${net.room}" target="_blank" rel="noopener">Open another tab</a></p>
+          ${supportsOnline && net.owner && net.players.length === 1 ? go('take-online', 'Take room online', 'network', 'outline') : ''}</div>`
+          : `<div class="join-form"><input id="invite" readonly aria-label="Invite" value="${escapeText(url)}">${go('copy-code', onDevice && !staticSite ? 'Copy' : 'Copy link', 'copy', 'outline')}</div>`
+      }
       <div class="cap"><b>Commanders</b><small>${net.players.length} / ${net.size}</small></div>
       <div class="players">${spots}</div>
       <p>${teams && !cooperative(o.mode) ? 'Take an A or B seat to pick a team. ' : ''}${net.size > 2 ? 'Empty seats use the host’s army settings.' : ''}</p>
@@ -555,6 +588,7 @@ function lobbyLine(name, text) {
 }
 document.addEventListener('input', e => {
   if (e.target.id === 'lobby-input') net.draft = e.target.value;
+  if (e.target.id === 'room-code') $('join-error').textContent = '';
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'room-form') return;

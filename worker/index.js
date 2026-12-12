@@ -83,7 +83,8 @@ export class RiftlineRoom extends DurableObject {
     } else {
       if (msg.resume || msg.after !== 0) return refuse(ws, 'Your connection expired.');
       if (msg.create && host) return refuse(ws, 'Code in use. Create a new room.');
-      if (!msg.create && !host) return refuse(ws, 'Room not found. Check the code.');
+      if (!msg.create && !host)
+        return refuse(ws, 'No online room found. Ask the host to choose Online and send the full invite link.');
       if (host?.seat.started) return refuse(ws, 'This match has started.');
       if (host && this.members.size >= host.seat.capacity) return refuse(ws, 'This room is full.');
       user = this.add(ws, {

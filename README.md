@@ -76,7 +76,9 @@ On touchscreens, tap a unit then a target. Drag to pan, pinch to zoom, or hold b
 
 1. Open [Riftline online](https://riftline-rooms.davidhu.workers.dev/) and select **Multiplayer → Online**. Enter a commander name.
 2. Choose **Host match**, set the battlefield and rules, then select **Create room**. Copy the invite link and send it to friends. They can play on a different network.
-3. Each friend opens the link, enters a name and selects **Join**. They can also type the six-character code in the Online menu. Pick factions, commanders and seats, then have the host select **Start battle**.
+3. Each friend opens the link, enters a name and selects **Join**. They can also paste the link or type the six-character code in the Online menu. Pick factions, commanders and seats, then have the host select **Start battle**.
+
+If a friend cannot find the room, check the label above the host's invite. **Online · Room code** works across devices. If the lobby says **Same browser** and the host is alone, select **Take room online** to keep the code and match settings. If that button is missing, open the latest web game and create a new Online room.
 
 Duels and cooperative operations have two seats. Team battles and free-for-alls have four. Anyone with the code can join until launch, so share it privately. No accounts or public matchmaking. Room chat goes to everyone in the match.
 
@@ -94,7 +96,7 @@ Download and extract `Riftline-LAN.zip` from [Releases](https://github.com/david
 
 The relay uses HTTP and in-memory rooms. Keep it on a trusted network. It has no account system or public matchmaking. The menu leaves a live match running. After a brief connection drop, the relay sends missed orders when you reconnect. If a player leaves or stays offline, a computer takes over. If the hosting browser leaves, a remaining player can take over hosting. The Node process must stay up.
 
-For two tabs on one device, choose **Multiplayer → Same browser**, host a match and select **Join in another tab on this device**. The offline file also connects windows where the browser allows local-file BroadcastChannel access.
+For two tabs on one device, choose **Multiplayer → Same browser**, host a match and select **Open another tab**. The offline file also connects windows where the browser allows local-file BroadcastChannel access.
 
 ## Maps, saves and replays
 
