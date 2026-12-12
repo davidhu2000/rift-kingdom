@@ -13,7 +13,7 @@ const closest = (from,all,accept=()=>true) => {
 const near=(a,b,n)=>dist2(a,b)<=n*n;
 const FOG=32,FOW_W=WIDTH/FOG,FOW_H=HEIGHT/FOG;
 const fogIndex = p => clamp(Math.floor(p.y/FOG),0,FOW_H-1)*FOW_W+clamp(Math.floor(p.x/FOG),0,FOW_W-1);
-const gameOptions={map:'valley',side:0,difficulty:'standard',mode:'conquest',credits:4200,format:'duel',fog:true,crates:true,superpowers:true,start:'base',mission:null};
+const gameOptions={map:'valley',side:0,commander:0,difficulty:'standard',mode:'conquest',credits:4200,format:'duel',fog:true,crates:true,superpowers:true,start:'base',mission:null};
 const stateKeys=['options','time','frame','seed','nextId','teams','actors','ore','crates','shots','scans','hazards','result','story','history','nextCrate'];
 
 // Store the last sensor sweep exactly. Recomputing visibility midway between
@@ -34,7 +34,8 @@ function unpackFog(bytes,cells){
 
 function newTeam(id,side,alliance,human,home,opts) {
   const mode=modes[opts.difficulty];
-  return {id,side,alliance,human,home,credits:opts.credits,kills:0,lost:0,mined:0,spent:0,trained:0,captured:0,
+  const commander=side*3+(opts.leaders?.[id]??(id===0?opts.commander:((opts.seed||0)+id)%3));
+  return {id,side,commander,alliance,human,home,credits:opts.credits,kills:0,lost:0,mined:0,spent:0,trained:0,captured:0,salvaged:0,
     upgrades:[],count:0,cap:0,supply:0,demand:0,online:true,ready:{},tech:{},signal:0,
     out:false,blackout:0,alerts:{},powers:{},ai:{attack:mode.first+id*2,plan:6+id,train:7,capture:18,wave:0,roster:0,orders:0,think:0},
   };
@@ -124,7 +125,7 @@ class Match {
         const enabled=u.disabled<=this.time && (u.type!=='relay'||teams[u.team].online);
         const radius=enabled?(d.sight||(u.building?290:Math.max(248, (d.range||0)+60))):125;
         reveal(v.lit,u.x,u.y,radius*(teams[u.team].tech.optics?1.25:1));
-        if(enabled&&d.detect)reveal(v.detected,u.x,u.y,d.detect);
+        if(enabled&&d.detect)reveal(v.detected,u.x,u.y,d.detect*(teams[u.team].commander===2?1.35:1));
       }
       for(const s of this.scans)if(this.allied(t.id,s.team)){
         reveal(v.lit,s.x,s.y,s.radius);
@@ -144,7 +145,7 @@ class Match {
     if(team<0||this.allied(team,u.team)||u.team<0&&u.building)return true;
     if(team===0&&this.mission&&u.building&&(this.story.targets.includes(u.id)||this.story.ports?.includes(u.id)))return true;
     const v=this.vision[team],i=fogIndex(u);
-    return !!v.lit[i]&&(!types[u.type]?.stealth||u.reveal>this.time||!!v.detected[i]);
+    return !!v.lit[i]&&(!(types[u.type]?.stealth||u.veiled>this.time)||u.reveal>this.time||!!v.detected[i]);
   }
   create(team,type,x,y,progress=1){
     const t=this.teams[team],d=types[type],side=t?.side||0;
@@ -214,6 +215,8 @@ class Match {
     const t=this.teams[team], d=types[type];
     if(!t||t.out)return 'Command offline';
     if(!d||!d.cost)return 'Unavailable';
+    if(!inRoster(type,t.side,t.commander))return 'Unavailable to this commander';
+    if(d.limit&&this.list(team,type).length>=d.limit)return 'Both gates placed';
     if(t.tech[type])return 'Research complete';
     if(type==='dock'&&!maps[this.map].naval)return 'Requires navigable sea';
     if(type==='nexus'&&!this.options.superpowers)return 'Strategic powers disabled';
@@ -268,7 +271,7 @@ class Match {
     const t=this.teams[u.team],d=types[u.type];
     const speed=t.online?1:0.36;
     if(u.progress<1){
-      const v=Math.min(1-u.progress,dt*speed/d.time);
+      const v=Math.min(1-u.progress,dt*speed*(t.commander===1?1.25:1)/d.time);
       u.progress+=v;
       u.hp=Math.min(u.max,u.hp+u.max*0.82*v);
       if(u.progress>=1){
@@ -288,7 +291,8 @@ class Match {
     const job=u.queue[0];
     if(!job||u.paused)return;
     const spec=types[job.type];
-    job.progress+=dt*speed/spec.time;
+    const boost=spec.research&&t.commander===4?1.4:u.type==='hangar'&&t.commander===5?1.3:1;
+    job.progress+=dt*speed*boost/spec.time;
     if(job.progress<1)return;
     if(spec.research){
       t.tech[job.type]=true;
@@ -355,7 +359,7 @@ class Match {
     for(const [key,p] of Object.entries(powers)){
       if(!this.powerOnline(t,key))continue;
       const charge=t.powers[key]??(key==='scan'?p.cooldown:0);
-      t.powers[key]=Math.min(p.cooldown,charge+dt);
+      t.powers[key]=Math.min(p.cooldown,charge+dt*(key==='scan'&&t.commander===0?1.5:1));
       if(key==='strike'&&charge<p.cooldown&&t.powers[key]>=p.cooldown)this.message(t.id,'charged',displayName(p,t.side)+' ready',t.home);
     }
   }
@@ -455,6 +459,14 @@ class Match {
       if(u.building)dirty=true;
       if(u.passengers?.length)unload(this,u,true);
       if(!u.sold&&!u.removed){
+        if(!u.building&&!types[u.type].infantry&&types[u.type].cost){
+          const forge=closest(u,this.nearby(u,types.forge.aura),v=>v.type==='forge'&&active(v)&&v.disabled<=this.time&&this.teams[v.team].online);
+          if(forge){
+            const value=Math.round(types[u.type].cost*0.30),owner=this.teams[forge.team];
+            owner.credits+=value;owner.salvaged+=value;
+            this.effect('deposit',forge,{value});
+          }
+        }
         const t=this.teams[u.team];
         if(t){
           t.lost++;

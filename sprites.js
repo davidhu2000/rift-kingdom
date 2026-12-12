@@ -124,6 +124,7 @@ function label(ctx, text, x, y, color, size) {
 
 
 const assetFiles = {
+  specialists:'assets/specialists.png',
   props:'assets/props.png',ground:'assets/ground.png',
   frontier:'assets/frontier.png',cast:'assets/cast.png',union:'assets/union.png',directorate:'assets/directorate.png',
   valley:'assets/valley.png',basin:'assets/basin.png',junction:'assets/junction.png',sound:'assets/sound.png',frost:'assets/frost.png',caldera:'assets/caldera.png',
@@ -168,6 +169,10 @@ async function loadArt(){
     [0,310,314,314],[315,310,312,309],[628,318,306,293],[937,314,317,295],
   ]);
   for(const side of [0,1]){
+    atlas(side,pictures.specialists,['prism','rig','mirage','gate','aegir','leech','manta','forge'],[
+      [6,20,432,405],[457,13,420,416],[888,42,397,350],[1317,9,452,418],
+      [1,457,449,399],[451,454,427,407],[883,444,433,400],[1320,441,454,420],
+    ]);
     atlas(side,pictures.industry,['wall','uplink','pump','house','depot','crate'],[
       [640,667,291,236],[953,628,295,307],[1,951,320,296],[329,929,275,325],[612,946,340,300],[972,975,255,257],
     ]);
@@ -190,7 +195,7 @@ async function loadArt(){
     [11,92,413,313],[436,96,390,308],[849,102,384,291],[6,461,409,324],[422,458,403,321],[835,463,411,328],
     [7,811,404,357],[417,834,409,327],[840,880,405,262],
   ]);
-  delete pictures.props;delete pictures.ground;
+  delete pictures.props;delete pictures.ground;delete pictures.specialists;
   $('horizon').replaceChildren(pictures.frontier);
   for(const name of ['buildings','units','ember','legion','industry','blue','red'])delete pictures[name];
 }

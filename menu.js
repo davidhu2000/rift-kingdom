@@ -97,6 +97,15 @@ function mapTile(key,m,active){
   return `<button data-choose="map" data-value="${key}" class="map-tile" aria-pressed="${active}">
     ${figure(key,365,218)}<span>${m.name}</span><i>${glyph('check')}</i></button>`;
 }
+function commanderPicker(side,slot,choice='commander'){
+  const index=side*3+slot,[type,perk]=commanders[index],unit=types[type];
+  const options=Object.fromEntries([0,1,2].map(i=>{
+    const n=side*3+i;
+    return [i,figure('cast '+n,132)+'<span>'+cast[n][0]+'</span>'];
+  }));
+  return '<div class="commanders" style="--team:'+factions[side].color+'">'+segments(choice,options,slot,'command-picks')+
+    '<div class="trait">'+unitPicture(type,side,135,107)+'<p><b>'+unit.name+'</b> · '+perk+' '+unit.desc.split('. ')[0]+'.</p></div></div>';
+}
 function setupScreen(online=false){
   const o=battleSetup,arena=maps[o.map],survival=o.mode==='survival';
   const formats=online?(survival?{teams:'Co-op'}:{duel:'1 vs 1',teams:'2 vs 2',ffa:'Free-for-all'}):
@@ -109,10 +118,9 @@ function setupScreen(online=false){
         <div class="cap"><b>Battlefield</b><small>${arena.weather} ${arena.naval?' &nbsp; / &nbsp; Naval':''}</small></div>
         <div class="map-tiles">${Object.entries(maps).map(([k,a])=>mapTile(k,a,k===o.map)).join('')}</div>
         <p class="map-info">${icon('location')}${arena.description}</p>
-        <div class="cap"><b>Your faction</b></div>
-        <div class="faction-picks">${factions.map((f,i)=>`<button data-choose="side" data-value="${i}" aria-pressed="${i===selected}" style="--team:${f.color}">
-          ${figure('cast '+i*3,144)}<div>${teamMark(i)}<span>${f.name}</span></div></button>`).join('')}</div>
-        <p class="traits">${factions[selected].detail}</p>
+        <div class="cap"><b>Command</b><small>${factions[selected].bonus}</small></div>
+        ${segments('side',{0:teamMark(0)+factions[0].name,1:teamMark(1)+factions[1].name},selected,'faction-switch command-side')}
+        ${commanderPicker(selected,o.commander)}
       </section>
       <section class="parameters">
         <div class="cap"><b>Match rules</b></div>
@@ -175,7 +183,7 @@ function manualScreen(){
     body='<div class="lessons">'+lessons.map(([type,title,text])=>'<article>'+unitPicture(type,0)+'<div><b>'+title+'</b><p>'+text+'</p></div></article>').join('')+'</div>';
   }
   if(manualTab==='roster'||manualTab==='research'){
-    const tech=manualTab==='research',catalog=tech?[...techs,...Object.keys(powers)]:['hq',...structures,...troops,'uplink','pump','house','depot'];
+    const tech=manualTab==='research',catalog=tech?[...techs,...Object.keys(powers)]:['hq',...structures,...troops,'uplink','pump','house','depot'].filter(k=>inRoster(k,bookSide));
     if(!catalog.includes(bookEntry))bookEntry=catalog[0];
     const d=types[bookEntry]||powers[bookEntry],side=bookSide,perk=!types[bookEntry];
     const values={
@@ -217,7 +225,8 @@ function intelScreen(){
       <p class="primary-task">${icon('objective')}${m?.task||rulesets[o.mode][1]}</p>
       ${m?'<p class="bonus">'+icon('star')+m.bonus+'</p>':''}
       <p>${details}</p>
-      <div class="standings">${game.teams.filter(a=>!a.raiders).map(a=>'<div><span style="color:'+armyColor(game,a.id,seat)+'">'+(a.id===seat?'You':game.allied(a.id,seat)?'Ally':'Rival')+' · '+factions[a.side].short+'</span><b>'+(a.out?'Defeated':o.mode==='control'?Math.floor(a.signal)+' pts':a.kills+' kills')+'</b></div>').join('')}</div>
+      <p class="commander-intel">${cast[t.commander][0]} · ${commanders[t.commander][1]} Signature unit · ${types[commanders[t.commander][0]].name}</p>
+      <div class="standings">${game.teams.filter(a=>!a.raiders).map(a=>'<div><span style="color:'+armyColor(game,a.id,seat)+'">'+(a.id===seat?'You':game.allied(a.id,seat)?'Ally':'Rival')+' · '+armyName(a)+'</span><b>'+(a.out?'Defeated':o.mode==='control'?Math.floor(a.signal)+' pts':a.kills+' kills')+'</b></div>').join('')}</div>
       ${regularButton('locate','Show objective','locate')}
     </section></div>`;
 }
@@ -244,6 +253,9 @@ function confirmation(title,text,next,back,label='Confirm'){
   dialogPrevious=back;
   return `<div class="confirm"><small>Command decision</small><h2>${title}</h2><p>${text}</p><div>${go(back,'Cancel','back','outline')}${regularButton(next,label)}</div></div>`;
 }
+function armyName(army){
+  return escapeText(game.options.names?.[army.id]||cast[army.commander][0])+(army.human?'':' · AI');
+}
 function debriefScreen(){
   const t=game.teams[seat],win=t.alliance===game.result.alliance,m=game.mission,id=game.options.mission;
   const data=[['Time',timing(game.time)],['Mined',currency(t.mined)],['Trained',t.trained],['Destroyed',t.kills],['Lost',t.lost],['Captured',t.captured]];
@@ -257,7 +269,7 @@ function debriefScreen(){
     <section class="performance"><div class="cap"><b>Battle report</b><small>${factions[t.side].name}</small></div>
       <div class="totals">${data.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')}</div>
       <div class="cap"><b>Army strength</b><small>Units over time</small></div><canvas id="strength" width="800" height="290"></canvas>
-      <div class="legend">${game.teams.map(a=>'<span style="color:'+armyColor(game,a.id,seat)+'">'+(a.id===seat?'You':factions[a.side].short+' '+(a.id+1))+'</span>').join('')}</div>
+      <div class="legend">${game.teams.map(a=>'<span style="color:'+armyColor(game,a.id,seat)+'">'+(a.id===seat?'You':armyName(a))+'</span>').join('')}</div>
     </section></div>`;
 }
 function strengthGraph(){
@@ -323,9 +335,9 @@ function selectOption(key,value){
   else if(screenPage==='settings'){
     settings[key]=value;
     applySettings();
-  }else if(key==='roomSide'){net.changeSide(+value);return;}
+  }else if(key==='roomSide'||key==='roomCommander'){net.changeSlot(key==='roomSide'?'side':'commander',+value);return;}
   else {
-    battleSetup[key]=['side','credits'].includes(key)?Number(value):value;
+    battleSetup[key]=['side','credits','commander'].includes(key)?Number(value):value;
     if(screenPage==='host'&&key==='side')net.mySide=+value;
     remember('skirmish',battleSetup);
   }

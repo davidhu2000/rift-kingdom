@@ -282,3 +282,20 @@
   .operation .mission-task{padding-top:10px;gap:12px}.operation .mission-task p{font-size:14px}.operation .mission-task p+p{font-size:13px}
   .operation .mission-art{aspect-ratio:2.1}.operation .mission-art h3{font-size:30px!important}
 }
+
+/* Command staff */
+.setup .map-select{gap:clamp(9px,1.4vh,21px)}
+.setup .map-tile{aspect-ratio:1.71}
+.setup .cap small{font-size:.68em;letter-spacing:.085em;text-transform:none}
+.commanders{display:flex;flex-direction:column;gap:10px}
+.commanders .command-picks{gap:5px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.commanders .command-picks button{min-height:0;overflow:hidden;font-size:.94em;justify-content:start;padding:0 7px 0 0;gap:7px}
+.commanders .command-picks canvas{height:clamp(40px,6.5vh,68px);width:auto;flex-shrink:0;mask-image:linear-gradient(90deg,#000 78%,transparent)}
+.commanders .command-picks button[aria-pressed=true]{border-color:var(--team);color:var(--team);background:color-mix(in srgb,var(--team) 11%,transparent);box-shadow:inset 0 -2px var(--team)}
+.trait{display:flex;align-items:center;gap:13px;min-height:3em}
+.trait canvas{width:63px;height:auto}
+.trait p{font-size:.91em}
+.trait b,.commander-intel{color:var(--team)}
+@media(max-height:760px){.setup .map-tiles{gap:6px}.setup .map-tile{aspect-ratio:1.86}.setup .cap{padding-bottom:6px}.setup .parameters{gap:11px}}
+@media(max-width:1040px){.commanders .command-picks button{font-size:.86em}}
+@media(max-width:540px){.commanders .command-picks button{padding:0 0 5px;flex-direction:column;gap:4px}.setup .cap small{max-width:54%;text-align:right}.commanders .command-picks canvas{height:51px;mask-image:none}.commanders .trait canvas{width:51px}}

@@ -119,7 +119,7 @@ function fieldClick(p,e,button){
   const units=selected().filter(a=>a.team===seat&&!a.scripted);
   const classic=settings.classic&&e.pointerType!=='touch';
   if(ui.action||button===2){issue(p,obj,e.shiftKey);return;}
-  const transfer=own&&units.some(u=>canCarry(u,obj))&&!e.shiftKey;
+  const transfer=own&&units.some(u=>canCarry(u,obj)||canTransit(u,obj))&&!e.shiftKey;
   const repair=own&&obj.building&&obj.hp<obj.max&&units.length===1&&units[0].type==='engineer';
   if(own&&(!transfer&&!repair||classic)||obj?.type&&(classic||!units.length||replay)){
     if(lastPick?.id===obj.id&&performance.now()-lastPick.time<330&&!obj.building&&own){

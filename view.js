@@ -4,10 +4,31 @@ function armyColor(g,id,local){
   if(id<0)return '#ffc765';
   if(id===local)return factions[g.teams[id]?.side||0].color;
   if(g.allied(id,local))return '#8cfeb1';
-  if(g.teams[id].side===g.teams[local].side)return '#ff6f99';
-  return id>1?'#e5a9ff':g.teams[id].side?'#ff6e57':'#68b7ff';
+  let order=0;
+  for(let i=0;i<id;i++)if(g.hostile(i,local))order++;
+  if(order===1)return '#df9aff';
+  if(order===2)return '#fbc45c';
+  if(g.teams[id].side===g.teams[local].side)return g.teams[local].side?'#59dcff':'#ff647e';
+  return g.teams[id].side?'#ff6e57':'#68b7ff';
 }
 const colorLights=new Map();
+// A shared falloff keeps contact shadows soft at every camera scale.
+let shadowStamp;
+function contact(ctx,x,y,w,h,opacity=.75){
+  if(!shadowStamp){
+    shadowStamp=surface(140,80);
+    const c=shadowStamp.getContext('2d');
+    c.translate(70,40);c.scale(70,40);
+    const gradient=c.createRadialGradient(0,0,0,0,0,1);
+    gradient.addColorStop(0,'#080e10e6');
+    gradient.addColorStop(.48,'#0e1919af');
+    gradient.addColorStop(.78,'#10201e44');
+    gradient.addColorStop(1,'#10201e00');
+    c.fillStyle=gradient;c.fillRect(-1,-1,2,2);
+  }
+  ctx.save();ctx.globalAlpha*=opacity;
+  ctx.drawImage(shadowStamp,x-w,y-h,w*2,h*2);ctx.restore();
+}
 function light(ctx,x,y,r,color,alpha=1){
   if(r<=0||alpha<=0)return;
   if(!colorLights.has(color)){
@@ -133,7 +154,7 @@ function landscape(image, game) {
     [1443, 668, 57],
     [1480, 602, 42],
   ].sort((a, b) => a[1] - b[1])) {
-    oval(ctx, x + 3, y - 3, w * 0.5, w * 0.16, '#1828195e');
+    contact(ctx,x+3,y-3,w*.62,w*.22,.53);
     ctx.drawImage(scaled(art[0].pine, w * 2), x - w / 2, y - w * 1.04, w, w * 1.1);
   }
   return canvas;
@@ -228,7 +249,7 @@ class Battlefield {
     ctx.save();
     ctx.translate(o.x, o.y);
     ctx.scale(size, size);
-    oval(ctx, 0, 0, 39, 20, '#57421269');
+    contact(ctx,0,0,45,24,.65);
     for (const [x, y, w] of [
       [-22, -11, 27],
       [14, -9, 35],
@@ -254,15 +275,7 @@ class Battlefield {
     stamp(ctx,base,u.x,u.y+2,w,w*.56,.96);
   }
   shadow(ctx, u) {
-    ctx.save();
-    ctx.translate(u.x + u.radius * 0.24, u.y + u.radius * 0.12);
-    ctx.scale(u.radius * 1.45, u.radius * 0.74);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, '#081212b8');
-    g.addColorStop(0.55, '#121e1a88');
-    g.addColorStop(1, '#111b1800');
-    oval(ctx, 0, 0, 1, 1, g);
-    ctx.restore();
+    contact(ctx,u.x+u.radius*.24,u.y+u.radius*.12,u.radius*1.6,u.radius*.86,u.domain==='air'?.55:.84);
   }
   ring(ctx, u, selected, hover) {
     const color = selected ? armyColor(this.game,u.team,this.local) : '#fff';
@@ -366,7 +379,7 @@ class Battlefield {
     }
     for(const o of g.ore)if(this.onScreen(o,80))this.drawOre(ctx,o,t);
     for(const c of g.crates)if(this.onScreen(c,55)){
-      oval(ctx,c.x,c.y,23,12,'#16201670');
+      contact(ctx,c.x,c.y,29,15,.68);
       ctx.drawImage(scaled(art[0].crate,42*this.scale),c.x-19,c.y-29,38,38);
       light(ctx,c.x,c.y-27,12,'#ffbd37',.72+Math.sin(4*t)*.25);
     }
@@ -383,7 +396,7 @@ class Battlefield {
     const b=this.bounds(u),sprite=this.image(u),g=this.game;
     const d=types[u.type],air=u.domain==='air',sea=u.domain==='sea'||u.domain==='hover'&&g.nav.terrain[indexAt(u.x,u.y)]===2;
     const hover=u.domain==='hover'||sea;
-    const walker=d.infantry||['strider','titan'].includes(u.type);
+    const walker=d.infantry||['strider','titan','leech','aegir'].includes(u.type);
     const bob=hover?Math.sin(t*3.5+u.id)*1.5-1:u.moving&&walker?-Math.abs(Math.sin(t*12+u.id))*2.05:0;
     const landing=Math.max(0,(u.landing||0)-g.time);
     if(u.moving&&settings.quality!=='low'){
@@ -408,7 +421,7 @@ class Battlefield {
       line(ctx,-30,-42,0,14,'#434541');line(ctx,30,-42,0,14,'#434541');
     }
     if(!u.building&&(u.back&&art[u.side][u.type+'Back']?u.facing<0:u.facing>0))ctx.scale(-1,1);
-    if(d.stealth&&u.reveal<=g.time)ctx.globalAlpha=g.allied(this.local,u.team)?.67:.84;
+    if((d.stealth||u.veiled>g.time)&&u.reveal<=g.time)ctx.globalAlpha=g.allied(this.local,u.team)?.61:.84;
     if(u.progress<1){
       ctx.globalAlpha=.25;
       ctx.drawImage(scaled(sprite,b.w*this.scale*this.dpr),-b.w/2,0,b.w,b.h);
@@ -423,6 +436,14 @@ class Battlefield {
     ctx.restore();
     if(u.progress<1)return;
     if(u.building){
+      if(u.type==='gate'&&pairedGate(g,u)){
+        light(ctx,u.x,b.y+b.h*.39,39,'#55edff',.34+.21*Math.sin(t*5));
+        for(let j=0;j<11;j++){
+          const a=t*2.1+j*.58;
+          light(ctx,u.x+Math.cos(a)*19,b.y+b.h*.39+Math.sin(a)*27,4,'#a5ffff',.93);
+        }
+      }
+      if(u.type==='forge'&&g.teams[u.team].online)light(ctx,u.x,b.y+b.h*.64,30+Math.cos(t*15)*4,'#ff5d1f',.58);
       if(u.type==='plant'||u.type==='refinery'||u.type==='factory'&&u.queue?.length){
         const x=b.x+b.w*(u.type==='plant'?.44:.58),low=b.y+b.h*.1;
         for(let i=0;i<8;i++){
@@ -456,6 +477,7 @@ class Battlefield {
       light(ctx,u.x,y,b.w*.37,'#49dcff',.34);
     }
     if(u.overdrive>g.time)light(ctx,u.x,u.y,b.w*.53,'#ff6438',.5);
+    if(u.guarded>g.time&&g.time-u.hitAt<.5)oval(ctx,u.x,y+b.h*.5,b.w*.58,b.h*.57,'#ffac5823','#ffa856cb',2);
     if(u.deployed)for(const s of [-1,1])line(ctx,u.x+s*u.radius,u.y+7,u.x+s*(u.radius+16),u.y+14,'#2b3b42',5);
     if(u.repair&&u.hp<u.max)label(ctx,'+',u.x,u.y-10,'#96ffac',22);
     if(u.disabled>g.time&&!landing){
@@ -505,6 +527,15 @@ class Battlefield {
     const scale=this.scale,color=armyColor(this.game,u.team,this.local);
     if((u.building||u.deployed)&&reach(u))oval(ctx,u.x,u.y,reach(u),reach(u),color+'11',color+'ba',1.2/scale);
     if(u.team!==this.local)return;
+    const radius=types[u.type].aura;
+    if(radius)oval(ctx,u.x,u.y,radius,radius,color+'0f',color+'a0',1.4/scale);
+    if(u.type==='gate'){
+      const exit=pairedGate(this.game,u);
+      if(exit){
+        ctx.save();ctx.setLineDash([10/scale,12/scale]);ctx.lineDashOffset=-this.elapsed*48;
+        line(ctx,u.x,u.y,exit.x,exit.y,'#62f2f8bf',2.8/scale);ctx.restore();
+      }
+    }
     const goal=u.building?u.rally:u.order;
     if(!goal)return;
     const attack=['attack','attackMove'].includes(goal.mode);
@@ -558,6 +589,19 @@ class Battlefield {
     ctx.save();ctx.globalAlpha=Math.min(1,k*2.5);
     if(kind==='fire'){
       light(ctx,x,y-16,(e.heavy?30:19)*k,primary);
+    }else if(kind==='warp'){
+      light(ctx,x,y-28,k*55,'#60efff',k);
+      for(let i=0;i<3;i++)oval(ctx,x,y-80*t+i*12,32*k,17*k,null,'#97faff',k*3.7);
+    }else if(kind==='arc'){
+      const tx=e.to.x,ty=e.to.y-(e.air?48:0);
+      let ox=x,oy=y-13;
+      for(let i=1;i<=9;i++){
+        const q=i/9,off=i===9?0:Math.sin(e.seed+Math.floor(t*13)+i*17)*10;
+        const nx=x+(tx-x)*q+off,ny=y-13+(ty-y)*q-off;
+        line(ctx,ox,oy,nx,ny,e.color,6*k);
+        line(ctx,ox,oy,nx,ny,'#fffefa',2.1*k);
+        ox=nx;oy=ny;
+      }
     }else if(kind==='heal'){
       const dest=this.game.get(e.target)||e.to;
       line(ctx,x,y-30,dest.x,dest.y-12,'#96ffb1',2);
@@ -862,7 +906,7 @@ function dressTerrain(ctx,g){
   }
   for(const [x,y,k,w] of props.sort((a,b)=>a[1]-b[1])){
     const img=art[0][k],h=w*img.height/img.width;
-    oval(ctx,x+w*.09,y,w*.54,h*.136,'#1b241d47');
+    contact(ctx,x+w*.09,y,w*.71,h*.21,.51);
     stamp(ctx,k,x,y-h*.39,w,h);
   }
 }

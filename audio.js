@@ -128,6 +128,8 @@ const audio={
       case 'back':tone(660,240,0.17,0.095);noise(1500,0.13,0.065);break;
       case 'select':tone(670,750,0.08,0.046);tone(1120,1160,0.085,0.029,0.05);break;
       case 'move':tone(460,210,0.11,0.07);noise(2200,0.07,0.07);break;
+      case 'warp':tone(250,1820,.48,.15,0,'triangle');tone(1890,92,.55,.14,.08);noise(3330,.74,.28);break;
+      case 'arc':tone(920,86,.18,.09,0,'sawtooth',1380);noise(4300,.22,.19);noise(2520,.12,.14,.1);break;
       case 'ping':tone(1120,1040,0.3,0.09);tone(1430,1390,0.32,0.065,0.11);break;
       case 'error':tone(195,105,0.18,0.11,0,'triangle');tone(195,105,0.2,0.095,0.105,'triangle');break;
       case 'fire':tone(520,54,0.19,0.09,0,'sawtooth',1100);noise(2750,0.09,0.16);tone(135,54,0.18,0.16);break;

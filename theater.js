@@ -2,6 +2,7 @@
 
 function setupOperation(opts,mission){
   Object.assign(opts,{
+    commander:mission.voice%3,
     map:mission.map,side:opts.mission>=4?1:0,mode:'conquest',format:['collapse','countdown'].includes(mission.kind)?'teams':'duel',
     start:'base',credits:[3500,0,6200,7400,3200,4000,6800,8200][opts.mission],fog:true,crates:true,superpowers:true,
   });
@@ -151,7 +152,10 @@ function prepareMission(g){
       const group=reinforce(g,0,['harvester','harvester','harvester'],worldPoint([217,533]),null,{scripted:true,title:'Archive crawler',max:850,hp:850,speed:34});
       group.forEach((u,i)=>{u.pathIndex=0;u.leave=s.release+i*2.3;u.cargo=310;});
       s.targets=group.map(u=>u.id);
-      reinforce(g,0,['vanguard','vanguard','vanguard','vanguard','strider','strider','skimmer','skimmer','wisp','wisp','ranger','ranger','ranger'],worldPoint([260,465]));
+      reinforce(g,0,['skimmer','skimmer'],worldPoint([332,411]));
+      reinforce(g,0,['vanguard','vanguard','vanguard','vanguard'],worldPoint([275,444]));
+      reinforce(g,0,['strider','strider','ranger','ranger','ranger'],worldPoint([213,448]));
+      reinforce(g,0,['wisp','wisp'],worldPoint([270,503]));
       for(const [x,y] of [[449,255],[773,196],[1140,360]]){
         reinforce(g,1,['vanguard','ranger','ranger','strider'],worldPoint([x,y]));
       }

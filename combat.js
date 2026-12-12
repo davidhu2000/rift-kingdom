@@ -2,9 +2,15 @@
 
 const formations = ['box','line','wedge','spread'];
 const specialOrders = ['stop','hold','seek','unload','deploy','produce','rally'];
-const fieldOrders = ['move','attackMove','attack','guard','patrol','mine','capture','infiltrate','repair','enter'];
+const fieldOrders = ['move','attackMove','attack','guard','patrol','mine','capture','infiltrate','repair','enter','transit'];
 const rankName = ['Recruit','Veteran','Elite','Ace'];
 const carrying = u => u.passengers?.length||0;
+const canTransit=(u,v)=>v?.type==='gate'&&u.team===v.team&&!u.building&&!u.scripted&&['land','hover'].includes(u.domain);
+function pairedGate(g,gate){
+  const ready=u=>active(u)&&u.disabled<=g.time;
+  if(!ready(gate)||!g.teams[gate.team].online)return null;
+  return g.list(gate.team,'gate').find(u=>u!==gate&&ready(u));
+}
 const reach = u => (types[u.type].range||0)+(u.deployed?106:0);
 const canCarry = (u,v) => !!v?.passengers && u!==v && !u.building && u.domain!=='air' && u.domain!=='sea' &&
   !['titan','builder','carrier','harvester'].includes(u.type) && !u.scripted && (!v.building||types[u.type].infantry);
@@ -13,6 +19,7 @@ function contextOrder(g,u,v) {
   if(!v)return 'move';
   if(v.stock!=null)return u.type==='harvester'?'mine':'move';
   if(v.type==='bridge')return u.type==='engineer'&&(v.broken||v.hp<v.max)?'repair':'move';
+  if(canTransit(u,v))return 'transit';
   if(canCarry(u,v)&&(u.team===v.team||v.team===-1))return 'enter';
   if(u.type==='engineer'&&v.building){
     if(g.allied(u.team,v.team))return 'repair';
@@ -90,6 +97,7 @@ function giveOrder(g,units,action,p=null,target=null,shift=false) {
       else {reason='Select a valid enemy target';continue;}
     }
     if(mode==='enter'&&(!canCarry(u,target)||!(target.team===u.team||target.team<0)))continue;
+    if(mode==='transit'&&(!canTransit(u,target)||!pairedGate(g,target))){reason='Requires two powered Slipgates';continue;}
     if(mode==='mine'&&(u.type!=='harvester'||target?.stock==null)){reason='Select a crystal field';continue;}
     if(mode==='guard'&&(!target?.type||target===u||!g.allied(u.team,target.team))){reason='Choose a friendly unit';continue;}
     if(mode==='infiltrate'&&(!target?.building||u.type!=='spy'||!g.hostile(u.team,target.team)))continue;
@@ -231,7 +239,15 @@ function interact(g,u,o,dt) {
     return;
   }
   face(u,v);
-  if(o.mode==='enter'){
+  if(o.mode==='transit'){
+    const exit=canTransit(u,v)&&pairedGate(g,v);
+    if(!exit){g.message(u.team,'error','Slipgate link offline',v,3);nextOrder(u);return;}
+    const angle=2.39996*u.id;
+    const cell=g.nav.nearest(exit.x+90*Math.cos(angle),exit.y+90*Math.sin(angle),u.domain,8);
+    if(cell<0){g.message(u.team,'error','Slipgate exit blocked',exit,3);nextOrder(u);return;}
+    g.effect('warp',u);Object.assign(u,centerOf(cell),{disabled:g.time+.32});
+    g.effect('warp',u);
+  }else if(o.mode==='enter'){
     if(canCarry(u,v)&&(v.team===u.team||v.team<0)&&carrying(v)<types[v.type].seats){
       v.passengers.push(u.id);
       u.inside=v.id;v.team=u.team;v.side=u.side;
@@ -290,7 +306,7 @@ function canShoot(u){
 function validTarget(g,u,v,direct=false){
   if(!v||v===u||v.inside||v.hp<=0||v.broken||!canShoot(u))return false;
   const d=types[u.type];
-  if(d.heal)return g.allied(u.team,v.team)&&!v.building&&v.hp<v.max;
+  if(d.heal)return !d.areaRepair&&g.allied(u.team,v.team)&&!v.building&&v.hp<v.max;
   if(v.type==='bridge')return direct&&d.targets!=='air'&&d.targets!=='sea';
   if(!g.hostile(u.team,v.team)||(!direct&&v.type==='wall'))return false;
   if(d.targets==='sea')return v.domain==='sea'||v.type==='dock';
@@ -335,7 +351,7 @@ function fire(g,u,v){
   const travel=clamp(dist(u,v)/(d.arc?390:730),0.08,0.97);
   g.shots.push({x:u.x,y:u.y,fromAir:u.domain==='air',toAir:v.domain==='air',height:u.building?u.width*0.46:u.width*0.24,
     tx:v.x,ty:v.y,time:0,travel,team:u.team,side:u.side,source:u.id,target:v.id,damage,splash:d.splash||0,arc:d.arc,
-    burn:u.type==='siege'&&u.side===1,heavy:firepower>=49});
+    burn:u.type==='siege'&&u.side===1||u.type==='manta',chain:d.chain,drain:u.type==='leech',heavy:firepower>=49});
   g.effect('fire',u,{heavy:firepower>=49,side:u.side,tx:v.x,ty:v.y});
 }
 
@@ -343,6 +359,8 @@ function hurt(g,v,amount,team,source){
   if(!v||v.hp<=0||v.broken||v.inside||v.immune)return;
   if(v.type!=='bridge'&&!g.hostile(team,v.team))return;
   if(v.aegis>g.time)amount*=0.35;
+  if(v.building&&g.teams[v.team]?.commander===3)amount*=0.85;
+  if(v.guarded>g.time)amount*=0.68;
   if(!v.building&&g.teams[v.team].tech.armor)amount*=0.8;
   if(v.shield>0){
     const absorb=Math.min(v.shield,amount);
@@ -394,8 +412,29 @@ function updateShots(g,dt){
     if(s.time<s.travel)continue;
     const p={x:s.tx,y:s.ty,team:s.team};
     if(v){
+      const before=v.hp;
       hurt(g,v,s.damage,s.team,s.source);
       if(s.burn&&v.hp>0){v.burning=g.time+4;v.burnTeam=s.team;}
+      if(s.drain&&!v.building&&v.hp<before){
+        const a=g.get(s.source);
+        if(a?.hp>0){
+          a.hp=Math.min(a.max,a.hp+(before-Math.max(v.hp,0))*.5);
+          g.effect('arc',p,{to:point(a),color:'#df72ff'});
+        }
+      }
+      if(s.chain&&g.hostile(s.team,v.team)){
+        const hit=new Set([v]);
+        let last=v;
+        for(let i=0;i<s.chain;i++){
+          const next=closest(last,g.nearby(last,132),a=>a.hp>0&&!a.building&&!hit.has(a)&&g.hostile(s.team,a.team)&&
+            (a.domain==='air')===s.toAir&&g.visible(a,s.team));
+          if(!next)break;
+          g.effect('arc',last,{team:s.team,to:point(next),air:s.toAir,color:s.side?'#ff8a48':'#64ecff'});
+          hurt(g,next,s.damage*(.68**(i+1)),s.team,s.source);
+          if(s.burn&&next.hp>0){next.burning=g.time+4;next.burnTeam=s.team;}
+          hit.add(next);last=next;
+        }
+      }
     }
     if(s.splash)for(const w of g.nearby(p,s.splash)){
       if(w!==v&&w.type!=='bridge'&&(w.domain==='air')===s.toAir)
@@ -419,11 +458,26 @@ function updateShots(g,dt){
   }
   g.hazards=g.hazards.filter(h=>h.until>g.time);
 }
+function specialistAura(g,u,d){
+  const repair=d.areaRepair;
+  for(const a of g.nearby(u,d.aura)){
+    if(a===u||!active(a)||!g.allied(u.team,a.team)||a.domain==='air'||a.domain==='sea')continue;
+    if(repair){
+      if(a.hp>=a.max||types[a.type].infantry)continue;
+      a.hp=Math.min(a.max,a.hp+d.heal);
+      g.effect('heal',u,{to:point(a),target:a.id});
+    }else if(!a.building)a[u.type==='aegir'?'guarded':'veiled']=g.time+.27;
+  }
+}
 function operate(g,u,dt){
   u.moving=false;
   if(u.burning>g.time)hurt(g,u,dt*15,u.burnTeam,0);
   if(u.disabled>g.time||u.team<0||u.hp<=0)return;
   const t=g.teams[u.team],d=types[u.type],o=u.order,mode=o?.mode;
+  if(!u.building&&d.aura){
+    const cadence=d.areaRepair?20:4;
+    if(g.frame%cadence===u.id%cadence)specialistAura(g,u,d);
+  }
   if(g.time-u.hitAt>7&&u.barrier)u.shield=Math.min(u.barrier,u.shield+dt*u.barrier*0.16);
   if(g.time-u.hitAt>6&&(u.rank===3||u.type==='titan'))u.hp=Math.min(u.max,u.hp+dt*9);
   if(u.scripted){if(g.story.kind==='convoy')driveConvoy(g,u,dt);return;}
@@ -444,7 +498,7 @@ function operate(g,u,dt){
       return;
     }
     if(u.type==='harvester'&&(!mode||mode==='mine')){mining(g,u,dt);return;}
-    if(['enter','capture','repair','infiltrate'].includes(mode)){interact(g,u,o,dt);return;}
+    if(['enter','capture','repair','infiltrate','transit'].includes(mode)){interact(g,u,o,dt);return;}
   }
   const range=reach(u);
   const chase=!u.building&&!u.deployed&&u.stance!=='hold';

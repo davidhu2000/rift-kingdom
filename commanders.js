@@ -25,6 +25,7 @@ function planBase(g,t,target,units) {
   const program=['plant','barracks','refinery','factory','relay','tower'];
   if(naval)program.push('dock','hangar','antiair');
   program.push('plant','lab','refinery','hangar','antiair','tower','plant','factory','nexus','tower','antiair');
+  if(t.side&&!g.mission)program.splice(program.indexOf('nexus'),0,'forge');
   if(!t.online&&t.blackout<g.time||t.supply-t.demand<30&&count('plant')<5){
     if(!units.some(u=>u.type==='plant'&&!active(u)))computerBuild(g,t,'plant',t.home);
     return;
@@ -51,6 +52,8 @@ function aiProduce(g,t,units){
   if(!count('engineer')&&g.actors.some(u=>types[u.type].strategic&&!g.allied(id,u.team)))g.train(id,'engineer');
   const island=g.map==='sound',ready=t.ready;
   if(island&&ready.barracks&&ready.factory&&!count('carrier'))g.train(id,'carrier');
+  const signature=commanders[t.commander][0];
+  if(t.credits>2750&&!count(signature)&&(!g.mission||g.options.difficulty==='brutal'))g.train(id,signature);
   if(t.credits>1600&&ready.lab&&!units.find(u=>u.type==='lab'&&u.queue.length)){
     const tech=['drills','flux','armor','servos','optics','mastery'].find(k=>!t.tech[k]);
     if(tech)g.train(id,tech);

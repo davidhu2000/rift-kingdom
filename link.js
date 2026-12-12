@@ -22,11 +22,11 @@ const net={
     const name=this.name;
     remember('nickname',name);
     this.room=code;this.active=false;this.hostId=owner?this.id:null;
-    this.players=[{id:this.id,name,side:this.mySide??battleSetup.side}];
+    this.players=[{id:this.id,name,side:owner?this.mySide??battleSetup.side:battleSetup.side,commander:battleSetup.commander}];
     const opened=()=>{
       if(owner)renderScreen('lobby');
       else{
-        this.broadcast('hello',{name,side:battleSetup.side});
+        this.broadcast('hello',this.players[0]);
         this.joinTimer=setTimeout(()=>{
           if(this.room===code&&!this.hostId){this.close();renderScreen('multiplayer');toast('Room not found. Check the code and connection.');}
         },5200);
@@ -63,11 +63,11 @@ const net={
     this.broadcast('lobby',{options:this.options,players:this.players});
     renderScreen('lobby');
   },
-  changeSide(side){
+  changeSlot(key,value){
     if(this.owner){
-      this.players[0].side=side;
+      this.players[0][key]=value;
       this.share();
-    }else this.broadcast('side',{side});
+    }else this.broadcast('pick',{key,value});
   },
   receive(msg){
     if(!msg||!this.room||this.id===msg.from)return;
@@ -78,11 +78,13 @@ const net={
           this.broadcast('reject',{target:msg.from,reason:this.active?'This match has started.':'This room is full.'});
           return;
         }
-        if(!p)this.players.push({id:msg.from,name:String(msg.name).slice(0,20),side:msg.side===1?1:0});
+        if(!p)this.players.push({id:msg.from,name:String(msg.name).slice(0,20),side:msg.side===1?1:0,commander:[0,1,2].includes(msg.commander)?msg.commander:0});
         this.share();return;
       }
       if(!p)return;
-      if(msg.type==='side'&&!this.active){p.side=msg.side===1?1:0;this.share();}
+      if(msg.type==='pick'&&!this.active&&['side','commander'].includes(msg.key)){
+        p[msg.key]=(msg.key==='side'?[0,1]:[0,1,2]).includes(msg.value)?msg.value:0;this.share();
+      }
       if(msg.type==='order'&&this.active&&!game.result)this.apply(p.seat,msg.cmd);
     }
     if(msg.type==='reject'&&msg.target===this.id&&!this.hostId){this.close();renderScreen('multiplayer');toast(msg.reason);return;}
@@ -113,9 +115,9 @@ const net={
   },
   launch(){
     if(!this.owner||this.players.length<2||this.active)return;
-    const o={...this.options,humans:[],sides:[],seed:Math.floor(Math.random()*2**31)+1};
+    const o={...this.options,humans:[],sides:[],leaders:[],names:[],seed:Math.floor(Math.random()*2**31)+1};
     const ids=o.format==='teams'?[0,2,1,3]:[0,1,2,3];
-    this.players.forEach((p,i)=>{p.seat=ids[i];o.humans.push(p.seat);o.sides[p.seat]=p.side;});
+    this.players.forEach((p,i)=>{p.seat=ids[i];o.humans.push(p.seat);o.sides[p.seat]=p.side;o.leaders[p.seat]=p.commander;o.names[p.seat]=p.name;});
     this.broadcast('begin',{options:o,players:this.players});
     this.start(o);
   },
@@ -232,13 +234,14 @@ function lobbyScreen(){
       <div class="cap"><b>Commanders</b><small>${net.players.length} / ${net.size}</small></div>
       <div class="players">${Array.from({length:net.size},(_,i)=>{
         const p=net.players[i];
-        return '<div><span>'+(o.format==='teams'?(i<2?'A':'B'):pad(i+1))+'</span><b>'+(p?escapeText(p.name)+(p===me?' · You':''):'Open / AI')+'</b><span>'+(p?factions[p.side].short:'')+'</span></div>';
+        return '<div><span>'+(o.format==='teams'?(i<2?'A':'B'):pad(i+1))+'</span><b>'+(p?escapeText(p.name)+(p===me?' · You':''):'Open / AI')+'</b><span>'+(p?cast[p.side*3+p.commander][0]:'')+'</span></div>';
       }).join('')}</div>
       <small>Your faction</small>
       ${segments('roomSide',{0:teamMark(0)+'Aster',1:teamMark(1)+'Ember'},me.side,'faction-switch')}
       <div class="join-form">${go('leave-room','Leave','exit','outline')}${net.owner?go('launch-room','Start battle','play','cta',net.players.length<2):'<p>Waiting for host</p>'}</div>
     </section><section class="network-info">${figure(o.map,780,485)}<h3>${maps[o.map].name}</h3><p>${rulesets[o.mode][1]}</p>
-      <p>${o.format==='teams'?'First two players are allies. ':''}Empty seats fill with ${modes[o.difficulty].label.toLowerCase()} computer players.</p></section>
+      <p>${o.format==='teams'?'First two players are allies. ':''}Empty seats fill with ${modes[o.difficulty].label.toLowerCase()} computer players.</p>
+      ${commanderPicker(me.side,me.commander,'roomCommander')}</section>
   </div>`;
 }
 function chatLine(name,text){

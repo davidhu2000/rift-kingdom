@@ -140,7 +140,7 @@ function tab(key,open=true){
   $('category-title').querySelector('small').textContent=factions[side].short;
   const list=$('catalog');
   list.dataset.category=key;
-  list.innerHTML=cards.filter(k=>!(k==='dock'&&!maps[game.map].naval||k==='nexus'&&!game.options.superpowers)).map(k=>{
+  list.innerHTML=cards.filter(k=>inRoster(k,side,game.teams[seat].commander)&&!(k==='dock'&&!maps[game.map].naval||k==='nexus'&&!game.options.superpowers)).map(k=>{
     const d=types[k],name=displayName(d,side);
     return '<button class="card" data-type="'+k+'" aria-label="'+name+'" data-tip="'+tipAttr(tipFor(k))+'">'+unitPicture(d.icon||k,side,190,132)+'<div><b>'+name+'</b><span>'+icon('cash')+currency(d.cost)+'</span></div><em></em></button>';
   }).join('');
@@ -237,7 +237,7 @@ function updatePowers(force){
     const k=b.dataset.power,left=Math.ceil(powers[k].cooldown-(t.powers[k]||0));
     b.classList.toggle('charging',left>0||!t.online);
     b.classList.toggle('armed',ui.power===k);
-    b.querySelector('span').textContent=!t.online?'OFF':left>0?timing(left):'';
+    b.querySelector('span').textContent=!t.online?'OFF':left>0?timing(Math.ceil(left/(k==='scan'&&t.commander===0?1.5:1))):'';
     b.style.setProperty('--charge',(1-left/powers[k].cooldown)*100+'%');
   }
 }
@@ -323,6 +323,8 @@ function drawSelection(force=false){
   $('health').firstChild.style.background=hp/max>.55?'var(--green)':hp/max>.28?'var(--gold)':'var(--red)';
   let detail=currency(Math.ceil(hp))+' / '+currency(max);
   if(u.type==='harvester'&&units.length===1)detail+='  ·  '+Math.floor(u.cargo);
+  else if(u.type==='gate')detail+=pairedGate(game,u)?'  ·  Linked':'  ·  Offline';
+  else if(u.type==='forge')detail+='  ·  +'+currency(game.teams[u.team].salvaged);
   else if(u.passengers&&units.length===1)detail+='  ·  '+carrying(u)+' / '+d.seats;
   else if(units.length===1&&u.barrier)detail+='  + '+Math.floor(u.shield);
   $('hp').textContent=detail;

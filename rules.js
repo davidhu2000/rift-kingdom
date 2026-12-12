@@ -29,10 +29,10 @@ const rulesets = {
 
 const categories = {
   base: ['Construction', 'structures', ['plant','barracks','refinery','factory','relay','lab','hangar','dock','nexus']],
-  defense: ['Fortifications','hold',['wall','tower','antiair','bunker']],
+  defense: ['Fortifications','hold',['wall','tower','antiair','bunker','gate','forge']],
   infantry: ['Personnel','army',['ranger','engineer','spy','strider']],
-  motor: ['Vehicles','unit',['skimmer','vanguard','harvester','wisp','siege','carrier','builder','titan']],
-  air: ['Aircraft','air',['fighter','bomber','dropship']],
+  motor: ['Vehicles','unit',['skimmer','vanguard','harvester','wisp','siege','carrier','builder','titan','prism','rig','aegir','leech']],
+  air: ['Aircraft','air',['fighter','bomber','dropship','mirage','manta']],
   fleet: ['Fleet','sea',['cutter','cruiser','sub']],
   tech: ['Research','research',['drills','optics','armor','servos','flux','mastery']],
 };
@@ -59,6 +59,8 @@ const types = {
   tower: structure('Pulse Tower',69,900,500,10,-20,'Ground defense','Powered. Detects infiltrators and protects against surface threats.',{requires:'plant',damage:45,delay:0.95,range:222,detect:152,defense:true}),
   antiair: structure('Skyguard',76,760,480,9,-15,'Air defense','Powered. Long-range tracking pulses against air targets only.',{requires:'plant',damage:54,delay:0.82,range:285,targets:'air',defense:true}),
   bunker: structure('Bastion',97,1540,425,9,0,'Garrison','Shelters up to five infantry. Rangers fire from cover, even without power.',{requires:'barracks',seats:5,range:200,delay:0.8,targets:'any',defense:true}),
+  gate: structure('Slipgate',115,1100,925,14,-30,'Union transit','Build a pair, then order ground units onto either gate. They emerge at the other end. Both gates need power.',{requires:'lab',faction:0,limit:2}),
+  forge: structure('Scrapworks',128,1280,1250,17,-30,'Directorate salvage','While powered, recover 30% of the cost of any vehicle, ship or aircraft lost within 520 units. Multiple yards cannot claim the same wreck.',{requires:'lab',faction:1,aura:520}),
   uplink: structure('Uplink',94,1600,0,0,0,'Capture site','Capture with an engineer for extended vision and scans. Generates signal points in Grid control.',{strategic:true,sight:455,detect:240}),
   pump: structure('Pump station',106,1450,0,0,0,'Capture site','An engineer can connect this pump to generate 12 credits a second.',{strategic:true}),
   house: structure('Tenement',112,1480,0,0,0,'Urban cover','Garrison up to six infantry. Rangers fire from the windows. Unload to leave.',{seats:6,range:178,delay:0.8,targets:'any',neutral:true}),
@@ -82,7 +84,27 @@ const types = {
   cutter: troop('Mako','Marlin','dock',82,510,480,8,104,'Patrol craft','Fast ship with sonar. Detects submerged craft and defends against aircraft.',{domain:'sea',detect:258,damage:38,range:192,delay:0.95,targets:'any',sight:315}),
   cruiser: troop('Tempest','Monsoon','dock',118,1050,1120,19,63,'Heavy ship','Long-range support. Excellent against shore installations and grouped units.',{domain:'sea',requires:'relay',damage:115,range:346,delay:2.36,splash:64,arc:true,demolition:1.5}),
   sub: troop('Narwhal','Abyss','dock',87,445,850,13,80,'Submersible','Stealth vessel. Powerful against ships and shipyards. Firing briefly reveals it.',{domain:'sea',requires:'lab',stealth:true,damage:160,range:218,delay:2,targets:'sea'}),
+  prism: troop('Prism',null,'factory',83,690,1250,20,104,'Vale · Arc skiff','Crosses water. Each discharge jumps to two more visible surface enemies near its target. One per army.',{domain:'hover',requires:'relay',damage:72,range:205,delay:1.35,chain:2}),
+  rig: troop('Lifeline',null,'factory',82,940,1090,17,69,'Chen · Mobile workshop','Repairs nearby allied vehicles and buildings, including active defenses, at 23 health per second. One per army.',{requires:'relay',heal:23,range:172,delay:1,areaRepair:true,aura:172}),
+  mirage: troop('Mirage',null,'hangar',81,430,1350,18,106,'Pip · Cloaking drone','Conceals allied ground troops within 160 units. Firing reveals them briefly. Detectors see through the veil. One per army.',{domain:'air',detect:270,sight:390,damage:17,targets:'any',range:167,delay:1.1,aura:160}),
+  aegir: troop('Aegir',null,'factory',90,1320,1450,23,51,'Voss · Shield walker','Absorbs 32% of incoming damage for other allied ground troops within 155 units. One per army.',{requires:'relay',damage:48,range:145,delay:1.29,aura:155}),
+  leech: troop('Siphon',null,'factory',76,665,1275,19,85,'Roe · Energy harvester','Restores 50% of damage dealt to enemy units as health. Excels against heavy vehicles. One per army.',{requires:'relay',damage:68,antiArmor:1.32,range:171,delay:1.18}),
+  manta: troop('Stormray',null,'hangar',103,555,1490,23,173,'Sen · Storm wing','Strikes air or surface enemies. Jumps to a second nearby target on the same level and ignites both. One per army.',{domain:'air',damage:78,range:185,delay:1.67,targets:'any',chain:1}),
 };
+
+const commanders=[
+  ['prism','Recon sweeps recharge 50% faster.'],
+  ['rig','Structures go up 25% faster.'],
+  ['mirage','Detectors reach 35% farther.'],
+  ['aegir','Buildings take 15% less damage.'],
+  ['leech','Labs research upgrades 40% faster.'],
+  ['manta','Hangars produce aircraft 30% faster.'],
+];
+commanders.forEach(([id],i)=>Object.assign(types[id],{faction:Math.floor(i/3),commander:i,unique:true}));
+function inRoster(type,side,commander){
+  const d=types[type];
+  return (d.faction==null||d.faction===side)&&(commander==null||d.commander==null||d.commander===commander);
+}
 
 const research = {
   drills: ['Deep extraction',700,18,'Harvesters carry 50% more and load faster.','harvester'],
