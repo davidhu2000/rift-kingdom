@@ -46,7 +46,7 @@ function vehicleFrame(u,yaw,roll=0,part=''){
     vehicleFrames.set(key,cached);
     return cached;
   }
-  const {parts,vents=[]}=fixedWing(u)?airframe(u.type,u.side):u.domain==='sea'?fleetModel(u.type,u.side):roverModel(u.type,u.side,part);
+  const {parts,vents=[]}=fixedWing(u)?airframe(u.type,u.side):rotorcraft(u)?rotorModel(u.type,u.side):u.domain==='sea'?fleetModel(u.type,u.side):roverModel(u.type,u.side,part);
   const a=turn*Math.PI/16,r=bank/3;
   const c=Math.cos(a),s=Math.sin(a),cr=Math.cos(r),sr=Math.sin(r);
   function project([x,y,z]){
