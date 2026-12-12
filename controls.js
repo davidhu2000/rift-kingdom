@@ -1,7 +1,7 @@
 'use strict';
 
-const keys=new Set(),touchPoints=new Map();
-let drag=null,pinch=null,spaceDragged=false,lastPick=null,lastGroup=null,mouse=null,cycleIndex=0;
+const keys=new Set(),touchPoints=new Map(),cameraMarks=new WeakMap();
+let drag=null,pinch=null,spaceDragged=false,lastPick=null,lastGroup=null,mouse=null,mapDrag=null;
 function cancelMode(){
   ui.build=ui.power=ui.action=ui.wall=ui.previewOrder=null;
   confirmSell=0;$('mode').hidden=true;hudAt=0;field.style.cursor='default';
@@ -13,7 +13,8 @@ function showMode(text){
 }
 function select(objects,append=false,toggle=false){
   cancelMode();
-  if(!append)ui.selected.clear();
+  // Don't mix inspected enemy units or a selected building into a combat group.
+  if(!append||objects.length&&selected().some(u=>u.team!==seat||u.building!==objects[0].building||u.scripted))ui.selected.clear();
   for(const u of objects){
     if(u.inside||!view.sees(game,u))continue;
     if(toggle&&ui.selected.has(u.id))ui.selected.delete(u.id);
@@ -40,15 +41,38 @@ function focusSelection(){
   if(!units.length){focusAt(lastEvent||game.teams[seat].home);return;}
   focusAt({x:units.reduce((sum,u)=>sum+u.x,0)/units.length,y:units.reduce((sum,u)=>sum+u.y,0)/units.length});
 }
+function cameraMark(key,save){
+  if(!cameraMarks.has(game))cameraMarks.set(game,{});
+  const marks=cameraMarks.get(game);
+  if(save){
+    marks[key]={x:view.x,y:view.y,zoom:view.scale/view.normal};
+    notify('Camera '+key+' saved');
+  }else if(marks[key]){
+    const {x,y,zoom}=marks[key];
+    view.scale=clamp(zoom*view.normal,view.fit,view.normal*2.65);
+    view.center(x,y);
+    if(mouse)updatePointer(mouse);
+  }else notify('Shift + '+key+' saves this view');
+}
+function selectMatching(){
+  const kinds=new Set(selected().filter(u=>u.team===seat&&!u.building&&!u.scripted).map(u=>u.type));
+  if(!kinds.size){notify('Select a unit first');return;}
+  select(game.list(seat).filter(u=>kinds.has(u.type)&&!u.scripted&&!u.inside));
+}
 function controlGroup(key,assign=false,add=false){
+  const members=(ui.groups.get(key)||[]).map(id=>game.get(id)).filter(u=>u?.team===seat&&u.hp>0);
   if(assign){
-    const ids=selected().filter(u=>u.team===seat).map(u=>u.id);
-    if(ids.length){
-      ui.groups.set(key,ids);notify('Group '+key+' assigned');
+    const squad=selected().filter(u=>u.team===seat&&!u.scripted);
+    if(add&&!squad.length)return;
+    if(add&&members.some(u=>u.building!==squad[0].building)){notify('Keep buildings and units in separate groups');return;}
+    if(squad.length){
+      const ids=new Set((add?members.concat(squad):squad).map(u=>u.id));
+      ui.groups.set(key,[...ids]);notify('Group '+key+' · '+ids.size+' assigned');
     }else ui.groups.delete(key);
+    lastGroup=null;
     renderGroups();return;
   }
-  const units=(ui.groups.get(key)||[]).map(id=>game.get(id)).filter(u=>u&&active(u)&&u.team===seat);
+  const units=members.filter(active);
   if(!units.length)return;
   select(units,add);
   if(lastGroup?.key===key&&performance.now()-lastGroup.time<420)focusSelection();
@@ -146,8 +170,8 @@ function updatePointer(p){
   field.style.cursor=cross?'crosshair':v?'pointer':'default';
 }
 function resetInput(){
-  drag=pinch=mouse=ui.box=ui.pointer=ui.hover=null;
-  spaceDragged=false;lastPick=null;
+  drag=pinch=mapDrag=mouse=ui.box=ui.pointer=ui.hover=null;
+  spaceDragged=false;lastPick=lastGroup=null;
   touchPoints.clear();keys.clear();cancelMode();
 }
 function pinchData(){
@@ -230,25 +254,42 @@ field.onwheel=e=>{
   view.zoom(Math.exp(-clamp(e.deltaY,-200,200)*.00172),p.x,p.y);updatePointer(p);
 };
 const minimap=$('mini');
-function mapInput(e){
-  const {x,y}=position(e,minimap);
-  const p={x:clamp(x/minimap.clientWidth,0,1)*WIDTH,y:clamp(y/minimap.clientHeight,0,1)*HEIGHT};
-  if(e.type==='pointerdown'&&e.altKey)dispatch({act:'ping',...p});
-  else if(ui.power||ui.build)place(p,e.shiftKey);
-  else if(e.button===2||ui.action)issue(p,view.pick(game,p),e.shiftKey);
-  else if(view.scale<=view.fit+.001)focusAt(p);
-  else view.center(p.x,p.y);
+function miniPoint(e){
+  const r=minimap.getBoundingClientRect();
+  return {x:clamp((e.clientX-r.left)/r.width,0,1)*WIDTH,y:clamp((e.clientY-r.top)/r.height,0,1)*HEIGHT};
+}
+function miniTarget(p,touch){
+  // Radar dots are at ground coordinates, even for flying units. Their hit
+  // area depends on the minimap scale, not the battlefield camera zoom.
+  const radius=clamp((touch?6:3.5)*WIDTH/minimap.clientWidth,20,72);
+  const unit=closest(p,game.actors,u=>view.sees(game,u)&&u.type!=='bridge'&&
+    (u.team>=0||types[u.type].strategic)&&near(p,u,Math.max(radius,u.radius)));
+  return unit||game.ore.find(o=>o.stock&&near(o,p,Math.max(radius,32)))||
+    game.actors.find(u=>u.type==='bridge'&&Math.abs(u.x-p.x)<146&&Math.abs(u.y-p.y)<42);
 }
 minimap.onpointerdown=e=>{
-  if(!playing())return;
+  if(!playing()||e.button>2)return;
   e.preventDefault();
-  if(e.button===0&&!ui.action&&!ui.build&&!ui.power&&!e.altKey)minimap.setPointerCapture(e.pointerId);
-  mapInput(e);
+  const p=miniPoint(e);
+  if(e.button===2&&(ui.build||ui.power||ui.action||confirmSell)){cancelMode();return;}
+  if(e.altKey&&!replay){dispatch({act:'ping',...p});return;}
+  if(e.button!==1){
+    if(ui.power||ui.build){place(p,e.shiftKey);return;}
+    if(e.button===2||ui.action){issue(p,miniTarget(p,e.pointerType==='touch'),e.shiftKey);return;}
+  }
+  mapDrag=e.pointerId;minimap.setPointerCapture(e.pointerId);
+  if(view.scale<=view.fit+.001)focusAt(p);
+  else view.center(p.x,p.y);
 };
-minimap.onpointermove=e=>{if(minimap.hasPointerCapture(e.pointerId))mapInput(e);};
+minimap.onpointermove=e=>{
+  if(!playing()||mapDrag!==e.pointerId)return;
+  const p=miniPoint(e);
+  view.center(p.x,p.y);
+};
+minimap.onlostpointercapture=e=>{if(mapDrag===e.pointerId)mapDrag=null;};
 minimap.oncontextmenu=e=>e.preventDefault();
 function panCamera(dt){
-  if(drag?.pan||pinch&&touchPoints.size>1)return;
+  if(drag?.pan||mapDrag!=null||pinch&&touchPoints.size>1)return;
   const edge=settings.edge&&mouse&&!drag;
   const x=Number(keys.has('arrowright')||edge&&mouse.x>view.w-9||false)-Number(keys.has('arrowleft')||edge&&mouse.x<9||false);
   const y=Number(keys.has('arrowdown')||edge&&mouse.y>view.h-9||false)-Number(keys.has('arrowup')||edge&&mouse.y<9||false);
@@ -261,9 +302,15 @@ function panCamera(dt){
 
 function pause(){if(playing()&&!game.result){document.body.classList.remove('film');renderScreen('pause');}}
 function nextIdle(kind){
-  const list=game.list(seat).filter(u=>!u.building&&!u.inside&&!u.scripted&&(kind?u.type===kind:!u.order&&!u.target&&isFighter(u)));
-  if(!list.length){notify(kind?'No harvesters':'No idle combat units');return;}
-  select([list[cycleIndex++%list.length]]);focusSelection();
+  const production=kind==='production';
+  const list=game.list(seat).filter(u=>{
+    if(!active(u)||u.scripted)return false;
+    if(production)return u.building&&!u.paused&&!u.queue.length&&u.disabled<=game.time&&troops.some(k=>types[k].source===u.type);
+    return kind?u.type===kind:!u.order&&!u.target&&isFighter(u);
+  });
+  if(!list.length){notify(production?'No idle production buildings':kind?'No harvesters':'No idle combat units');return;}
+  const current=ui.selected.size===1?selected()[0]?.id:0;
+  select([list.find(u=>u.id>current)||list[0]]);focusSelection();
 }
 function setSpeed(){
   if(net.active)return;
@@ -297,7 +344,17 @@ window.addEventListener('keydown',e=>{
     return;
   }
   const key=e.key.toLowerCase();
-  if(e.ctrlKey&&!/^[1-9]$/.test(key))return;
+  // Shift turns the top number row into punctuation on many layouts.
+  const group=/^Digit[1-9]$/.test(e.code)?e.code.slice(-1):/^[1-9]$/.test(key)?key:null;
+  if(e.ctrlKey&&!group)return;
+  if(group||/^f[1-4]$/.test(key)){
+    e.preventDefault();
+    if(!e.repeat){
+      if(group)controlGroup(group,e.ctrlKey,e.shiftKey);
+      else cameraMark(key.toUpperCase(),e.shiftKey);
+    }
+    return;
+  }
   if([' ','tab','arrowup','arrowdown','arrowleft','arrowright','f5','f8','f9','enter'].includes(key))e.preventDefault();
   if(e.repeat)return;
   keys.add(key);
@@ -313,8 +370,10 @@ window.addEventListener('keydown',e=>{
   else if(key==='tab')view.overview();
   else if(key==='h')view.home();
   else if(key==='f')action('army');
+  else if(key==='w')selectMatching();
   else if(key==='i')nextIdle();
   else if(key==='j')nextIdle('harvester');
+  else if(key==='o')nextIdle('production');
   else if(key==='b')tab('base');
   else if(key==='t')tab('infantry');
   else if(key==='y')tab('tech');
@@ -327,9 +386,7 @@ window.addEventListener('keydown',e=>{
   }else if(key==='f8'){document.body.classList.toggle('film');view.resize();}
   else if(key==='enter'&&net.active)showChat();
   else if(key==='l'&&lastEvent)focusAt(lastEvent);
-  else if(/^[1-9]$/.test(key)){
-    e.preventDefault();controlGroup(key,e.ctrlKey,e.shiftKey);
-  }else if(!replay){
+  else if(!replay){
     const power=Object.keys(powers).find(k=>hotkeys[k].toLowerCase()===key);
     if(power){armPower(power);return;}
     const orders={m:'move',a:'attackMove',g:'hold',s:'stop',d:'guard',e:'seek',r:selected()[0]?.building?'rally':'patrol',v:'deploy',u:'unload',q:'formation'};

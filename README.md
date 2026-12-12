@@ -51,8 +51,12 @@ The **Aster Union** favors speed, regenerating shields and paired Slipgates. The
 | Patrol, guard, stop, hold position, seek | R, D, S, G, E |
 | Deploy, unload | V, U |
 | Select army, next idle unit, next harvester | F, I, J |
+| Select matching types map-wide, cycle idle producers | W, O |
 | Set, recall, center a group | Ctrl + 1–9, 1–9, press the number twice |
+| Add selection to group, add group to selection | Ctrl + Shift + 1–9, Shift + 1–9 |
+| Set camera bookmark, recall view, last alert | Shift + F1–F4, F1–F4, L |
 | Pan | Arrows, right or middle drag, Space + drag, minimap |
+| Command from the minimap | Right-click a target, or A then click for attack move |
 | Zoom, overview, focus selection, home | Wheel or + / −, Tab, Space, H |
 | Construction, personnel, research | B, T, Y |
 | Recon, squad drop, field, strategic power | Z, X, C, N |
@@ -71,7 +75,7 @@ Download and extract `Riftline-LAN.zip` from [Releases](https://github.com/david
 2. Share the room link with players on the same network, or give them the network address and six-character room code.
 3. Pick commanders and seats, then start the match. Keep the Node process running. Press Ctrl+C when everyone is done.
 
-The relay uses HTTP and in-memory rooms. Keep it on a trusted network. It has no account system or public matchmaking. The menu leaves a live match running. If a player disconnects, a computer takes over. If the hosting browser leaves, a remaining player can take over hosting. The Node process must stay up.
+The relay uses HTTP and in-memory rooms. Keep it on a trusted network. It has no account system or public matchmaking. The menu leaves a live match running. After a brief connection drop, the relay sends missed orders when you reconnect. If a player leaves or stays offline, a computer takes over. If the hosting browser leaves, a remaining player can take over hosting. The Node process must stay up.
 
 The offline file also connects two windows in the same browser profile where the browser allows local-file BroadcastChannel access.
 
@@ -83,11 +87,11 @@ Three manual slots, a quick save and an optional once-a-minute autosave live in 
 
 ## Source and packaging
 
-The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for aircraft and ships. Web Audio generates four adaptive tracks, environmental sound and effects. The game includes 165 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
+The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates four adaptive tracks, environmental sound and effects. The game includes 165 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.
-- [view.js](view.js), [flight.js](flight.js) and [fleet.js](fleet.js) render the battlefield. [app.js](app.js) runs the game loop, saves and replays.
+- [view.js](view.js) renders the battlefield with [3D models](models.js) for [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.
 - [link.js](link.js) handles multiplayer. [server.mjs](server.mjs) serves the packaged game and relays room traffic.
 
 Run `node export.mjs` from the repository root to create `dist/Riftline.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
