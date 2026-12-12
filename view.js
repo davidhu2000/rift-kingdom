@@ -208,6 +208,21 @@ class Battlefield {
     this.backdrop = null;
     this.map = landscape(this.images[game.map], game);
     dressTerrain(this.map.getContext('2d'), game);
+    if (game.arena.bridges) {
+      // Blend a stretch of the river through the gap in a collapsed span.
+      this.riverGap = surface(160, 222);
+      const c = this.riverGap.getContext('2d');
+      c.drawImage(this.map, 1485, 240, 83, 196, 0, 0, 160, 222);
+      c.globalCompositeOperation = 'destination-in';
+      for (const mask of [c.createLinearGradient(0, 0, 0, 222), c.createLinearGradient(0, 0, 160, 0)]) {
+        mask.addColorStop(0, 'transparent');
+        mask.addColorStop(0.18, '#000');
+        mask.addColorStop(0.8, '#000');
+        mask.addColorStop(1, 'transparent');
+        c.fillStyle = mask;
+        c.fillRect(0, 0, 160, 222);
+      }
+    }
     const mapCtx = this.minimap.getContext('2d');
     mapCtx.imageSmoothingQuality = 'high';
     mapCtx.drawImage(this.map, 0, 0, 600, 400);
@@ -512,27 +527,15 @@ class Battlefield {
       if (u.type === 'bridge' && u.broken) {
         ctx.save();
         ctx.translate(u.x, u.y);
-        for (let i = -6; i <= 6; i++) {
-          const col = i % 2 ? '#1e4e53' : '#215359';
-          oval(ctx, i * 9, 3, 34, 49 + 5 * Math.cos(i), col);
-          line(ctx, i * 10, -8 + Math.sin(i) * 16, i * 10 - 4, 9 + Math.sin(i) * 10, '#67acbb87', 2);
+        ctx.drawImage(this.riverGap, -80, -102);
+        stamp(ctx, 'foam', 7, 14 + 12 * Math.sin(t * 1.4), 102, 113, 0.34);
+        for (const side of [-1, 1]) {
+          ctx.scale(side, 1);
+          stamp(ctx, 'ruin', 72, -24 + side * 4, 80, 83);
+          stamp(ctx, 'scrap', 71, 19 - 5 * side, 67, 64);
+          stamp(ctx, 'foam', 54, 48, 50, 38, 0.5 + 0.2 * Math.cos(t * 3 + side));
+          ctx.scale(side, 1);
         }
-        for (const s of [-1, 1])
-          for (let i = 0; i < 6; i++) {
-            const x = (70 + 8 * Math.sin(i)) * s,
-              y = (i - 2.5) * 14;
-            shape(
-              ctx,
-              [
-                [x, y - 14],
-                [x + 18 * s, y - 3],
-                [x - 3, y + 8],
-              ],
-              '#665a43',
-              '#32241f',
-              2
-            );
-          }
         ctx.restore();
       }
     for (const a of this.scars)

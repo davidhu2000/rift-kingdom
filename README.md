@@ -1,22 +1,24 @@
-# Riftline · The Fracture War
+# Rift Kingdom
 
-An original browser RTS about two armies fighting over the memories of a drowned city. Build an industrial base, keep its power grid online, and coordinate ground, air and naval forces in real time.
+[**Play Rift Kingdom in your browser**](https://davidhu.io/riftline/) · [Cloudflare mirror](https://riftline-rooms.davidhu.workers.dev/) · [Local network setup](#play-on-a-trusted-local-network)
 
-[**Play Riftline in your browser**](https://davidhu.io/riftline/) · [Download the offline game](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline.html) · [Download the LAN edition](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip)
+Hu Chengwei built orbital colonies for the Meridian Combine until it cut power to a town that missed a payment. Now he runs Shanhe Works out of a borrowed tug. His first client is a council of farmers on Yunxi. Their rice terraces are drying out, the north bridge is down, and a corporate recovery crew is already on the far bank.
 
-**From a checkout, open [index.html](index.html) directly.** No build, account or network connection is required for solo play. The [Releases page](https://github.com/davidhu2000/riftline/releases) has packaged builds. Download `Riftline.html` and open the downloaded file in a desktop browser.
+**Rift Kingdom** is an original real-time strategy game inspired by the Three Kingdoms. Rebuild power grids, escort convoys across an ice moon and defend communities from the Combine, the independent Nine Banners raiders and a steward selling his own people’s water.
 
-![Aster cruisers and aircraft under fire at Azure Strait](docs/azure-strait.jpg)
+![Hu Chengwei above the river terraces on the title screen](docs/rift-kingdom.jpg)
+
+**To play offline**, open [index.html](index.html) directly from a checkout. For a single portable file, run `node export.mjs` and open `dist/Riftline.html`. The repository name, site address and export path stay compatible with earlier builds.
 
 ## Choose your first battle
 
 - **Training** walks you through eight steps, from moving a scout to funding and commanding a small army.
-- **Campaign** opens with *Dead Air* for the Aster Union or *Ash Dividend* for the Ember Directorate. Each story has four operations. Completing one unlocks the next in that story. Every mission has a bonus objective.
-- **Skirmish** lets you choose one of eight battlefields, starting forces, credits and rules. Try *Twin Crossing* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
+- **Campaign** follows Hu through eight operations in *The Jade Mandate*. Start with **Act I → A Borrowed Grid**. Build a second Power Plant, send an Engineer to repair the north bridge, then escort them to the uplink. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
+- **Skirmish** lets you choose one of eight battlefields, starting forces, credits and rules. Try *Yunxi* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
 - **Multiplayer** supports two to four people. Host a 1v1, 2v2, free-for-all or two-player cooperative operation. Computer players fill open army slots.
 - **War room** holds local saves, the last four replays, your service record, twelve commendations and campaign bests.
 
-![Second Sunrise, the fourth Aster operation](docs/second-sunrise.jpg)
+![Hu briefs the crew before the first operation of The River Oath](docs/river-oath.jpg)
 
 ## How to win
 
@@ -28,22 +30,22 @@ An original browser RTS about two armies fighting over the memories of a drowned
 | Last stand | Keep an allied headquarters alive through ten waves. Play alone or with a human or computer ally. |
 | Colossus raid | Break two shield pylons, then defeat a moving boss before its core overloads. Play alone or with an ally. |
 
-For a quick raid, choose **Beacon Atoll → Colossus raid → Fortress → 16,000 credits**. The Tidemother appears here and at Azure Strait. Build Skyguards near your shore before sending the fleet out. The other six maps host the Hollow Crown. Click the objective to find your next target and move out of the marked danger zones.
+For a quick raid, choose **Starfall Shoals → Colossus raid → Fortress → 16,000 credits**. Xuanwu appears here and at Canglan. Build Skyguards near your shore before sending the fleet out. The other six maps host Taotie. Click the objective to find your next target and move out of the marked danger zones.
 
 In co-op, losing a headquarters leaves your remaining forces under your command while your partner still has a headquarters. If you lose every unit and building, the battle overview opens and you can follow your partner through allied vision. You still share their victory. Choosing **Withdraw army** forfeits your own result.
 
-![The Tidemother and its two connected shield pylons on Beacon Atoll](docs/tidemother.jpg)
+![Xuanwu and the two shield pylons on Starfall Shoals](docs/xuanwu.jpg)
 
 ## Build and command
 
-The **Aster Union** favors speed, regenerating shields and paired Slipgates. The **Ember Directorate** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. The **Field manual** explains all 24 unit types, 15 constructible structures and six research projects.
+**Shanhe Works** favors speed, regenerating shields and paired Slipgates. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Hu builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** explains all 24 unit types, 15 constructible structures and six research projects.
 
 - **Economy** starts with a Power Plant and a Refinery close to gold crystals. The included harvester delivers 320 credits per full load before upgrades. Engineers can claim pumps for passive income and depots for repairs and expansion.
 - **Production** runs in parallel across buildings. Select a producer to place a rally point or make it primary. Shift-click a unit card to queue up to five. Click a queued order to cancel it for a refund.
 - **Terrain** matters. Garrison buildings, rebuild a broken bridge with an engineer, ferry ground troops across a strait, or send a dropship over a blocked route. Stealth units can slip past patrols. Detectors and recon sweeps reveal them.
 - **Tactical pause** freezes the solo simulation while you plan. Press **K** or click the clock, give orders to several groups, undo a step or clear the plan, then press **Enter** to execute. The pause menu also offers this mode.
 
-![The Aster base and production queues at Twin Crossing](docs/twin-crossing.jpg)
+![The Shanhe Works base on Yunxi](docs/yunxi.jpg)
 
 ### Controls
 
@@ -74,7 +76,7 @@ On touchscreens, tap a unit then a target. Drag to pan, pinch to zoom, or hold b
 
 ## Play online with friends
 
-1. Open [Riftline online](https://riftline-rooms.davidhu.workers.dev/) and select **Multiplayer → Online**. Enter a commander name.
+1. Open [Rift Kingdom online](https://davidhu.io/riftline/) and select **Multiplayer → Online**. Enter a commander name.
 2. Choose **Host match**, set the battlefield and rules, then select **Create room**. Copy the invite link and send it to friends. They can play on a different network.
 3. Each friend opens the link, enters a name and selects **Join**. They can also paste the link or type the six-character code in the Online menu.
 4. Pick a seat, faction, commander and **Your color**. Locks mark colors other players have taken. Computers automatically use the remaining colors. Once everyone is ready, the host selects **Start battle**.
@@ -91,7 +93,7 @@ To recover from server restarts, the room temporarily saves seat credentials and
 
 ## Play on a trusted local network
 
-Download and extract `Riftline-LAN.zip` from [Releases](https://github.com/davidhu2000/riftline/releases). On one computer with Node.js installed, run `node server.mjs` in the extracted folder. Alternatively, from a source checkout run `node export.mjs` and then `node server.mjs`.
+On one computer with Node.js installed, open a terminal in this checkout. Run `node export.mjs` and then `node server.mjs`.
 
 1. Open the address printed for this computer. Choose **Multiplayer → Host match**.
 2. Share the room link with players on the same network, or give them the network address and six-character room code.
@@ -105,11 +107,13 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.riftline.json` file to share. The workshop checks space and routes before deployment.
 
+Rift Kingdom keeps existing settings and workshop layouts when you use the same browser and address. Version 0.4 starts a separate campaign record, save slots and replay library because objectives and commander abilities changed. Older saves stay in browser storage for the earlier game.
+
 Three manual slots, a quick save and an optional once-a-minute autosave live in browser storage. Changing browser, profile, address or local file location may separate your saves. Replays record orders, including multiplayer host changes. Scrub the timeline, switch viewpoints or toggle the eye to reveal the entire map. The battle report lets you compare units, credits mined and losses inflicted over time.
 
 ## Source and packaging
 
-The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates four adaptive tracks, environmental sound and effects. The game includes 165 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
+The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 165 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.

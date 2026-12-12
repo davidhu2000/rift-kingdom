@@ -528,7 +528,7 @@ function networkScreen() {
           ? '<p>Create a room and send the invite link. Friends can join from another device or network in their browser.</p><p>Up to four players. Anyone with the code can join before launch. Keep your tab open during the match.</p>'
           : onDevice
             ? `<p>Use the same browser profile on this device. Open a second tab and enter the room code.</p>
-        <p>For separate devices, ${supportsOnline ? 'choose Online above' : '<a href="https://davidhu.io/riftline/" target="_blank" rel="noopener noreferrer">play online</a>'} or <a href="https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip" target="_blank" rel="noopener noreferrer">download the LAN bundle</a> for a trusted local network.</p>`
+        <p>For separate devices, ${supportsOnline ? 'choose Online above' : '<a href="https://davidhu.io/riftline/" target="_blank" rel="noopener noreferrer">play online</a>'} or <a href="https://github.com/davidhu2000/riftline#play-on-a-trusted-local-network" target="_blank" rel="noopener noreferrer">set up the LAN edition</a> for a trusted local network.</p>`
             : '<p>Share the room link with players on the same network. Leave the LAN server running during the match. The host chooses the battlefield and rules. Every player picks their own faction.</p>'
       }
     </section></div>`;

@@ -1,4 +1,5 @@
 // Inline assets for offline play or keep them cacheable on static hosts with --web.
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename } from 'node:path';
@@ -48,7 +49,8 @@ function publish(path, ext) {
   if (!web) return 'data:' + mime[ext] + ';base64,' + readFileSync(path).toString('base64');
   const url = ext === 'webp' ? 'assets/' + basename(path) : path;
   copyFileSync(path, 'dist/web/' + url);
-  return url;
+  // Prevent cached sprite sheets or voice clips from being paired with new coordinates.
+  return url + '?v=' + createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 12);
 }
 let page = text('index.html');
 if (web) page = page.replace('<html ', '<html data-static ').replace('preload="auto"', 'preload="metadata"');
