@@ -166,7 +166,7 @@ function giveOrder(g,units,action,p=null,target=null,shift=false,bearing=null) {
 }
 
 function face(u,p){
-  if(fixedWing(u))u.heading=Math.atan2(p.y-u.y,p.x-u.x);
+  if(fixedWing(u)||u.domain==='sea')u.heading=Math.atan2(p.y-u.y,p.x-u.x);
   if(Math.abs(p.x-u.x)>2)u.facing=p.x>u.x?1:-1;
   if(Math.abs(p.y-u.y)>2)u.back=p.y<u.y;
 }

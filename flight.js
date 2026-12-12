@@ -2,7 +2,7 @@
 
 // Lightweight 3D models for wings in flight. Bake each heading and roll into
 // a small transparent tile on demand, then share it across the whole squadron.
-const aircraftFrames=new Map(),flightMeshes=new Map();
+const vehicleFrames=new Map(),flightMeshes=new Map();
 function airframe(type,side){
   const id=type+side;
   if(flightMeshes.has(id))return flightMeshes.get(id);
@@ -89,11 +89,11 @@ function airframe(type,side){
 }
 
 const tileSize=240,tileRadius=tileSize/2;
-function aircraftFrame(u,yaw,roll){
+function vehicleFrame(u,yaw,roll=0){
   const turn=(Math.round(yaw*16/Math.PI)%32+32)%32,bank=Math.round(roll*3);
   const key=u.type+'-'+u.side+'-'+turn+'-'+bank;
-  if(aircraftFrames.has(key))return aircraftFrames.get(key);
-  const {parts,vents}=airframe(u.type,u.side);
+  if(vehicleFrames.has(key))return vehicleFrames.get(key);
+  const {parts,vents=[]}=fixedWing(u)?airframe(u.type,u.side):fleetModel(u.type,u.side);
   const a=turn*Math.PI/16,r=bank/3;
   const c=Math.cos(a),s=Math.sin(a),cr=Math.cos(r),sr=Math.sin(r);
   function project([x,y,z]){
@@ -108,8 +108,8 @@ function aircraftFrame(u,yaw,roll){
     const dx=bx-x,dy=by-y,dz=bh-h,ex=cx-x,ey=cy-y,ez=ch-h;
     const det=dx*ey-dy*ex;
     if(Math.abs(det)<.02)continue;
-    const left=Math.floor(Math.min(x,bx,cx)),right=Math.ceil(Math.max(x,bx,cx));
-    const top=Math.floor(Math.min(y,by,cy)),bottom=Math.ceil(Math.max(y,by,cy));
+    const left=Math.max(0,Math.floor(Math.min(x,bx,cx))),right=Math.min(tileSize-1,Math.ceil(Math.max(x,bx,cx)));
+    const top=Math.max(0,Math.floor(Math.min(y,by,cy))),bottom=Math.min(tileSize-1,Math.ceil(Math.max(y,by,cy)));
     const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez;
     const diffuse=Math.sign(det)*(-.51*nx-.74*ny+.44*det)/Math.hypot(nx,ny,det);
     const gloss=Math.max(0,diffuse)**18;
@@ -130,15 +130,20 @@ function aircraftFrame(u,yaw,roll){
     const base=4*i;
     const gap=Math.max(z[i-1],z[i+1],z[i+tileSize],z[i-tileSize])-z[i];
     const outer=Math.min(z[i-1],z[i+1],z[i+tileSize],z[i-tileSize])===-Infinity;
-    if(outer||gap>4)for(let k=0;k<3;k++)rgba[base+k]*=outer?.34:.61;
+    // Nearby higher surfaces shade the deck. Brighten edges facing the sky.
+    const near=Math.max(z[i-3],z[i-tileSize*3],z[i-tileSize*2-2])-z[i];
+    const ridge=z[i]-Math.min(z[i-1],z[i-tileSize]);
+    const light=outer?.36:gap>4?.56:near>5?.73:ridge>2.2?1.21:1;
+    const grain=Math.imul(i^i>>>5,0x77c9521d)>>>28;
+    for(let k=0;k<3;k++)rgba[base+k]=rgba[base+k]*light+grain*.63-4;
   }
   ctx.putImageData(pixels,0,0);
   const shadow=surface(80,80),shade=shadow.getContext('2d');
   shade.drawImage(tile,0,0,80,80);
   shade.globalCompositeOperation='source-in';shade.fillStyle='#07131b';shade.fillRect(0,0,80,80);
   const frame={tile,shadow,tails:vents.map(project)};
-  if(aircraftFrames.size>120)aircraftFrames.delete(aircraftFrames.keys().next().value);
-  aircraftFrames.set(key,frame);
+  if(vehicleFrames.size>144)vehicleFrames.delete(vehicleFrames.keys().next().value);
+  vehicleFrames.set(key,frame);
   return frame;
 }
 
@@ -151,7 +156,7 @@ function prepareFlight(u,dt){
   const turn=clamp(delta,-dt*4.9,dt*4.9);
   f.yaw+=turn;
   f.roll+=(clamp(turn/Math.max(dt,.001)*-.29,-.63,.63)-f.roll)*Math.min(1,dt*5);
-  f.frame=aircraftFrame(u,f.yaw,f.roll);
+  f.frame=vehicleFrame(u,f.yaw,f.roll);
   f.size=u.width*1.28;
   flying.set(u,f);
   return f;

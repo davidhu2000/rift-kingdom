@@ -177,6 +177,7 @@ class Battlefield {
     this.local=local;this.game=game;this.effects=[];this.scars=[];this.shake=0;this.fogAt=-1;this.fog=surface(FOW_W,FOW_H);this.mask=this.fog.getContext("2d").createImageData(FOW_W,FOW_H);
 
     this.terrain = game.map;
+    this.water=game.arena.naval||game.map==='valley'?new WaterSurface(game):null;
     this.map = landscape(this.images[game.map], game);
     dressTerrain(this.map.getContext("2d"),game);
     const mapCtx = this.minimap.getContext('2d');
@@ -277,6 +278,9 @@ class Battlefield {
     stamp(ctx,base,u.x,u.y+2,w,w*.56,.96);
   }
   shadow(ctx, u) {
+    if(u.domain==='sea'){
+      drawWake(ctx,u,this.elapsed,this.scale);return;
+    }
     if(fixedWing(u)){
       const f=flying.get(u);
       ctx.save();ctx.globalAlpha=.33;
@@ -319,6 +323,7 @@ class Battlefield {
   }
   bounds(u){
     if(u.type==='bridge')return {x:u.x-152,y:u.y-40,w:304,h:80};
+    if(u.domain==='sea')return {x:u.x-u.width/2,y:u.y-u.width*.46,w:u.width,h:u.width*.77};
     if(fixedWing(u))return {x:u.x-u.width/2,y:u.y-heightOf(u,this.elapsed)-10-u.width*.38,w:u.width,h:u.width*.76};
     const sprite=this.image(u),w=u.width||types[u.type].width,h=sprite.height*w/sprite.width;
     return {x:u.x-w/2,y:u.y-h*(u.building?0.77:0.7)-heightOf(u,this.elapsed),w,h};
@@ -367,14 +372,7 @@ class Battlefield {
         light(ctx,1518+Math.cos(theta)*q*346,1290-q*690+Math.sin(theta)*62,5+i%7,i%3?'#2be8ff':'#c670ff',Math.sin(q*Math.PI)*.84);
       }
     }
-    if(maps[g.map].naval||g.map==='valley'){
-      for(let i=0;i<800;i++){
-        const x=(i*183.71+t*(4+i%6))%WIDTH,y=(i*97.13+t*13)%HEIGHT;
-        if(g.nav.terrain[indexAt(x,y)]!==2||!this.onScreen({x,y},8))continue;
-        const alpha=Math.max(0,0.29+0.29*Math.sin(t*2.15+i));
-        line(ctx,x,y,x+3+8*Math.sin(i*23),y-.9,'rgba(211,255,255,'+alpha+')',1.2);
-      }
-    }
+    this.water?.draw(ctx,t,this);
     for(const u of g.actors)if(u.type==='bridge'&&u.broken){
       ctx.save();ctx.translate(u.x,u.y);
       for(let i=-6;i<=6;i++){
@@ -441,7 +439,7 @@ class Battlefield {
     const walker=d.infantry||['strider','titan','leech','aegir'].includes(u.type);
     const bob=hover?Math.sin(t*3.5+u.id)*1.5-1:u.moving&&walker?-Math.abs(Math.sin(t*12+u.id))*2.05:0;
     const landing=Math.max(0,(u.landing||0)-g.time);
-    if(!fixedWing(u)&&u.moving&&settings.quality!=='low'){
+    if(!fixedWing(u)&&u.domain!=='sea'&&u.moving&&settings.quality!=='low'){
       const aim=u.route?.[0]||u.dest||u,angle=Math.atan2(aim.y-u.y,aim.x-u.x);
       for(let i=0;i<7;i++){
         const f=(t*(sea?.94:1.55)+i/7)%1;
@@ -457,7 +455,9 @@ class Battlefield {
     }
     const y=b.y+bob-landing*105;
     ctx.save();
-    if(fixedWing(u)){
+    if(u.domain==='sea'){
+      drawShip(ctx,u,bob,g,this.scale*this.dpr);
+    }else if(fixedWing(u)){
       drawAircraft(ctx,u,t);
       if(g.time-u.hitAt<.115)light(ctx,0,0,b.w*.5,'#ffd27f',.57);
     }else{
@@ -976,6 +976,7 @@ class Battlefield {
       if(u.type==='bridge')continue;
       if(u.building&&u.type!=='dock'&&u.type!=='wall')this.foundation(ctx,u);
       if(fixedWing(u))prepareFlight(u,dt);
+      if(u.domain==='sea')prepareShip(u,dt,t);
       this.shadow(ctx,u);
     }
     for(const u of actors){
