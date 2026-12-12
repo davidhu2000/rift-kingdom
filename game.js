@@ -16,6 +16,22 @@ const fogIndex = p => clamp(Math.floor(p.y/FOG),0,FOW_H-1)*FOW_W+clamp(Math.floo
 const gameOptions={map:'valley',side:0,difficulty:'standard',mode:'conquest',credits:4200,format:'duel',fog:true,crates:true,superpowers:true,start:'base',mission:null};
 const stateKeys=['options','time','frame','seed','nextId','teams','actors','ore','crates','shots','scans','hazards','result','story','history','nextCrate'];
 
+// Store the last sensor sweep exactly. Recomputing visibility midway between
+// sweeps can change which target a unit acquires after a load or host handoff.
+function packFog(cells){
+  let bytes='';
+  for(let i=0;i<cells.length;i+=8){
+    let bits=0;
+    for(let b=0;b<8;b++)bits|=cells[i+b]<<b;
+    bytes+=String.fromCharCode(bits);
+  }
+  return btoa(bytes);
+}
+function unpackFog(bytes,cells){
+  const bits=atob(bytes);
+  for(let i=0;i<cells.length;i++)cells[i]=bits.charCodeAt(i>>3)>>(i&7)&1;
+}
+
 function newTeam(id,side,alliance,human,home,opts) {
   const mode=modes[opts.difficulty];
   return {id,side,alliance,human,home,credits:opts.credits,kills:0,lost:0,mined:0,spent:0,trained:0,captured:0,
@@ -63,7 +79,8 @@ class Match {
   }
   exportState(){
     const state=Object.fromEntries(stateKeys.map(k=>[k,this[k]]));
-    state.vision=this.vision.map(v=>({seen:v.seen.join(''),contacts:v.contacts}));
+    state.navVersion=this.nav.version;
+    state.vision=this.vision.map(v=>({seen:packFog(v.seen),lit:packFog(v.lit),detected:packFog(v.detected),contacts:v.contacts}));
     return state;
   }
   importState(saved){
@@ -71,10 +88,11 @@ class Match {
     this.byId=new Map(this.actors.map(u=>[u.id,u]));
     this.allocateVision();
     saved.vision.forEach((v,i)=>{
-      this.vision[i].seen.set(Array.from(v.seen,Number));
+      for(const field of ['seen','lit','detected'])unpackFog(v[field],this.vision[i][field]);
       this.vision[i].contacts=v.contacts;
     });
-    this.rebuild();this.recount();this.updateVision();
+    this.rebuild();
+    this.nav.version=saved.navVersion;
   }
   get(id){return this.byId.get(id);}
   list(team,type){return this.actors.filter(u=>u.team===team&&(!type||u.type===type)&&u.hp>0);}
@@ -473,7 +491,6 @@ class Match {
       this.charge(t,dt);
       if(!t.human&&!t.out&&this.time>=t.ai.think)think(this,t);
     }
-    this.indexUnits();
     for(const u of this.actors){
       if(u.hp<=0||u.inside||u.broken)continue;
       if(u.building&&u.team>=0)this.production(u,dt);
@@ -487,6 +504,7 @@ class Match {
       tickObjective(this);
       if(this.frame%200===0)this.record();
     }
+    this.indexUnits();
   }
 }
 function wallPoints(a,b){

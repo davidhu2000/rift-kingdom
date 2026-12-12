@@ -315,3 +315,33 @@ aside{grid-column:2;background:linear-gradient(110deg,#192630,#0e1822 75%);box-s
   #screen .landing{padding:20px 0 51px 2vw}
 }
 @media(max-height:325px) and (orientation:landscape){aside:not(.open) #production{display:none}}
+
+/* The escort and replay views replace production with live field reports. */
+#game:is(.escort,.observing) #tray,.escort .stat:is(.cyan,.gold),.escort .stat.blue :is(em,span){display:none}
+#field-report{display:flex;flex-direction:column;gap:7px;overflow:auto;padding:12px 0}
+#field-report small{padding:0 4px 7px;color:var(--dim)}
+#field-report button{width:100%;background:#21313e;justify-content:flex-start;padding:10px;border:1px solid #8099b134;text-align:left}
+#field-report button[aria-pressed=true]{border-color:var(--team)}
+#field-report canvas{width:29%;max-width:74px;height:auto}
+#field-report div{flex:1;min-width:0}
+#field-report b{font:700 19px Condensed}
+#field-report span{display:block;font:500 14px Barlow;color:var(--dim)}
+#field-report em{display:block;height:3px;margin-top:8px;background:var(--green)}
+#field-report p{color:#bacbd6;line-height:1.55;padding:0 4px}
+#replay-bar input{accent-color:var(--accent);width:clamp(70px,12vw,195px);margin:0;cursor:pointer}
+#replay-bar time{min-width:88px;text-align:center}
+#replay-bar button:last-child{font:700 14px Chakra;color:var(--team)}
+@media(max-width:1010px){#replay-bar{top:76px;padding:4px 7px;gap:6px}}
+@media(max-width:800px),(max-height:540px){
+  #game:is(.escort,.observing){--dock:0px}
+  #field-report{display:none}
+  #replay-bar{top:67px;bottom:auto}
+  #replay-bar small{display:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #field-report{display:flex;position:absolute;top:108px;bottom:0;left:4px;right:4px;padding-top:0;gap:4px}
+  #field-report button{padding:4px}
+  #field-report b{font-size:15px}
+  #field-report span{font-size:12px}
+  #field-report small,#field-report p{display:none}
+}

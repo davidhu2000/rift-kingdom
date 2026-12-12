@@ -201,6 +201,7 @@ const audio={
   },
 };
 $('voice').onended=()=>audio.stopVoice();
+$('voice').ontimeupdate=()=>{if(audio.priority&&audio.voice.currentTime>=audio.end)audio.stopVoice();};
 document.addEventListener('pointerdown',()=>audio.unlock(),true);
 document.addEventListener('keydown',()=>audio.unlock(),true);
 document.addEventListener('pointerover',e=>{if(e.target.closest('button')&&!e.target.closest('button').contains(e.relatedTarget))audio.play('hover');});

@@ -95,7 +95,7 @@ function radio(cue){
   box.hidden=false;radioUntil=performance.now()+Math.max(6200,cues[cue][1]*1000+1150);
 }
 function onGameEvent(e){
-  if(!game||!view||e.kind==='end')return;
+  if(!game||!view||e.kind==='end'||replay?.seek!=null)return;
   if(e.kind==='radio'){radio(e.cue);return;}
   if(e.kind==='message'){
     if(e.team>=0&&e.team!==seat)return;
@@ -242,6 +242,7 @@ function updatePowers(force){
   }
 }
 function armPower(key){
+  if(replay)return;
   const t=game.teams[seat],p=powers[key];
   if(!game.powerOnline(t,key)){failure(t.online?'Requires '+types[p.source].name:'Restore power first');return;}
   if(!(t.powers[key]>=p.cooldown)){failure('Still charging');return;}
@@ -342,8 +343,41 @@ function renderGroups(){
 $('groups').onclick=e=>{const n=e.target.closest('button')?.dataset.group;if(n)controlGroup(n);};
 function updateReplayBar(){
   const row=$('replay-bar');
-  row.innerHTML='<button aria-label="Play or pause replay">'+icon(replay.paused?'play':'pause')+'</button><small>Replay</small><div><span></span></div><time></time>';
+  row.innerHTML='<button aria-label="Play or pause replay">'+icon(replay.paused?'play':'pause')+'</button><small>Replay</small><input type="range" min="0" max="'+replay.frames+'" value="'+game.frame+'" aria-label="Seek replay"><time></time><button data-tip="Switch viewpoint" aria-label="Switch viewpoint">'+icon('locate')+(seat+1)+'</button>';
   row.querySelector('button').onclick=()=>{replay.paused=!replay.paused;updateReplayBar();};
+  row.lastElementChild.onclick=replayPerspective;
+  const scrub=row.querySelector('input');
+  scrub.oninput=()=>row.querySelector('time').textContent=timing(scrub.value*STEP)+' / '+timing(replay.time);
+  scrub.onchange=()=>seekReplay(+scrub.value);
+}
+function initFieldReport(){
+  const panel=$('field-report'),escort=game.story.kind==='convoy';
+  panel.hidden=!escort&&!replay;
+  if(panel.hidden)return;
+  const roster=replay?game.teams:game.story.targets;
+  panel.innerHTML='<small>'+(replay?'Battle overview':'Archive convoy')+'</small>'+roster.map((item,i)=>{
+    const name=replay?factions[item.side].short+' · '+(i+1):'Crawler '+pad(i+1);
+    return '<button>'+unitPicture(replay?'hq':'harvester',replay?item.side:0,120,88)+'<div><b>'+name+'</b><span></span><em></em></div></button>';
+  }).join('')+(replay?'':'<p>'+game.mission.hint+'</p>');
+  drawAssets(panel);
+  [...panel.querySelectorAll('button')].forEach((button,i)=>{
+    button.onclick=()=>{
+      if(replay){seat=i-1;replayPerspective();return;}
+      const v=game.get(game.story.targets[i]);
+      if(v&&!v.arrived){select([v]);focusAt(v);}
+    };
+  });
+}
+function updateFieldReport(){
+  const panel=$('field-report');
+  if(panel.hidden)return;
+  [...panel.querySelectorAll('button')].forEach((button,i)=>{
+    const v=replay?game.teams[i]:game.get(game.story.targets[i]);
+    button.disabled=!v||v.arrived;
+    if(replay)button.setAttribute('aria-pressed',seat===i);
+    button.querySelector('span').textContent=replay?v.count+' units · '+v.kills+' kills':!v?'Lost':v.arrived?'Delivered':Math.ceil(v.hp/v.max*100)+'%';
+    button.querySelector('em').style.width=(replay?v.count/Math.max(v.count,v.cap,1):v?v.hp/v.max:0)*100+'%';
+  });
 }
 function updateHud(force=false){
   const t=game.teams[seat],task=objective(game,seat);
@@ -359,9 +393,14 @@ function updateHud(force=false){
   }
   if(performance.now()>=radioUntil)$('radio').hidden=true;
   if(replay){
-    $('replay-bar').querySelector('time').textContent=timing(game.time)+' / '+timing(replay.time);
-    $('replay-bar').querySelector('span').style.width=game.frame/replay.frames*100+'%';
+    const scrub=$('replay-bar').querySelector('input');
+    if(!scrub.matches(':active')){
+      $('replay-bar').querySelector('time').textContent=timing(game.time)+' / '+timing(replay.time);
+      scrub.value=replay.seek??game.frame;
+    }
   }
   if(!game.frame||game.frame%20<=2)renderGroups();
-  updateCards();updateQueue(force);updatePowers(force);drawSelection(force);
+  if(replay||game.story.kind==='convoy')updateFieldReport();
+  else {updateCards();updateQueue(force);}
+  updatePowers(force);drawSelection(force);
 }

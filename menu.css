@@ -1,5 +1,5 @@
 /* Front end */
-#shell{position:fixed;inset:0;isolation:isolate;--gutter:clamp(24px,6vw,120px);--bar:clamp(65px,10vh,96px);background:#081421}
+#shell{position:fixed;z-index:30;inset:0;isolation:isolate;--gutter:clamp(24px,6vw,120px);--bar:clamp(65px,10vh,96px);background:#081421}
 #horizon,#shade,#atmosphere{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 #horizon img{width:100%;height:100%;object-fit:cover;object-position:61% 42%;transition:filter .5s,transform .7s}
 #shade{background:linear-gradient(90deg,#040c15ad,#0713216b 30%,transparent 57%),linear-gradient(0deg,#030910da,transparent 24%,transparent 88%,#08101c24)}

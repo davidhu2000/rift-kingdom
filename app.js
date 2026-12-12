@@ -10,24 +10,26 @@ const compact=()=>matchMedia('(max-width:800px),(max-height:540px)').matches;
 const titleFor=g=>g.mission?.name||maps[g.map].name+' · '+rulesets[g.options.mode][0];
 
 function latestSave(){
-  return saveSlots.map(slot=>({slot,time:recall('slot-'+slot+'-meta',null)?.at})).filter(s=>s.time).sort((a,b)=>b.time-a.time)[0]?.slot;
+  const slot=recall('resume',null);
+  return slot&&recall('slot-'+slot+'-meta',null)?slot:null;
 }
 function saveSlot(slot,quiet=false){
   if(!game||game.result||net.active||replay)return false;
   const camera={x:view.x,y:view.y,scale:view.scale/view.normal};
-  const data={version:2,state:game.exportState(),log:groupLog,camera,groups:[...ui.groups],selection:[...ui.selected],speed};
-  const meta={name:titleFor(game),map:game.map,at:Date.now(),when:new Date().toLocaleString(),time:game.time};
+  const data={version:3,state:game.exportState(),log:groupLog,camera,groups:[...ui.groups],selection:[...ui.selected],speed};
+  const meta={name:titleFor(game),map:game.map,seed:game.options.seed,at:Date.now(),when:new Date().toLocaleString(),time:game.time};
   if(!remember('slot-'+slot,data)||!remember('slot-'+slot+'-meta',meta)){
     if(!quiet)toast('Storage full or disabled. This save was not written.');
     return false;
   }
+  remember('resume',slot);
   lastSave=game.time;
   if(!quiet){toast('Battle saved');audio.speak('saved');}
   return true;
 }
 function loadSlot(slot){
   const saved=recall('slot-'+slot,null);
-  if(!saved||saved.version!==2){toast('This save is unavailable.');return;}
+  if(!saved||saved.version!==3){toast('This save is unavailable.');return;}
   beginGame(saved.state.options,saved);
 }
 function storeDebrief(){
@@ -44,9 +46,11 @@ function storeDebrief(){
   }
   remember('profile',profile);
   if(!net.active){
-    const item={...meta,options:game.options,log:groupLog,frames:game.frame};
+    if(recall('slot-'+latestSave()+'-meta',null)?.seed===game.options.seed)remember('resume',null);
+    const item={...meta,options:game.options,log:groupLog,frames:game.frame,alliance:game.result.alliance};
     const videos=recall('replays',[]);videos.unshift(item);
-    if(!remember('replays',videos.slice(0,4))&&!remember('replays',[item]))toast('Storage full. Replay unavailable.');
+    game.recorded=remember('replays',videos.slice(0,4))||remember('replays',[item]);
+    if(!game.recorded)toast('Storage full. Replay unavailable.');
   }
 }
 function replayEntries(){
@@ -56,12 +60,35 @@ function replayEntries(){
 }
 function watchReplay(id){
   const data=recall('replays',[])[id];
-  if(data)beginGame(data.options,null,{...data,cursor:0,paused:false});
+  if(data)beginGame(data.options,null,{...data,cursor:0,paused:false,checkpoints:new Map()});
   else toast('Replay unavailable');
+}
+function seekReplay(frame){
+  if(!replay||waitingEnd)return;
+  const dest=clamp(Math.round(frame),0,replay.frames);
+  const checkpoint=Math.max(0,...[...replay.checkpoints.keys()].filter(i=>i<=dest));
+  if(dest<game.frame||checkpoint>game.frame){
+    const saved=replay.checkpoints.get(checkpoint);
+    if(saved)game.importState(JSON.parse(saved.state));
+    else game=new Match(replay.options,onGameEvent);
+    replay.cursor=saved?.cursor||0;
+    view.game=game;view.fogAt=-1;
+  }
+  view.effects=[];view.scars=[];view.minimapTime=0;
+  audio.stopVoice();$('radio').hidden=true;$('messages').replaceChildren();
+  replay.seek=dest;hudAt=0;
+}
+function replayPerspective(){
+  if(!replay)return;
+  seat=(seat+1)%game.teams.length;
+  view.local=seat;view.fogAt=-1;view.minimapTime=0;
+  $('game').style.setProperty('--team',factions[game.teams[seat].side].color);
+  ui.selected.clear();view.home();updateReplayBar();updateHud(true);
 }
 function endGame(){
   if(waitingEnd||!game?.result)return;
   waitingEnd=true;
+  if(replay)seat=0;
   const won=game.result.alliance===game.teams[seat].alliance;
   if(!replay)storeDebrief();
   renderScreen('debrief');
@@ -69,6 +96,7 @@ function endGame(){
   audio.speak(won&&game.mission?'end'+game.options.mission:won?'win':'defeat',5);
 }
 function mainMenu(){
+  if(settings.autosave)saveSlot('auto',true);
   if(net.active||net.room)net.close();
   audio.stopVoice();
   if(game)resetInput();
@@ -100,6 +128,9 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   $('speed').disabled=net.active;
   $('replay-bar').hidden=!replay;
   $('convoy').hidden=game.story.kind!=='convoy';
+  $('convoy').disabled=!!replay;
+  $('game').classList.toggle('escort',game.story.kind==='convoy');
+  $('game').classList.toggle('observing',!!replay);
   if(!view)view=new Battlefield(pictures);
   view.resize();view.setMap(game,seat);view.home();
   resetInput();ui.groups=new Map(saved?.groups||[]);ui.hover=null;ui.pointer=null;
@@ -109,10 +140,11 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   }
   ui.selected=new Set(saved?.selection||game.list(seat,'vanguard').map(u=>u.id));
   $('map-name').textContent=maps[game.map].name;
+  if(playback)updateReplayBar();
+  initFieldReport();
   tab('base',false);renderGroups();updateHud(true);
   if(!saved&&game.mission)radio('start'+game.options.mission);
   else if(!saved)audio.speak('ready');
-  if(playback)updateReplayBar();
 }
 function dispatch(cmd){
   if(!game||game.result||replay)return false;
@@ -130,14 +162,30 @@ function simulationStep(){
   }
   if(net.active)net.advance();
   else game.tick();
-  if(replay&&game.frame>=replay.frames&&!game.result)game.finish(replay.win?0:1,'Recording complete.');
+  if(replay){
+    if(game.frame%600===0&&!replay.checkpoints.has(game.frame)){
+      replay.checkpoints.set(game.frame,{cursor:replay.cursor,state:JSON.stringify(game.exportState())});
+      if(replay.checkpoints.size>24)replay.checkpoints.delete(replay.checkpoints.keys().next().value);
+    }
+    if(game.frame>=replay.frames||game.result){
+      if(game.frame!==replay.frames||game.result?.alliance!==replay.alliance){
+        game.result={alliance:-1,reason:'This recording diverged from the original match.',time:game.time};
+        replay.incomplete=true;
+      }
+    }
+  }
 }
 function frame(now){
   const dt=Math.min(0.2,Math.max(0,(now-(lastFrame||now))/1000));
   lastFrame=now;
   audio.update(game?game.teams[seat].side+1:0);
   if(playing()||net.active&&game){
-    if(!replay?.paused){
+    if(replay?.seek!=null){
+      // Budget the fast-forward loop so long seeks still leave time for input.
+      const stop=performance.now()+12;
+      while(game.frame<replay.seek&&!game.result&&performance.now()<stop)simulationStep();
+      if(game.frame>=replay.seek||game.result)replay.seek=null;
+    }else if(!replay?.paused){
       accumulator+=dt*speed;
       while(accumulator>=STEP&&!game.result){
         simulationStep();accumulator-=STEP;

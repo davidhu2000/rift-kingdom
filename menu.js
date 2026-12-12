@@ -250,10 +250,10 @@ function debriefScreen(){
   const next=m&&win&&id%4<3;
   return `<div class="shell-content debrief">
     <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||maps[game.map].name}</small>
-    <h2>${win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
+    <h2>${replay?.incomplete?'Replay stopped':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
     ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
     <div class="end-actions">${next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
-    ${!net.active&&!replay?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
+    ${game.recorded?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
     <section class="performance"><div class="cap"><b>Battle report</b><small>${factions[t.side].name}</small></div>
       <div class="totals">${data.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')}</div>
       <div class="cap"><b>Army strength</b><small>Units over time</small></div><canvas id="strength" width="800" height="290"></canvas>
