@@ -338,7 +338,7 @@ function manualScreen() {
   let body = '';
   if (manualTab === 'controls')
     body = `<div class="keys">${manualKeys.map(([a, b]) => '<div><span>' + a + '</span><b>' + b + '</b></div>').join('')}</div>
-    <p class="touch-note">Touch controls · Tap a unit, then tap its destination. Drag to pan. Hold and drag to select units. Tap Assign group and choose a number. Tap the numbered portrait to recall a group, or double-tap to center it. Select a building and tap Move to choose a new site.</p>`;
+    <p class="touch-note">Touch controls · Tap a unit, then a destination or target. Drag to pan. Pinch to zoom. Tap the bottom icons for production. Hold and drag to select units. Tap Assign group and choose a number. Tap its portrait to select, or double-tap to center. To move a building, select it, tap Move and choose a green site.</p>`;
   if (manualTab === 'field') {
     const lessons = [
       [

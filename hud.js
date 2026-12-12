@@ -937,8 +937,13 @@ function updateFieldReport() {
   }
 }
 function expandObjectives(open) {
+  const list = $('objective-list');
   $('objectives-toggle').setAttribute('aria-expanded', String(open));
-  $('objective-list').hidden = !open;
+  list.hidden = !open;
+  if (open) {
+    delete list.dataset.state;
+    delete list.dataset.next;
+  }
 }
 $('objectives-toggle').onclick = () => expandObjectives($('objective-list').hidden);
 
