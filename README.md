@@ -100,4 +100,4 @@ The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated 
 
 Run `node export.mjs` from the repository root to create `dist/Riftline.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
 
-Run `node export.mjs --web` to build a static site in `dist/web/` with separately cached artwork, audio and fonts. To publish that directory to the repository’s Pages branch, run `npx gh-pages@6.3.0 -d dist/web --nojekyll`.
+Run `node export.mjs --web` to build a static site in `dist/web/` with separately cached artwork, audio and fonts. To publish that directory to the repository’s Pages branch, run `CACHE_DIR="$PWD/dist/cache" npx gh-pages@6.3.0 -d dist/web --nojekyll`. The explicit cache path lets the publisher run without a package.json file.
