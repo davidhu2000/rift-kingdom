@@ -3,97 +3,110 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#13191d">
-  <title>Riftline · Twin Crossing</title>
+  <meta name="theme-color" content="#0a121a">
+  <title>Riftline · The Fracture War</title>
   <link rel="icon" href="assets/mark.svg">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="menu.css">
 </head>
 <body>
-  <header>
-    <div class="brand"><img src="assets/mark.svg" alt=""><h1>RIFTLINE</h1></div>
-    <div class="stats">
-      <div class="stat gold" data-tip="Credits|Harvest crystals to fund construction and training.">
-        <i data-icon="cash"></i><strong id="credits">2,500</strong>
+  <div id="game" hidden>
+    <header>
+      <button id="emblem" data-tip="Command menu|Esc to pause" aria-label="Command menu"><img src="assets/mark.svg" alt=""><strong>RIFTLINE</strong></button>
+      <div class="stats">
+        <div class="stat gold" data-tip="Credits|Harvest crystals and capture pump stations to fund your army."><i data-icon="cash"></i><strong id="credits">0</strong></div>
+        <div class="stat cyan" id="power" data-tip="Power|Consumption / supply. Low power disables defenses and slows production."><i data-icon="power"></i><strong id="used"></strong><em>/</em><span id="supply"></span></div>
+        <div class="stat blue" data-tip="Army size|Fielded units / capacity. Production buildings increase capacity."><i data-icon="army"></i><strong id="deployed"></strong><em>/</em><span id="capacity"></span></div>
       </div>
-      <div class="stat cyan" id="power" data-tip="Power|Consumption / supply. Low power slows production and disables Pulse Towers.">
-        <i data-icon="power"></i><strong id="used">90</strong><em>/</em><span id="supply">135</span>
-      </div>
-      <div class="stat blue" data-tip="Units|Deployed / capacity. Build Barracks, Factories or Relays to raise capacity.">
-        <i data-icon="army"></i><strong id="deployed">9</strong><em>/</em><span id="capacity">33</span>
-      </div>
-    </div>
-    <nav aria-label="Game settings">
-      <button id="start" data-tip="Start skirmish|Your first order also starts the clock."><i data-icon="play"></i>Start</button>
-      <span id="time" class="clock" hidden><i data-icon="clock"></i><time id="clock">00:00</time></span>
-      <button id="speed" aria-label="Change game speed" data-tip="Game speed|Cycle through 1×, 1.5×, 2× and 0.5×."><i data-icon="speed"></i><span>1×</span></button>
-      <button id="sound" aria-label="Sound" data-tip="Sound on" aria-pressed="true"><i data-icon="sound"></i></button>
-      <button id="help" aria-label="How to play" data-tip="How to play  ·  ?"><i data-icon="help"></i></button>
-      <button id="pause" aria-label="Pause and open menu" data-tip="Pause  ·  P"><i data-icon="pause"></i></button>
-    </nav>
-  </header>
-  <main>
-    <section id="field" aria-label="Battlefield">
-      <canvas id="world" aria-label="Battlefield. Select a unit, then click a destination or an enemy."></canvas>
-      <button class="objective plate" id="objective" data-tip="Locate enemy HQ|Destroy the red headquarters. Defend your blue HQ.">
-        <i data-icon="objective"></i>
-        <span><small>Primary objective</small><b>Destroy the enemy HQ</b></span>
-        <i data-icon="locate"></i>
-      </button>
-      <div id="messages" role="status" aria-live="polite"></div>
-      <div id="mode" class="plate" hidden><span></span><button aria-label="Cancel command"><i data-icon="close"></i></button></div>
-      <div id="zoom" class="plate">
-        <button id="touchArmy" aria-label="Select army"><i data-icon="army"></i></button>
-        <button id="zoomin" aria-label="Zoom in" data-tip="Zoom in  ·  +"><i data-icon="plus"></i></button>
-        <button id="zoomout" aria-label="Zoom out" data-tip="Zoom out  ·  −"><i data-icon="minus"></i></button>
-        <button id="home" aria-label="Center on base" data-tip="Center on base  ·  H"><i data-icon="home"></i></button>
-      </div>
-      <section class="plate" id="selection" aria-label="Selection">
-        <button id="portrait" aria-label="Center on selection" data-tip="Center on selection  ·  Space">
-          <canvas width="180" height="152"></canvas><span id="count"></span>
-        </button>
-        <div id="readout">
-          <small id="role"></small><b id="name"></b>
-          <div id="health"><div></div></div><span id="hp"></span>
+      <nav aria-label="Game controls">
+        <button id="speed" aria-label="Change game speed" data-tip="Simulation speed|Cycle 1×, 1.5×, 2× and 0.5×."><i data-icon="speed"></i><span>1×</span></button>
+        <span class="clock"><i data-icon="clock"></i><time id="clock">00:00</time></span>
+        <button id="sound" aria-label="Toggle sound" data-tip="Toggle sound" aria-pressed="true"><i data-icon="sound"></i></button>
+        <button id="help" aria-label="Field manual" data-tip="Field manual · ?"><i data-icon="manual"></i></button>
+        <button id="pause" aria-label="Pause menu" data-tip="Pause · P"><i data-icon="pause"></i></button>
+      </nav>
+    </header>
+    <main>
+      <section id="field" aria-label="Battlefield">
+        <canvas id="world" aria-label="Select a unit, then click a destination or enemy. Drag to select a group."></canvas>
+        <div id="orders">
+          <button class="objective plate" id="objective" data-tip="Locate objective|Click to focus the camera.">
+            <i data-icon="objective"></i>
+            <span><small></small><b></b></span>
+            <i data-icon="locate"></i>
+          </button>
+          <button id="intel" class="plate" data-tip="Mission details" aria-label="Mission details"><i data-icon="info"></i></button>
+          <button id="convoy" class="plate" hidden></button>
         </div>
-        <div id="actions"></div>
+        <div id="messages" role="status" aria-live="polite"></div>
+        <div id="radio" hidden></div>
+        <div id="powers"></div>
+        <div id="groups"></div>
+        <div id="mode" class="plate" hidden><span></span><button aria-label="Cancel command"><i data-icon="close"></i></button></div>
+        <div id="zoom" class="plate">
+          <button id="chat" aria-label="Chat" data-tip="Chat · Enter" hidden><i data-icon="chat"></i></button>
+          <button id="touchArmy" aria-label="Select army" data-tip="Select army · F"><i data-icon="army"></i></button>
+          <button id="zoomin" aria-label="Zoom in" data-tip="Zoom in · +"><i data-icon="plus"></i></button>
+          <button id="zoomout" aria-label="Zoom out" data-tip="Zoom out · −"><i data-icon="minus"></i></button>
+          <button id="home" aria-label="Center on base" data-tip="Center on base · H"><i data-icon="home"></i></button>
+        </div>
+        <section class="plate" id="selection" aria-label="Selection" hidden>
+          <button id="portrait" aria-label="Center on selection" data-tip="Center on selection · Space"><canvas width="180" height="152"></canvas><span id="count"></span></button>
+          <div id="readout"><small id="role"></small><b id="name"></b><div id="health"><div></div></div><span id="hp"></span></div>
+          <div id="actions"></div>
+          <div id="squad"></div>
+        </section>
+        <div id="replay-bar" class="plate" hidden></div>
+        <div id="chat-log" hidden></div>
+        <form id="chat-form" hidden><input id="chat-input" autocomplete="off" maxlength="150" placeholder="Message commanders"><button type="submit" aria-label="Send"><i data-icon="next"></i></button></form>
       </section>
-    </section>
-    <aside aria-label="Command panel">
-      <div class="maparea">
-        <div id="radar">
-          <canvas id="mini" width="600" height="400" aria-label="Minimap. Click or drag to move the camera."></canvas>
-          <span></span>
+      <aside aria-label="Command panel">
+        <div class="maparea">
+          <div id="radar"><canvas id="mini" width="600" height="400" aria-label="Tactical map. Click or drag to navigate."></canvas><span></span></div>
+          <div class="map-label"><i data-icon="location"></i><strong id="map-name"></strong>
+            <button id="army" data-tip="Select army · F|Select all combat units and support drones." aria-label="Select army"><i data-icon="select"></i></button>
+            <button id="overview" data-tip="Tactical overview · Tab" aria-label="Toggle overview"><i data-icon="expand"></i></button>
+          </div>
         </div>
-        <div class="map-label"><i data-icon="location"></i><strong id="map-name">Twin Crossing</strong>
-          <button id="army" data-tip="Select army  ·  F|Select all combat units, including support drones." aria-label="Select army"><i data-icon="select"></i></button>
-          <button id="overview" data-tip="Map overview  ·  Tab" aria-label="Toggle map overview"><i data-icon="expand"></i></button>
+        <div id="tray">
+          <div id="tabbar" role="group" aria-label="Production"></div>
+          <div id="category-title"><span></span><small></small><button id="closeTray" aria-label="Close production"><i data-icon="close"></i></button></div>
+          <div id="catalog"></div>
+          <div id="production">
+            <div class="queue-label"><i data-icon="queue"></i><small>Production</small><span id="queue-count"></span></div>
+            <div id="queue"></div>
+          </div>
         </div>
-      </div>
-      <div id="tabbar" role="group" aria-label="Production category">
-        <button data-tab="structures" aria-pressed="true"><i data-icon="structures"></i>Structures</button>
-        <button data-tab="units" aria-pressed="false"><i data-icon="unit"></i>Units</button>
-        <button id="closeTray" aria-label="Close production"><i data-icon="close"></i></button>
-      </div>
-      <div id="catalog"></div>
-      <div id="production">
-        <div class="queue-label"><i data-icon="queue"></i><small>Production</small><span id="queue-count">0 / 5</span></div>
-        <div id="queue"></div>
-      </div>
-    </aside>
-  </main>
+      </aside>
+    </main>
+  </div>
+  <section id="shell" aria-label="Command menu">
+    <div id="horizon"></div>
+    <div id="shade"></div>
+    <canvas id="atmosphere"></canvas>
+    <div id="screen"></div>
+  </section>
+  <div id="boot"><img src="assets/mark.svg" alt=""><b>RIFTLINE</b><div><span id="boot-progress"></span></div><small>Establishing uplink</small></div>
   <div id="tip" role="tooltip" hidden></div>
-  <dialog id="dialog">
-    <div class="dialog-top">
-      <div><small id="eyebrow"></small><h2 id="title"></h2></div>
-      <button class="icon" data-action="resume" aria-label="Close"><i data-icon="close"></i></button>
-    </div>
-    <div id="dialog-body"></div>
-  </dialog>
-  <div id="boot"><img src="assets/mark.svg" alt=""><b>RIFTLINE</b><small>Loading Twin Crossing…</small></div>
+  <div id="toast" role="status" hidden></div>
+  <audio id="voice" preload="auto" src="assets/radio.mp3"></audio>
   <noscript>Enable JavaScript to play Riftline.</noscript>
   <script src="map.js"></script>
+  <script src="rules.js"></script>
+  <script src="campaign.js"></script>
   <script src="game.js"></script>
+  <script src="combat.js"></script>
+  <script src="theater.js"></script>
+  <script src="commanders.js"></script>
+  <script src="sprites.js"></script>
+  <script src="icons.js"></script>
+  <script src="cues.js"></script>
+  <script src="audio.js"></script>
   <script src="view.js"></script>
+  <script src="link.js"></script>
+  <script src="menu.js"></script>
   <script src="app.js"></script>
+  <script src="hud.js"></script>
+  <script src="controls.js"></script>
 </body>
 </html>

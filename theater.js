@@ -75,7 +75,7 @@ function deployBase(g,t){
   }
   for(const [kind,x,y] of [
     ['engineer',98,34],['ranger',147,44],['ranger',171,17],['ranger',183,78],
-    ['skimmer',310,-77],['vanguard',225,-47],['vanguard',254,-70],['vanguard',289,-38],
+    ['skimmer',331,-144],['vanguard',228,-74],['vanguard',294,-43],['vanguard',361,-12],
   ])if(!bare||kind!=='vanguard')siteAt(g,t,kind,x,y);
   if(large){
     siteAt(g,t,'strider',228,142);siteAt(g,t,'fighter',70,-210);siteAt(g,t,'wisp',180,181);
@@ -114,6 +114,14 @@ function seedTheater(g){
   if(kind!=='convoy')for(const t of g.teams)if(!t.raiders)deployBase(g,t);
   if(kind!=='convoy')balanceSeams(g);
   if(g.mission)prepareMission(g);
+  for(const crate of g.crates){
+    for(let i=0;i<200;i++){
+      const r=24*Math.sqrt(i),p={x:crate.x+Math.cos(i*2.4)*r,y:crate.y+Math.sin(i*2.4)*r};
+      if(g.nav.free(p.x,p.y)&&!g.actors.some(u=>near(u,p,u.radius+116))&&!g.ore.some(o=>near(o,p,106))){
+        Object.assign(crate,p);break;
+      }
+    }
+  }
   if(survival){
     g.story.maxWaves=10;g.story.coop=coop;g.story.nextWave=46;
     if(g.map==='sound')for(const t of g.teams)if(!t.raiders)siteAt(g,t,'antiair',175,156);
@@ -384,7 +392,7 @@ function objective(g,team=0){
   const goal=sites.find(u=>u.team!==team)||sites[0],enemy=g.nearestEnemy(team,t.home);
   const centers=g.actors.filter(u=>u.type==='uplink');
   const focus=goal||enemy||t.home;
-  const name=g.mission?.name||rulesets[g.options.mode].name;
+  const name=g.mission?.name||rulesets[g.options.mode][0];
   const summary=(label,target=focus,marks=[target])=>({name,label,target,marks:marks.filter(Boolean)});
   switch(s.kind){
     case 'capture':return summary(s.held?'Hold uplink · '+timing(Math.ceil(75-s.held)):'Capture the bridge uplink');
