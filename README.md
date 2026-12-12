@@ -2,7 +2,7 @@
 
 An original browser RTS about two armies fighting over the memories of a drowned city. Build an industrial base, keep its power grid online, and coordinate ground, air and naval forces in real time.
 
-[**Play Riftline in your browser**](https://www.davidhu.io/riftline/) · [Download the offline game](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline.html) · [Download the LAN edition](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip)
+[**Play Riftline in your browser**](https://davidhu.io/riftline/) · [Download the offline game](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline.html) · [Download the LAN edition](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline-LAN.zip)
 
 **From a checkout, open [index.html](index.html) directly.** No build, account or network connection is required for solo play. The [Releases page](https://github.com/davidhu2000/riftline/releases) has packaged builds. Download `Riftline.html` and open the downloaded file in a desktop browser.
 
