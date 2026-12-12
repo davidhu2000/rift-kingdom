@@ -1,9 +1,9 @@
 'use strict';
 
-// Terrain, entity positions, and the camera all use the original map's pixel coordinates.
-const WIDTH = 1536,
-  HEIGHT = 1024,
-  CELL = 8;
+// Map coordinates are authored at atlas resolution. Navigation and simulation use double that resolution.
+const WIDTH = 3072,
+  HEIGHT = 2048,
+  CELL = 16;
 const COLS = WIDTH / CELL,
   ROWS = HEIGHT / CELL;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -100,7 +100,7 @@ const outcrops = [
   [1490, 368, 25, 37],
   [1495, 572, 32, 43],
 ];
-function inRiver(x, y) {
+function inRiver(x, y, banks) {
   const i = banks.findIndex(b => b[0] >= y);
   const [y0, l0, r0] = banks[Math.max(0, i - 1)],
     [y1, l1, r1] = banks[Math.max(0, i)];
@@ -156,168 +156,206 @@ const mesas = [
     [0, 1024],
   ],
 ];
+
+const worldPoint = ([x,y]) => ({x:x*2,y:y*2});
+const soundCoast = [
+  [0,450,1090],[75,467,1080],[132,433,986],[213,489,958],[275,487,992],[342,546,1010],
+  [412,530,984],[493,460,951],[545,443,998],[606,468,1037],[664,460,1019],[733,504,1005],
+  [810,455,1085],[875,414,1113],[920,416,1120],[975,360,1150],[1024,355,1158],
+];
+const iceCoast = [
+  [425,633,635],[450,566,681],[498,533,919],[541,499,959],[586,436,1068],
+  [631,415,1092],[695,406,1050],[749,406,1051],[791,382,1106],[873,339,1184],[1024,245,1265],
+];
 const maps = {
   valley: {
-    name: 'Twin Crossing',
-    description: 'Two bridges and rich crystal fields behind each base.',
-    deposits: [
-      [110, 668],
-      [475, 788],
-      [465, 175],
-      [1388, 291],
-      [1065, 741],
-      [1044, 175],
-    ],
+    name:'Twin Crossing', description:'Green valleys split by a river. Two repairable bridges control the route east.', weather:'Breeze',
+    spawns:[[285,510],[1238,461]], teams:[[340,328],[1178,618],[313,695],[1184,300]],
+    deposits:[[123,651],[482,772],[475,181],[1391,296],[1065,741],[1044,175],[157,366],[1377,590]],
+    uplinks:[[895,248],[610,699]], pumps:[[527,450],[962,563]], bridges:[[743,257],[759,699]],
+    houses:[[547,586],[978,362]], crates:[[562,290],[972,688],[889,888],[573,125]],
   },
   basin: {
-    name: 'Red Basin',
-    description: 'An open canyon with two contested crystal fields in the pass.',
-    deposits: [
-      [110, 668],
-      [691, 407],
-      [1388, 291],
-      [845, 581],
-    ],
+    name:'Red Basin', description:'A fast, open canyon with rich seams in the central pass.', weather:'Dust',
+    spawns:[[292,491],[1244,492]],teams:[[315,340],[1220,680],[315,681],[1218,344]],
+    deposits:[[130,676],[693,406],[1388,302],[844,580],[159,307],[1375,700],[539,252],[973,756]],
+    uplinks:[[655,555],[873,443]],pumps:[[536,653],[1008,311]],depots:[[765,495]],crates:[[588,378],[940,606],[480,776],[1028,213]],
+  },
+  sound: {
+    name:'Azure Strait', description:'Two islands and one narrow reef. Bring ships, aircraft and amphibious transports.', weather:'Sea mist',naval:true,
+    spawns:[[241,478],[1283,493]],teams:[[253,271],[1242,729],[248,727],[1243,283]],
+    deposits:[[103,660],[335,139],[1405,325],[1186,830],[98,293],[1397,696],[341,827],[1177,171]],
+    uplinks:[[754,495],[383,577],[1095,441]],pumps:[[394,345],[1141,658]],
+    crates:[[354,649],[1089,540],[313,901],[1115,298]],
+  },
+  frost: {
+    name:'Pale Reach', description:'An ice shelf, a northern road and a deep bay for flanking by sea.', weather:'Snow',naval:true,
+    spawns:[[272,505],[1258,496]],teams:[[328,271],[1273,652],[235,647],[1208,275]],
+    deposits:[[112,613],[366,178],[1410,584],[1161,186],[609,197],[925,324],[190,316],[1368,356]],
+    uplinks:[[704,325],[861,182]],pumps:[[496,325],[1034,338]],houses:[[609,298],[911,221]],
+    crates:[[555,184],[936,371],[368,586],[1174,629]],
+  },
+  junction: {
+    name:'Meridian', description:'A rain-soaked industrial hub. Garrison tenements to control the crossroads.', weather:'Rain',
+    spawns:[[311,502],[1223,506]],teams:[[368,306],[1162,681],[376,693],[1160,307]],
+    deposits:[[207,695],[556,162],[1318,317],[982,849],[196,319],[1317,687],[974,148],[542,856]],
+    uplinks:[[779,292],[765,722],[766,500]],pumps:[[472,500],[1058,498]],depots:[[768,126],[761,877]],
+    houses:[[571,350],[940,362],[579,645],[947,625],[188,486],[1347,478],[654,475],[874,527]],
+    crates:[[504,260],[1034,752],[542,744],[1029,235]],
+  },
+  caldera: {
+    name:'Cinder Crown', description:'A ring of four plateaus around an impassable volcanic vent.', weather:'Ashfall',
+    spawns:[[330,512],[1206,512]],teams:[[330,308],[1206,707],[330,707],[1206,308]],
+    deposits:[[159,672],[518,180],[1372,312],[1018,839],[170,322],[1357,713],[1005,179],[511,831]],
+    uplinks:[[768,277],[768,720]],pumps:[[533,512],[1008,512]],depots:[[306,512],[1230,512]],
+    crates:[[597,326],[944,698],[595,688],[962,318]],
   },
 };
+function terrainType(map,x,y) {
+  if (x<12 || x>1524 || y<12 || y>1012) return 1;
+  const ellipse=(cx,cy,w,h)=>((x-cx)/w)**2+((y-cy)/h)**2<1;
+  switch(map) {
+    case 'valley':
+      if (inRiver(x,y,banks)) return y>=236 && y<=279 ? 3 : y>=677 && y<=721 ? 4 : 2;
+      return Number(cliffs.some(p=>inside(x,y,p)) || outcrops.some(o=>ellipse(...o)));
+    case 'basin': return Number(mesas.some(p=>inside(x,y,p)));
+    case 'sound':
+      if (ellipse(754,495,68,38)) return 0;
+      if (inRiver(x,y,soundCoast)) return 2;
+      return Number(ellipse(0,0,236,149)||ellipse(1536,0,265,168)||ellipse(0,1024,198,224)||ellipse(1536,1024,244,240));
+    case 'frost':
+      if (y>=425 && (inRiver(x,y,iceCoast)||ellipse(881,493,75,65))) return 2;
+      return Number(y<69 || ellipse(0,0,523,151)||ellipse(1536,0,603,123)||ellipse(0,0,174,432)||ellipse(1536,0,166,442)||ellipse(0,1024,262,229)||ellipse(1536,1024,294,201));
+    case 'junction': return Number(y<68||y>943||x<78||x>1451||ellipse(0,1024,225,259)||ellipse(1536,0,344,171)||ellipse(1536,1024,166,216));
+    case 'caldera': return Number(x<61||x>1463||y<59||y>925||ellipse(767,484,118,88)||ellipse(0,0,310,204)||ellipse(1536,0,252,207)||ellipse(0,1024,234,244)||ellipse(1536,1024,245,235));
+  }
+}
+const terrainCache = new Map();
 function makeTerrain(map) {
-  return Uint8Array.from({ length: COLS * ROWS }, (_, i) => {
-    const { x, y } = centerOf(i);
-    if (x < 16 || x > WIDTH - 16 || y < 16 || y > HEIGHT - 16) return 1;
-    if (map === 'basin') return Number(mesas.some(p => inside(x, y, p)));
-    if (inRiver(x, y)) return (y >= 240 && y <= 274) || (y >= 680 && y <= 717) ? 2 : 1;
-    return Number(
-      cliffs.some(p => inside(x, y, p)) ||
-        outcrops.some(([cx, cy, w, h]) => ((x - cx) / w) ** 2 + ((y - cy) / h) ** 2 < 1)
-    );
-  });
+  if (!terrainCache.has(map)) terrainCache.set(map,Uint8Array.from({length:COLS*ROWS},(_,i)=>{
+    const p=centerOf(i);
+    return terrainType(map,p.x/2,p.y/2);
+  }));
+  return terrainCache.get(map);
 }
 
-// Search storage is shared between orders. Only structures change walkability.
+// Each cell has a separate passability bit for land, ships and hovercraft.
+// Air traffic bypasses the grid. Ordered groups share paths toward the same cell.
+const land=1, sea=2, hover=4;
+const routeMask={land,sea,hover};
 class Navigation {
   constructor(map) {
-    const terrain = (this.terrain = makeTerrain(map));
-    this.blocked = new Uint8Array(terrain.length);
-    this.parent = new Int32Array(terrain.length);
-    this.queue = new Int32Array(terrain.length);
-    this.version = 0;
+    this.terrain=makeTerrain(map);
+    this.blocked=new Uint8Array(COLS*ROWS);
+    this.cost=new Int32Array(COLS*ROWS);
+    this.version=0;
+    this.routes=new Map();
+    this.rebuild([],[]);
   }
   rebuild(buildings, ore) {
-    const { terrain } = this;
-    for (let i = 0; i < terrain.length; i++) this.blocked[i] = terrain[i] === 1;
+    const broken=buildings.filter(u=>u.type==='bridge'&&u.broken).map(u=>u.crossing);
+    for (let i=0;i<this.terrain.length;i++) {
+      const t=this.terrain[i];
+      this.blocked[i] = t===1 ? 7 : t===2 || broken.includes(t) ? land : sea;
+    }
     for (const obj of [...buildings, ...ore]) {
-      if (obj.hp <= 0 || obj.stock <= 0) continue;
-      const rx = obj.radius + 6,
-        ry = obj.radius * 0.67 + 6;
-      for (let y = obj.y - ry - CELL; y <= obj.y + ry + CELL; y += CELL) {
-        for (let x = obj.x - rx - CELL; x <= obj.x + rx + CELL; x += CELL) {
-          const i = indexAt(x, y),
-            p = centerOf(i);
-          if (((p.x - obj.x) / rx) ** 2 + ((p.y - obj.y) / ry) ** 2 <= 1) this.blocked[i] = 1;
+      if (obj.type==='bridge'||obj.hp<=0 || obj.stock<=0) continue;
+      const rx=obj.radius+(obj.type==='wall'?2:7),ry=obj.radius*0.71+7;
+      for (let y=obj.y-ry-CELL;y<=obj.y+ry+CELL;y+=CELL)
+        for (let x=obj.x-rx-CELL;x<=obj.x+rx+CELL;x+=CELL) {
+          const i=indexAt(x,y),p=centerOf(i);
+          if (((p.x-obj.x)/rx)**2+((p.y-obj.y)/ry)**2<=1) this.blocked[i]=7;
         }
-      }
     }
     this.version++;
+    this.routes.clear();
   }
-  free(x, y) {
-    return x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT && !this.blocked[indexAt(x, y)];
+  free(x,y,domain='land') {
+    return x>=10&&y>=10&&x<WIDTH-10&&y<HEIGHT-10&&!(this.blocked[indexAt(x,y)] & routeMask[domain]);
   }
-  nearest(x, y) {
-    const here = indexAt(x, y);
-    if (!this.blocked[here]) return here;
-    const col = here % COLS,
-      row = Math.floor(here / COLS);
-    for (let r = 1; r < Math.max(COLS, ROWS); r++) {
-      let best = -1,
-        score = Infinity;
-      for (let a = -r; a <= r; a++) {
-        for (const edge of [-r, r]) {
-          for (const [dx, dy] of [
-            [a, edge],
-            [edge, a],
-          ]) {
-            const xx = col + dx,
-              yy = row + dy,
-              i = yy * COLS + xx;
-            if (xx < 0 || yy < 0 || xx >= COLS || yy >= ROWS || this.blocked[i]) continue;
-            const d = (xx * CELL + 4 - x) ** 2 + (yy * CELL + 4 - y) ** 2;
-            if (d < score) {
-              best = i;
-              score = d;
-            }
-          }
+  nearest(x,y,domain='land',limit=COLS) {
+    const cell=indexAt(x,y),mask=routeMask[domain];
+    if (!(this.blocked[cell]&mask)) return cell;
+    const cx=cell%COLS,cy=Math.floor(cell/COLS);
+    for (let r=1;r<=limit;r++) {
+      let best=-1,score=Infinity;
+      for (let dy=-r;dy<=r;dy++) {
+        const b=cy+dy;
+        if (b<0||b>=ROWS) continue;
+        for (let dx=-r;dx<=r;dx+=Math.abs(dy)===r?1:r*2) {
+          const a=cx+dx,i=b*COLS+a;
+          if (a<0||a>=COLS||this.blocked[i]&mask) continue;
+          const d=((a+0.5)*CELL-x)**2+((b+0.5)*CELL-y)**2;
+          if (d<score) { best=i;score=d; }
         }
       }
-      if (best >= 0) return best;
+      if (best>=0) return best;
     }
     return -1;
   }
-  clear(a, b) {
-    // Visit every cell crossed by the segment, even if it just clips a corner.
-    let i = indexAt(a.x, a.y);
-    const end = indexAt(b.x, b.y),
-      dx = b.x - a.x,
-      dy = b.y - a.y;
-    const sx = Math.sign(dx),
-      sy = Math.sign(dy) * COLS;
-    const tx = CELL / Math.abs(dx),
-      ty = CELL / Math.abs(dy);
-    let x = dx ? ((Math.floor(a.x / CELL) + (dx > 0)) * CELL - a.x) / dx : Infinity;
-    let y = dy ? ((Math.floor(a.y / CELL) + (dy > 0)) * CELL - a.y) / dy : Infinity;
-    while (i !== end) {
-      if (Math.floor(i / COLS) === Math.floor(end / COLS) || (i % COLS !== end % COLS && x < y)) {
-        i += sx;
-        x += tx;
-      } else {
-        i += sy;
-        y += ty;
-      }
-      if (this.blocked[i]) return false;
+  clear(a,b,domain) {
+    let i=indexAt(a.x,a.y);
+    const end=indexAt(b.x,b.y),dx=b.x-a.x,dy=b.y-a.y;
+    const sx=Math.sign(dx),sy=Math.sign(dy)*COLS,mask=routeMask[domain];
+    const tx=CELL/Math.abs(dx),ty=CELL/Math.abs(dy);
+    let x=dx?((Math.floor(a.x/CELL)+(dx>0))*CELL-a.x)/dx:Infinity;
+    let y=dy?((Math.floor(a.y/CELL)+(dy>0))*CELL-a.y)/dy:Infinity;
+    while(i!==end) {
+      if (Math.floor(i/COLS)===Math.floor(end/COLS)||(i%COLS!==end%COLS&&x<y)) {i+=sx;x+=tx;}
+      else {i+=sy;y+=ty;}
+      if (this.blocked[i]&mask) return false;
     }
     return true;
   }
-  path(from, to) {
-    const start = this.nearest(from.x, from.y),
-      end = this.nearest(to.x, to.y);
-    if (start < 0 || end < 0) return [];
-    const goal = this.free(to.x, to.y) ? { x: to.x, y: to.y } : centerOf(end);
-    if (this.clear(from, goal)) return [goal];
-    const { parent, queue, blocked } = this;
-    parent.fill(-1);
-    queue[0] = start;
-    parent[start] = start;
-    let tail = 1,
-      closest = start,
-      best = Infinity;
-    for (let head = 0; head < tail; head++) {
-      const i = queue[head];
-      if (i === end) {
-        closest = i;
-        break;
-      }
-      const score = ((i % COLS) - (end % COLS)) ** 2 + (Math.floor(i / COLS) - Math.floor(end / COLS)) ** 2;
-      if (score < best) {
-        best = score;
-        closest = i;
-      }
-      for (let dy = -COLS; dy <= COLS; dy += COLS) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const n = i + dx + dy;
-          if (blocked[n] || parent[n] !== -1 || blocked[i + dx] || blocked[i + dy]) continue;
-          parent[n] = i;
-          queue[tail++] = n;
+  flow(end,mask) {
+    const key=end*8+mask;
+    if(this.routes.has(key))return this.routes.get(key);
+    const {cost,blocked}=this;
+    // Bucketed Dijkstra keeps diagonal movement from creating long zigzags.
+    const next=new Int16Array(blocked.length).fill(-1);
+    const buckets=[[end],[],[],[]];
+    cost.fill(1e8);
+    cost[end]=0;
+    next[end]=end;
+    let queued=1,distance=0;
+    while(queued){
+      const bucket=buckets[distance%4];
+      if(!bucket.length){distance++;continue;}
+      const i=bucket.pop();
+      queued--;
+      if(cost[i]!==distance)continue;
+      for(let dy=-COLS;dy<=COLS;dy+=COLS)
+        for(let dx=-1;dx<=1;dx++){
+          const n=i+dx+dy;
+          const alt=distance+(dx&&dy?3:2);
+          if(cost[n]<=alt||(blocked[n]|blocked[i+dx]|blocked[i+dy])&mask)continue;
+          cost[n]=alt;
+          next[n]=i;
+          buckets[alt%4].push(n);
+          queued++;
         }
-      }
     }
-    const points = [];
-    for (let i = closest; i !== start; i = parent[i]) points.push(centerOf(i));
-    if (closest === end) points[0] = goal;
-    const route = [];
-    let last = from;
-    for (let i = points.length - 1; i >= 0;) {
-      while (i > 0 && this.clear(last, points[i - 1])) i--;
-      route.push((last = points[i--]));
+    if(this.routes.size>=84)this.routes.delete(this.routes.keys().next().value);
+    this.routes.set(key,next);
+    return next;
+  }
+  path(from,to,domain='land') {
+    const dest={x:clamp(to.x,24,WIDTH-24),y:clamp(to.y,24,HEIGHT-24)};
+    if(domain==='air')return [dest];
+    const start=this.nearest(from.x,from.y,domain),end=this.nearest(dest.x,dest.y,domain);
+    if(start<0||end<0)return [];
+    const goal=this.free(dest.x,dest.y,domain)?dest:centerOf(end);
+    if(this.clear(from,goal,domain))return [goal];
+    const next=this.flow(end,routeMask[domain]);
+    if(next[start]===-1)return [];
+    const route=[];
+    let last=from,i=start;
+    while(i!==end){
+      const n=next[i];
+      if(!this.clear(last,n===end?goal:centerOf(n),domain)&&i!==start)route.push(last=centerOf(i));
+      i=n;
     }
+    route.push(goal);
     return route;
   }
 }

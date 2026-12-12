@@ -1,799 +1,496 @@
 'use strict';
 
-const structures = ['plant', 'barracks', 'refinery', 'factory', 'tower', 'relay'];
-const troops = ['ranger', 'strider', 'skimmer', 'vanguard', 'harvester', 'wisp'];
-const types = {
-  hq: {
-    name: 'Command HQ',
-    width: 112,
-    hp: 2600,
-    power: 35,
-    cap: 14,
-    role: 'Headquarters',
-    desc: 'Your command center. Provides 4 credits per second. Keep it standing.',
-  },
-  plant: {
-    name: 'Power Plant',
-    width: 80,
-    hp: 650,
-    power: 100,
-    cost: 300,
-    time: 8,
-    role: 'Power',
-    desc: 'Generates 100 power for your base. Low power slows production and disables towers.',
-  },
-  barracks: {
-    name: 'Barracks',
-    width: 86,
-    hp: 760,
-    power: -10,
-    cap: 10,
-    cost: 400,
-    time: 9,
-    role: 'Training',
-    desc: 'Trains Rangers and Striders. Increases unit capacity by 10.',
-  },
-  refinery: {
-    name: 'Refinery',
-    width: 88,
-    hp: 880,
-    power: -25,
-    cost: 800,
-    time: 16,
-    role: 'Economy',
-    desc: 'Processes crystals for credits. Comes with a Harvester and 1 unit slot.',
-    cap: 1,
-  },
-  factory: {
-    name: 'Factory',
-    width: 101,
-    hp: 1040,
-    power: -35,
-    cap: 8,
-    cost: 900,
-    time: 18,
-    role: 'Production',
-    desc: 'Builds vehicles and repair drones. Increases unit capacity by 8.',
-  },
-  tower: {
-    name: 'Pulse Tower',
-    width: 50,
-    hp: 630,
-    power: -20,
-    cost: 500,
-    time: 11,
-    range: 146,
-    damage: 39,
-    delay: 1.12,
-    role: 'Defense',
-    desc: 'Automatically fires energy pulses at nearby enemies. Requires power.',
-  },
-  relay: {
-    name: 'Relay',
-    width: 74,
-    hp: 620,
-    power: -25,
-    cost: 650,
-    time: 13,
-    cap: 8,
-    role: 'Technology',
-    desc: 'Reveals enemy units across the map, unlocks Striders and Wisps, and adds 8 unit slots.',
-  },
-  ranger: {
-    name: 'Ranger',
-    width: 18,
-    hp: 105,
-    speed: 43,
-    range: 76,
-    damage: 13,
-    delay: 0.95,
-    cost: 100,
-    time: 4,
-    source: 'barracks',
-    role: 'Light infantry',
-    desc: 'Inexpensive, quick to train. Strong in groups.',
-  },
-  strider: {
-    name: 'Strider',
-    width: 38,
-    hp: 445,
-    speed: 27,
-    range: 108,
-    damage: 45,
-    delay: 1.55,
-    cost: 550,
-    time: 13,
-    source: 'barracks',
-    tech: true,
-    role: 'Heavy walker',
-    desc: 'Slow armored walker. Deals double damage to structures.',
-  },
-  skimmer: {
-    name: 'Skimmer',
-    width: 33,
-    hp: 170,
-    speed: 73,
-    range: 82,
-    damage: 17,
-    delay: 0.8,
-    cost: 230,
-    time: 6,
-    source: 'factory',
-    role: 'Fast scout',
-    desc: 'Fast reconnaissance craft. Deals double damage to Rangers.',
-  },
-  vanguard: {
-    name: 'Vanguard',
-    width: 39,
-    hp: 360,
-    speed: 36,
-    range: 105,
-    damage: 43,
-    delay: 1.6,
-    cost: 450,
-    time: 10,
-    source: 'factory',
-    role: 'Heavy armor',
-    desc: 'Durable frontline rover with a long-range pulse projector.',
-  },
-  harvester: {
-    name: 'Harvester',
-    width: 42,
-    hp: 320,
-    speed: 35,
-    cost: 500,
-    time: 11,
-    source: 'factory',
-    role: 'Mining vehicle',
-    desc: 'Collects crystals and returns them to your closest Refinery. Carries 240 credits.',
-  },
-  wisp: {
-    name: 'Wisp',
-    width: 30,
-    hp: 150,
-    speed: 51,
-    range: 87,
-    heal: 22,
-    delay: 0.9,
-    cost: 320,
-    time: 8,
-    source: 'factory',
-    tech: true,
-    role: 'Support drone',
-    desc: 'Automatically restores nearby allied units. Order it to follow a damaged ally.',
-  },
-};
-const modes = {
-  relaxed: { label: 'Relaxed', first: 105, period: 85, cadence: 21, reserve: 1, size: 3 },
-  standard: { label: 'Standard', first: 75, period: 61, cadence: 14, reserve: 2, size: 5 },
-  veteran: { label: 'Veteran', first: 55, period: 45, cadence: 9, reserve: 3, size: 7 },
-};
-const MAX_QUEUE = 5,
-  MAX_CAP = 60,
-  BUILD_RADIUS = 188;
-const isBuilding = type => !types[type].speed;
-const isFighter = u => !u.building && u.type !== 'harvester';
-const active = u => u && u.hp > 0 && u.progress >= 1;
-const nearest = (from, objects) => {
-  let result = null,
-    distance = Infinity;
-  for (const obj of objects) {
-    const d = dist(from, obj);
-    if (d < distance) {
-      result = obj;
-      distance = d;
-    }
+const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+const point = p => ({x:p.x,y:p.y});
+const closest = (from,all,accept=()=>true) => {
+  let best=null,score=Infinity;
+  for(const u of all){
+    const d=dist2(from,u);
+    if(d<score && accept(u)){best=u;score=d;}
   }
-  return result;
+  return best;
 };
-function faction(credits) {
-  return {
-    credits,
-    queue: [],
-    lost: 0,
-    kills: 0,
-    mined: 0,
-    count: 0,
-    supply: 0,
-    demand: 0,
-    cap: 0,
-    online: true,
-    ready: {},
+const near=(a,b,n)=>dist2(a,b)<=n*n;
+const FOG=32,FOW_W=WIDTH/FOG,FOW_H=HEIGHT/FOG;
+const fogIndex = p => clamp(Math.floor(p.y/FOG),0,FOW_H-1)*FOW_W+clamp(Math.floor(p.x/FOG),0,FOW_W-1);
+const gameOptions={map:'valley',side:0,difficulty:'standard',mode:'conquest',credits:4200,format:'duel',fog:true,crates:true,superpowers:true,start:'base',mission:null};
+const stateKeys=['options','time','frame','seed','nextId','teams','actors','ore','crates','shots','scans','hazards','result','story','history','nextCrate'];
+
+function newTeam(id,side,alliance,human,home,opts) {
+  const mode=modes[opts.difficulty];
+  return {id,side,alliance,human,home,credits:opts.credits,kills:0,lost:0,mined:0,spent:0,trained:0,captured:0,
+    upgrades:[],count:0,cap:0,supply:0,demand:0,online:true,ready:{},tech:{},signal:0,
+    out:false,blackout:0,alerts:{},powers:{},ai:{attack:mode.first+id*2,plan:6+id,train:7,capture:18,wave:0,roster:0,orders:0,think:0},
   };
 }
-class Match {
-  constructor(difficulty, notify, fx, map = 'valley') {
-    this.map = map;
-    this.difficulty = difficulty;
-    this.notify = notify;
-    this.fx = fx;
-    this.time = 0;
-    this.started = false;
-    this.result = '';
-    this.teams = [faction(2500), faction(2250)];
-    this.actors = [];
-    this.byId = new Map();
-    this.nextId = 1;
-    this.nav = new Navigation(map);
-    this.ai = { wave: 0, attack: modes[difficulty].first, plan: 7, train: 8, roster: 0 };
-    this.alertAt = 0;
-    this.ore = maps[map].deposits.map(([x, y], i) => ({
-      id: -1 - i,
-      x,
-      y,
-      radius: 34,
-      stock: map === 'basin' && i % 2 === 0 ? 5760 : 14400,
-    }));
-    for (const [type, x, y] of [
-      ['hq', 290, 503],
-      ['plant', 180, 459],
-      ['barracks', 386, 432],
-      ['refinery', 196, 566],
-      ['factory', 355, 586],
-      ['tower', 509, 421],
-    ])
-      this.create(0, type, x, y);
-    for (const [type, x, y] of [
-      ['hq', 1225, 488],
-      ['plant', 1342, 518],
-      ['barracks', 1141, 575],
-      ['refinery', 1306, 403],
-      ['factory', 1152, 395],
-      ['tower', 1026, 543],
-    ])
-      this.create(1, type, x, y);
-    this.rebuild();
-    for (const [type, x, y] of [
-      ['vanguard', 457, 536],
-      ['vanguard', 501, 507],
-      ['vanguard', 505, 562],
-      ['ranger', 385, 498],
-      ['ranger', 405, 485],
-      ['ranger', 425, 472],
-      ['ranger', 401, 519],
-      ['skimmer', 562, 460],
-      ['harvester', 150, 627],
-    ])
-      this.create(0, type, x, y);
-    for (const [type, x, y] of [
-      ['vanguard', 1030, 470],
-      ['vanguard', 1074, 454],
-      ['ranger', 1108, 508],
-      ['ranger', 1129, 521],
-      ['ranger', 1092, 534],
-      ['ranger', 1057, 501],
-      ['harvester', 1359, 339],
-    ])
-      this.create(1, type, x, y);
-    this.recount();
+function reveal(field,x,y,radius) {
+  const r=radius/FOG,cx=x/FOG-0.5,cy=y/FOG-0.5;
+  const top=Math.max(0,Math.ceil(cy-r)),bottom=Math.min(FOW_H-1,Math.floor(cy+r));
+  for(let j=top;j<=bottom;j++){
+    const half=Math.sqrt(Math.max(0,r*r-(j-cy)**2));
+    field.fill(1,j*FOW_W+Math.max(0,Math.ceil(cx-half)),j*FOW_W+Math.min(FOW_W,Math.floor(cx+half)+1));
   }
-  create(team, type, x, y, progress = 1) {
-    const spec = types[type],
-      building = isBuilding(type);
-    if (!building && !this.nav.free(x, y)) ({ x, y } = centerOf(this.nav.nearest(x, y)));
-    const u = {
-      id: this.nextId++,
-      type,
-      team,
-      x,
-      y,
-      building,
-      progress,
-      radius: spec.width * (building ? 0.44 : 0.35),
-      hp: spec.hp * (0.25 + 0.75 * progress),
-      dx: team ? -1 : 1,
-      dy: 1,
-      cd: 0,
-      scan: 0,
-      target: 0,
-      order: type === 'harvester' ? 'mine' : 'idle',
-      path: [],
-      moving: false,
-      goal: null,
-      cargo: 0,
-      mine: 0,
-      work: 0,
-      repairing: false,
-    };
+}
+class Match {
+  constructor(options={},emit=()=>{},saved=null){
+    this.emit=emit;
+    this.options={...gameOptions,...(saved?.options||options)};
+    this.mission=missions[this.options.mission];
+    if(this.mission) setupOperation(this.options,this.mission);
+    this.map=this.options.map;
+    this.nav=new Navigation(this.map);
+    this.byId=new Map();
+    this.buckets=new Map();
+    this.actors=[];this.teams=[];this.ore=[];this.shots=[];this.crates=[];this.scans=[];this.hazards=[];
+    this.result=null;this.time=0;this.frame=0;this.nextId=1;this.nextCrate=75;
+    this.history=[];this.story={};this.seed=this.options.seed||5489;
+    if(saved) this.importState(saved);
+    else {
+      seedTheater(this);
+      this.allocateVision();
+      this.rebuild();
+      this.recount();
+      this.updateVision();
+      this.record();
+    }
+  }
+  rand(){
+    this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;
+    return this.seed/4294967296;
+  }
+  allocateVision(){
+    this.vision=this.teams.map(()=>({lit:new Uint8Array(FOW_W*FOW_H),seen:new Uint8Array(FOW_W*FOW_H),detected:new Uint8Array(FOW_W*FOW_H),contacts:{}}));
+  }
+  exportState(){
+    const state=Object.fromEntries(stateKeys.map(k=>[k,this[k]]));
+    state.vision=this.vision.map(v=>({seen:v.seen.join(''),contacts:v.contacts}));
+    return state;
+  }
+  importState(saved){
+    for(const key of stateKeys)this[key]=saved[key];
+    this.byId=new Map(this.actors.map(u=>[u.id,u]));
+    this.allocateVision();
+    saved.vision.forEach((v,i)=>{
+      this.vision[i].seen.set(Array.from(v.seen,Number));
+      this.vision[i].contacts=v.contacts;
+    });
+    this.rebuild();this.recount();this.updateVision();
+  }
+  get(id){return this.byId.get(id);}
+  list(team,type){return this.actors.filter(u=>u.team===team&&(!type||u.type===type)&&u.hp>0);}
+  allied(a,b){return a>=0&&b>=0&&this.teams[a].alliance===this.teams[b].alliance;}
+  hostile(a,b){return a>=0&&b>=0&&a!==b&&this.teams[a].alliance!==this.teams[b].alliance;}
+  label(u){return u.title||displayName(types[u.type],u.side);}
+  active(team,type){return this.list(team,type).filter(active);}
+  nearestEnemy(team,from){return closest(from,this.actors,u=>this.hostile(team,u.team)&&u.type==='hq'&&active(u));}
+  message(team,key,text,u=null,interval=0){
+    const t=this.teams[team];
+    if(t){
+      if(!t.human||t.alerts[key]>this.time)return;
+      t.alerts[key]=this.time+interval;
+    }
+    this.emit({kind:'message',team,key,text,...(u&&point(u))});
+  }
+  effect(kind,a,data={}){
+    this.emit({kind,x:a.x,y:a.y,team:a.team,...data});
+  }
+  updateVision(){
+    const {teams,vision}=this;
+    for (const t of teams) {
+      const v=vision[t.id];
+      v.lit.fill(this.options.fog?0:1);
+      v.detected.fill(0);
+      for(const u of this.actors){
+        if(!active(u)||!this.allied(t.id,u.team))continue;
+        const d=types[u.type];
+        const enabled=u.disabled<=this.time && (u.type!=='relay'||teams[u.team].online);
+        const radius=enabled?(d.sight||(u.building?290:Math.max(248, (d.range||0)+60))):125;
+        reveal(v.lit,u.x,u.y,radius*(teams[u.team].tech.optics?1.25:1));
+        if(enabled&&d.detect)reveal(v.detected,u.x,u.y,d.detect);
+      }
+      for(const s of this.scans)if(this.allied(t.id,s.team)){
+        reveal(v.lit,s.x,s.y,s.radius);
+        reveal(v.detected,s.x,s.y,s.radius);
+      }
+      for(let i=0;i<v.seen.length;i++)v.seen[i]|=v.lit[i];
+      for (const [id,c] of Object.entries(v.contacts)) if(v.lit[fogIndex(c)]&&!this.get(+id))delete v.contacts[id];
+      for(const u of this.actors){
+        if(!u.building||!v.lit[fogIndex(u)])continue;
+        if(this.hostile(t.id,u.team))v.contacts[u.id]={...point(u),team:u.team,type:u.type,side:u.side,id:u.id,width:u.width,progress:1,building:true,radius:u.radius};
+        else delete v.contacts[u.id];
+      }
+    }
+  }
+  visible(u,team=0){
+    if(!u||u.inside||u.hp<=0)return false;
+    if(team<0||this.allied(team,u.team)||u.team<0&&u.building)return true;
+    if(team===0&&this.mission&&u.building&&(this.story.targets.includes(u.id)||this.story.ports?.includes(u.id)))return true;
+    const v=this.vision[team],i=fogIndex(u);
+    return !!v.lit[i]&&(!types[u.type]?.stealth||u.reveal>this.time||!!v.detected[i]);
+  }
+  create(team,type,x,y,progress=1){
+    const t=this.teams[team],d=types[type],side=t?.side||0;
+    const building=!!d.building;
+    const radius=type==='wall'?23:building?d.width*0.41:Math.max(9,d.width*0.30);
+    const max=Math.round(d.hp*(side&&!building?1.15:1));
+    const barrier=!side&&!building?Math.round(max*0.12):0;
+    const rank=!building&&d.damage&&t?.tech.mastery?1:0;
+    const u={id:this.nextId++,team,side,type,x,y,building,radius,width:d.width,progress,
+      max,hp:max*(0.18+0.82*progress),barrier,shield:barrier,rank,kills:0,hitAt:-10,
+      disabled:0,reveal:0,fireAt:0,scanAt:0,domain:unitDomain(type,side),facing:x<WIDTH/2?1:-1,back:false};
+    if(building)u.queue=[];
+    else Object.assign(u,{order:null,orders:[],cargo:0,route:[],moving:false,stance:'guard',stuck:0,work:0});
+    if(d.seats)u.passengers=[];
+    this.byId.set(u.id,u);
     this.actors.push(u);
-    this.byId.set(u.id, u);
     return u;
   }
-  get(id) {
-    return this.byId.get(id);
+  rebuild(){
+    this.nav.rebuild(this.actors.filter(u=>u.building),this.ore);
+    this.indexUnits();
   }
-  list(team, type) {
-    return this.actors.filter(u => u.team === team && (!type || u.type === type) && active(u));
-  }
-  rebuild() {
-    this.nav.rebuild(
-      this.actors.filter(u => u.building),
-      this.ore
-    );
-    this.recount();
-  }
-  recount() {
-    const wasOnline = this.teams[0].online;
-    for (const t of this.teams) {
-      t.count = t.supply = t.demand = t.cap = 0;
-      t.ready = {};
+  indexUnits(){
+    for(const units of this.buckets.values()) units.length=0;
+    for(const u of this.actors){
+      if(u.inside||u.hp<=0)continue;
+      const i=Math.floor(u.x/192)+Math.floor(u.y/192)*32;
+      if(!this.buckets.has(i))this.buckets.set(i,[]);
+      this.buckets.get(i).push(u);
     }
-    for (const u of this.actors) {
-      if (!active(u)) continue;
-      const t = this.teams[u.team],
-        spec = types[u.type];
-      if (!u.building) {
-        t.count++;
-        continue;
+  }
+  nearby(p,r){
+    const result=[];
+    const x0=Math.floor((p.x-r)/192),x1=Math.floor((p.x+r)/192);
+    for(let j=Math.floor((p.y-r)/192);j<=Math.floor((p.y+r)/192);j++)
+      for(let i=x0;i<=x1;i++){
+        const cell=this.buckets.get(j*32+i);
+        if(cell)for(const u of cell) if(near(p,u,r)) result.push(u);
       }
-      t.ready[u.type] = (t.ready[u.type] || 0) + 1;
-      t.cap = Math.min(MAX_CAP, t.cap + (spec.cap || 0));
-      if (spec.power > 0) t.supply += spec.power;
-      else t.demand -= spec.power;
+    return result;
+  }
+  recount(){
+    for(const t of this.teams){
+      t.count=t.cap=t.supply=t.demand=t.queued=0;
+      t.ready={};
     }
-    for (const t of this.teams) t.online = t.supply >= t.demand;
-    if (wasOnline && !this.teams[0].online && !this.result) this.notify('Low power · build a Power Plant', 'warning');
+    for(const u of this.actors){
+      const t=this.teams[u.team];
+      if(!t||u.hp<=0)continue;
+      if(!u.building){t.count++;continue;}
+      t.queued+=u.queue.filter(j=>!types[j.type].research).length;
+      if(!active(u)||u.disabled>this.time)continue;
+      const d=types[u.type];
+      t.ready[u.type]=(t.ready[u.type]||0)+1;
+      t.cap+=d.cap||0;
+      if(d.power>0)t.supply+=d.power;
+      else t.demand-=d.power;
+    }
+    for(const t of this.teams){
+      t.cap=Math.min(MAX_CAP,t.cap);
+      const online=t.demand<=t.supply&&t.blackout<=this.time;
+      if(t.online!==online)this.message(t.id,online?'power':'low',online?'Grid restored':'Power low · build a Power Plant',t.home,5);
+      t.online=online;
+    }
   }
-  visible(u) {
-    if (u.team === 0 || u.building || this.teams[0].ready.relay) return true;
-    return this.actors.some(a => a.team === 0 && active(a) && dist(a, u) < (a.type === 'skimmer' ? 265 : 195));
-  }
-  requirement(team, type) {
-    const t = this.teams[team],
-      spec = types[type];
-    if (spec.source && !t.ready[spec.source]) return 'Requires ' + types[spec.source].name;
-    if (spec.tech && !t.ready.relay) return 'Requires Relay';
-    if (spec.source && t.queue.length >= MAX_QUEUE) return 'Production queue full';
-    if (spec.source && t.count + t.queue.length >= t.cap)
-      return t.cap === MAX_CAP ? 'Unit limit reached' : 'Build Barracks for more unit slots';
-    if (t.credits < spec.cost) return 'Insufficient credits';
+  requirement(team,type,ignoreCost=false){
+    const t=this.teams[team], d=types[type];
+    if(!t||t.out)return 'Command offline';
+    if(!d||!d.cost)return 'Unavailable';
+    if(t.tech[type])return 'Research complete';
+    if(type==='dock'&&!maps[this.map].naval)return 'Requires navigable sea';
+    if(type==='nexus'&&!this.options.superpowers)return 'Strategic powers disabled';
+    if(d.building&&!t.ready.hq&&!t.ready.depot)return 'Requires a headquarters';
+    for(const req of [d.requires,d.source])if(req&&!t.ready[req])return 'Requires '+types[req].name;
+    if(d.unique&&this.actors.some(u=>u.team===team&&u.hp>0&&(u.type===type||u.queue?.some(j=>j.type===type))))
+      return d.research?'Research in progress':'Limit of one';
+    if(!d.research&&!d.building&&t.count+t.queued>=t.cap)return 'Unit capacity reached';
+    if(!ignoreCost&&t.credits<d.cost)return 'Insufficient credits';
     return '';
   }
-  train(team, type, source = null) {
-    const error = this.requirement(team, type);
-    if (error) {
-      if (!team) this.notify(error, 'error');
-      return false;
-    }
-    const t = this.teams[team];
-    t.credits -= types[type].cost;
-    t.queue.push({ type, elapsed: 0, source: source?.type === types[type].source ? source.id : null });
-    this.started = true;
-    return true;
+  spend(team,amount){const t=this.teams[team];t.credits-=amount;t.spent+=amount;}
+  source(team,type,id){
+    const d=types[type],favorite=this.get(id);
+    const producers=this.active(team,d.source).filter(u=>u.disabled<=this.time&&u.queue.length<MAX_QUEUE);
+    return producers.includes(favorite)?favorite:producers.sort((a,b)=>a.queue.length-b.queue.length||Number(!!b.primary)-Number(!!a.primary))[0];
   }
-  cancelJob(team, index) {
-    const t = this.teams[team];
-    const job = t.queue.splice(index, 1)[0];
-    if (job) t.credits += types[job.type].cost;
+  train(team,type,id){
+    const d=types[type];
+    if(!d?.source)return 'Invalid production';
+    const error=this.requirement(team,type);
+    if(error)return error;
+    const source=this.source(team,type,id);
+    if(!source)return 'All production queues full';
+    this.spend(team,d.cost);
+    source.queue.push({type,progress:0});
+    if(!d.research)this.teams[team].queued++;
+    this.message(team,'queue',displayName(d,source.side)+' queued',source,4);
+    return '';
   }
-  findExit(building) {
-    let best,
-      score = Infinity;
-    for (let r = building.radius + 14; r < building.radius + 100; r += 16) {
-      for (let i = 0; i < 16; i++) {
-        const a = (i * Math.PI) / 8;
-        const p = { x: building.x + Math.cos(a) * r, y: building.y + Math.sin(a) * r * 0.78 };
-        if (!this.nav.free(p.x, p.y)) continue;
-        const penalty = this.actors.some(u => !u.building && dist(u, p) < u.radius + 11) ? 100 : 0;
-        const s = penalty + r + (1 - Math.sin(a)) * 12;
-        if (s < score) {
-          best = p;
-          score = s;
-        }
-      }
-      if (score < 100) break;
-    }
-    return best || centerOf(this.nav.nearest(building.x, building.y));
-  }
-  spawn(source, type) {
-    const { x, y } = this.findExit(source);
-    const u = this.create(source.team, type, x, y);
-    if (source.rally && type !== 'harvester') this.command([u], 'move', source.rally);
+  cancel(u,index){
+    const job=u.queue?.[index];
+    if(!job)return 'Job unavailable';
+    this.spend(u.team,-types[job.type].cost);
+    u.queue.splice(index,1);
     this.recount();
-    if (!u.team) {
-      this.fx('ready', u);
-      this.notify(types[type].name + ' ready', 'ready', u);
-    }
+    this.message(u.team,'cancel','Order refunded',u,2);
+    return '';
+  }
+  spawn(source,type){
+    const domain=unitDomain(type,source.side);
+    const p=source.rally||{x:source.x+source.facing*80,y:source.y+78};
+    const angle=Math.atan2(p.y-source.y,p.x-source.x);
+    const r=source.radius+types[type].width*0.4+12;
+    const cell=this.nav.nearest(source.x+Math.cos(angle)*r,source.y+Math.sin(angle)*r,domain,16);
+    if(cell<0)return null;
+    const pos=centerOf(cell),u=this.create(source.team,type,pos.x,pos.y);
+    if(type!=='harvester'&&source.rally)giveOrder(this,[u],'move',source.rally);
     return u;
   }
-  production(team, dt) {
-    const t = this.teams[team];
-    t.credits += dt * 4;
-    for (let i = t.queue.length - 1; i >= 0; i--) {
-      const job = t.queue[i],
-        spec = types[job.type];
-      if (!t.ready[spec.source] || (spec.tech && !t.ready.relay)) {
-        this.cancelJob(team, i);
-        if (!team) this.notify('Facility lost · order refunded', 'error');
-      }
-    }
-    const job = t.queue[0];
-    if (!job || t.count >= t.cap) return;
-    const spec = types[job.type];
-    job.elapsed += dt * (t.online ? 1 : 0.35) * (1 + 0.25 * (t.ready[spec.source] - 1));
-    if (job.elapsed >= spec.time) {
-      t.queue.shift();
-      const factory = this.get(job.source);
-      this.spawn(active(factory) ? factory : this.list(team, spec.source)[0], job.type);
-    }
-  }
-  placement(team, type, p) {
-    const radius = types[type].width * 0.44;
-    if (!this.actors.some(u => u.team === team && u.building && active(u) && dist(p, u) <= BUILD_RADIUS))
-      return 'Build closer to your base';
-    for (let y = p.y - radius * 0.7; y <= p.y + radius * 0.7 + 4; y += 4) {
-      for (let x = p.x - radius; x <= p.x + radius + 4; x += 4) {
-        if (this.nav.terrain[indexAt(x, y)]) return 'Requires clear land';
-      }
-    }
-    for (const obj of [...this.actors, ...this.ore]) {
-      if (obj.hp <= 0 || obj.stock <= 0) continue;
-      if (Math.hypot(p.x - obj.x, (p.y - obj.y) * 1.38) < radius + obj.radius + (obj.building ? 15 : 6))
-        return 'Space occupied';
-    }
-    return this.requirement(team, type);
-  }
-  build(team, type, p) {
-    const error = this.placement(team, type, p);
-    if (error) {
-      if (!team) this.notify(error, 'error');
-      return null;
-    }
-    this.teams[team].credits -= types[type].cost;
-    const u = this.create(team, type, p.x, p.y, 0);
-    this.rebuild();
-    this.started = true;
-    this.fx('build', u);
-    return u;
-  }
-  sell(u) {
-    if (!u.building || u.type === 'hq' || u.team || u.hp <= 0) return;
-    this.started = true;
-    const value = Math.floor(types[u.type].cost * (active(u) ? (0.5 * u.hp) / types[u.type].hp : 1));
-    this.teams[0].credits += value;
-    this.notify((active(u) ? 'Sold' : 'Canceled') + ' · +' + value + ' credits', 'cash');
-    u.hp = 0;
-    this.removeDead();
-  }
-  construction(u, dt) {
-    const spec = types[u.type],
-      t = this.teams[u.team];
-    if (u.progress < 1) {
-      const dp = Math.min(1 - u.progress, (dt / spec.time) * (t.online || u.type === 'plant' ? 1 : 0.35));
-      u.progress += dp;
-      u.hp = Math.min(spec.hp, u.hp + dp * 0.75 * spec.hp);
-      if (u.progress >= 1) {
-        if (spec.hp - u.hp < 0.001) u.hp = spec.hp;
+  production(u,dt){
+    const t=this.teams[u.team],d=types[u.type];
+    const speed=t.online?1:0.36;
+    if(u.progress<1){
+      const v=Math.min(1-u.progress,dt*speed/d.time);
+      u.progress+=v;
+      u.hp=Math.min(u.max,u.hp+u.max*0.82*v);
+      if(u.progress>=1){
         this.recount();
-        if (u.type === 'refinery' && t.count < MAX_CAP) this.spawn(u, 'harvester');
-        if (!u.team) this.notify(spec.name + ' online', 'ready', u);
-        this.fx('ready', u);
-      }
-    } else if (u.repairing) {
-      const restored = Math.min(spec.hp - u.hp, dt * 50, t.credits * 3);
-      u.hp += restored;
-      t.credits -= restored / 3;
-      if (u.hp >= spec.hp) u.repairing = false;
-    }
-  }
-  command(units, order, p = null, focus = null) {
-    const group = units.filter(u => !u.building && active(u));
-    if (!group.length) return;
-    this.started = true;
-    const cols = Math.ceil(Math.sqrt(group.length));
-    const spacing = Math.max(...group.map(u => types[u.type].width)) + 4;
-    // Pair nearby units with nearby formation slots to reduce crossovers.
-    const slots = group.map((_, i) => {
-      const row = Math.floor(i / cols),
-        count = Math.min(cols, group.length - row * cols);
-      return {
-        x: (p?.x || 0) + ((i % cols) - (count - 1) / 2) * spacing,
-        y: (p?.y || 0) + (row - (Math.ceil(group.length / cols) - 1) / 2) * spacing * 0.78,
-      };
-    });
-    if (p) group.sort((a, b) => dist(a, p) - dist(b, p));
-    for (const u of group) {
-      let action = order;
-      if (order === 'mine' && u.type !== 'harvester') continue;
-      if (order === 'heal' && (u.type !== 'wisp' || u === focus)) continue;
-      if (order === 'attack' && !types[u.type].damage) action = u.type === 'wisp' ? 'push' : 'idle';
-      if (order === 'push' && u.type === 'harvester') action = 'idle';
-      u.order = action;
-      u.focus = focus?.id || 0;
-      u.target = 0;
-      u.scan = 0;
-      u.work = 0;
-      u.goal = null;
-      u.routeTo = null;
-      u.path = [];
-      u.mine = action === 'mine' && focus?.stock ? focus.id : 0;
-      if (action === 'move' || action === 'push') {
-        const slot = nearest(u, slots);
-        slots.splice(slots.indexOf(slot), 1);
-        u.goal = this.nav.free(slot.x, slot.y) ? slot : centerOf(this.nav.nearest(slot.x, slot.y));
-      }
-    }
-  }
-  walk(u, to, dt) {
-    if (!u.routeTo || u.routeVersion !== this.nav.version || dist(u.routeTo, to) > 13) {
-      u.path = this.nav.path(u, to);
-      u.routeTo = { x: to.x, y: to.y };
-      u.routeVersion = this.nav.version;
-    }
-    if (!u.path.length) return true;
-    // Units can be displaced by a neighbor at a bottleneck. Leave the corner
-    // as soon as the next segment is clear instead of doubling back to it.
-    if (u.path.length > 1 && dist(u, u.path[0]) < 25 && this.nav.clear(u, u.path[1])) u.path.shift();
-    const p = u.path[0],
-      dx = p.x - u.x,
-      dy = p.y - u.y;
-    const distance = Math.hypot(dx, dy),
-      step = dt * types[u.type].speed;
-    if (distance > 0.1) {
-      u.dx = dx / distance;
-      u.dy = dy / distance;
-      u.moving = true;
-    }
-    if (distance <= step) {
-      u.x = p.x;
-      u.y = p.y;
-      u.path.shift();
-    } else if (u.path.length === 1 && distance < Math.max(3, u.radius * 0.38)) u.path.shift();
-    else {
-      const x = u.x + u.dx * step,
-        y = u.y + u.dy * step;
-      if (this.nav.free(x, y)) {
-        u.x = x;
-        u.y = y;
-      } else u.routeTo = null;
-    }
-    return !u.path.length;
-  }
-  mining(u, dt) {
-    const ref = nearest(u, this.list(u.team, 'refinery'));
-    if (!ref) return;
-    let patch = this.ore.find(o => o.id === u.mine && o.stock > 0);
-    if (!patch) {
-      patch = nearest(
-        ref,
-        this.ore.filter(o => o.stock > 0)
-      );
-      u.mine = patch?.id || 0;
-    }
-    const to = u.cargo ? ref : patch;
-    if (!to) return;
-    if (dist(u, to) > to.radius + 17) {
-      if (this.walk(u, to, dt) && dist(u, to) > to.radius + 17) {
-        u.routeTo = null;
-        u.work = 0;
+        if(u.type==='refinery')this.spawn(u,'harvester');
+        this.message(u.team,'built',d.name+' complete',u,0.45);
+        this.effect('built',u);
       }
       return;
     }
-    u.dx = to.x - u.x;
-    u.dy = to.y - u.y;
-    u.routeTo = null;
-    u.path = [];
-    u.work += dt;
-    if (u.cargo && u.work >= 0.85) {
-      const t = this.teams[u.team];
-      t.credits += u.cargo;
-      t.mined += u.cargo;
-      this.fx('income', ref, null, u.cargo);
-      u.cargo = 0;
-      u.work = 0;
-    } else if (!u.cargo && u.work >= 5) {
-      u.cargo = Math.min(240, patch.stock);
-      patch.stock -= u.cargo;
-      u.work = 0;
-      if (!patch.stock) {
-        this.rebuild();
-        if (!u.team) this.notify('Crystal field depleted', 'error');
+    if(u.disabled>this.time)return;
+    if(u.repair){
+      const hp=Math.min(u.max-u.hp,dt*55,t.credits/0.34);
+      if(hp>0){u.hp+=hp;this.spend(u.team,hp*0.34);}
+      if(u.hp>=u.max)u.repair=false;
+    }
+    const job=u.queue[0];
+    if(!job||u.paused)return;
+    const spec=types[job.type];
+    job.progress+=dt*speed/spec.time;
+    if(job.progress<1)return;
+    if(spec.research){
+      t.tech[job.type]=true;
+      t.upgrades.push(job.type);
+      this.message(u.team,'research',spec.name+' online',u);
+    }else{
+      const unit=this.spawn(u,job.type);
+      if(!unit)return;
+      this.message(u.team,'newunit',this.label(unit)+' ready',unit,1.5);
+      t.trained++;t.queued--;t.count++;
+    }
+    u.queue.shift();
+  }
+  placement(team,type,p,deploy=null){
+    const d=types[type];
+    if(!d?.building)return 'Invalid site';
+    const dock=type==='dock',radius=type==='wall'?23:d.width*0.41;
+    if(!deploy&&!this.actors.some(u=>u.team===team&&u.building&&active(u)&&!types[u.type].defense&&u.type!=='pump'&&u.type!=='uplink'&&near(p,u,dock?565:BUILD_RADIUS)))return 'Outside construction range';
+    if(!deploy&&this.options.fog&&!dock&&!this.vision[team]?.lit[fogIndex(p)])return 'Scout this area first';
+    if(dock&&(this.nav.terrain[indexAt(p.x,p.y)]!==2||this.nav.nearest(p.x,p.y,'land',10)<0))return 'Place in shallow coastal water';
+    if(!dock){
+      for(let n=-1;n<8;n++){
+        const x=p.x+(n<0?0:Math.cos(n*Math.PI/4)*radius),y=p.y+(n<0?0:Math.sin(n*Math.PI/4)*radius*0.66);
+        if(this.nav.terrain[indexAt(x,y)])return 'Requires clear land';
       }
     }
+    if(p.x<radius||p.y<radius||p.x>WIDTH-radius||p.y>HEIGHT-radius)return 'Outside battlefield';
+    for(const obj of [...this.actors,...this.ore]){
+      if(obj===deploy||obj.inside||obj.domain==='air'||obj.hp<=0||obj.stock<=0||obj.type==='bridge')continue;
+      const gap=type==='wall'&&obj.type==='wall'?0:7;
+      if(Math.hypot(obj.x-p.x,(obj.y-p.y)*1.24)<radius+obj.radius+gap)return 'Site occupied';
+    }
+    return '';
   }
-  validTarget(u, v) {
-    if (!v || v.hp <= 0 || v === u) return false;
-    if (u.type === 'wisp') return v.team === u.team && !v.building && v.hp < types[v.type].hp;
-    return v.team !== u.team;
+  build(team,type,p){
+    if(!structures.includes(type))return 'Invalid structure';
+    const error=this.requirement(team,type)||this.placement(team,type,p);
+    if(error)return error;
+    this.spend(team,types[type].cost);
+    const u=this.create(team,type,p.x,p.y,0);
+    this.rebuild();
+    this.message(team,'building',types[type].name+' started',u,2.5);
+    return '';
   }
-  scan(u) {
-    const spec = types[u.type];
-    const extra = u.order === 'push' ? 48 : 0;
-    let target = null,
-      score = Infinity;
-    for (const v of this.actors) {
-      if (!this.validTarget(u, v)) continue;
-      const d = dist(u, v) - v.radius;
-      if (d > spec.range + extra) continue;
-      const s = d + (v.building && v.type !== 'tower' ? 60 : 0);
-      if (s < score) {
-        target = v;
-        score = s;
+  sell(u){
+    const d=types[u.type];
+    if(!u.building||!d.cost||u.protected)return 'Cannot sell this structure';
+    const refund=Math.floor(d.cost*(u.progress<1?1:0.55)+u.queue.reduce((n,j)=>n+types[j.type].cost,0));
+    this.spend(u.team,-refund);
+    this.message(u.team,'sold','Reclaimed +'+refund,u);
+    u.sold=true;u.hp=0;
+    this.cleanUp();
+    return '';
+  }
+
+  powerOnline(t,key){
+    const p=powers[key];
+    return !!t.online&&!!(t.ready[p.source]||(key==='scan'&&t.ready.uplink));
+  }
+  charge(t,dt){
+    if(t.out)return;
+    t.credits+=dt*(6*(t.ready.hq||0)+12*(t.ready.pump||0))*(t.human?1:modes[this.options.difficulty].income);
+    if(this.options.mode==='control')t.signal+=(t.ready.uplink||0)*dt;
+    for(const [key,p] of Object.entries(powers)){
+      if(!this.powerOnline(t,key))continue;
+      const charge=t.powers[key]??(key==='scan'?p.cooldown:0);
+      t.powers[key]=Math.min(p.cooldown,charge+dt);
+      if(key==='strike'&&charge<p.cooldown&&t.powers[key]>=p.cooldown)this.message(t.id,'charged',displayName(p,t.side)+' ready',t.home);
+    }
+  }
+  cast(team,key,pos){
+    const t=this.teams[team],p=powers[key];
+    if(!p||!this.powerOnline(t,key)||t.powers[key]==null||t.powers[key]<p.cooldown)return 'Power unavailable';
+    if(key!=='scan'&&!this.vision[team].lit[fogIndex(pos)]&&!(key==='strike'&&this.story.kind==='collapse'&&near(pos,this.story.vent,180)))return 'Reveal the target first';
+    const a={...point(pos),team,radius:p.radius};
+    let voice=key;
+    if(key==='scan'){
+      this.scans.push({...a,until:this.time+16});
+      this.updateVision();
+    }else if(key==='drop'){
+      if(t.count+t.queued+4>t.cap)return 'Requires four free slots';
+      if(!this.nav.free(pos.x,pos.y))return 'Needs a clear landing site';
+      for(let i=0;i<4;i++){
+        const q=centerOf(this.nav.nearest(pos.x+(i%2?27:-27),pos.y+(i>1?27:-27)));
+        const u=this.create(team,'ranger',q.x,q.y);
+        u.landing=this.time+1.1+0.14*i;
+        u.disabled=u.landing;
       }
+      this.recount();
+      voice='reinforce';
+    }else if(key==='field'){
+      for(const u of this.nearby(pos,p.radius))if(this.allied(team,u.team)&&!u.building)u[t.side?'overdrive':'aegis']=this.time+18;
+      voice=t.side?'rage':'shield';
+    }else{
+      voice=t.side?'sun':'ion';
+      this.hazards.push({...a,side:t.side,until:this.time+4.25});
+      for(const other of this.teams)if(this.hostile(team,other.id))this.message(other.id,'incoming','Incoming energy surge',pos);
     }
-    return target;
+    t.powers[key]=0;
+    this.message(team,voice,displayName(p,t.side)+' deployed',pos);
+    this.effect(key,a,{radius:p.radius,side:t.side});
+    return '';
   }
-  fire(u, v) {
-    const spec = types[u.type];
-    u.cd = spec.delay;
-    u.dx = v.x - u.x;
-    u.dy = v.y - u.y;
-    if (spec.heal) {
-      v.hp = Math.min(v.hp + spec.heal, types[v.type].hp);
-      this.fx('heal', u, v);
-      return;
+  command(team,cmd){
+    const t=this.teams[team];
+    if(!t||t.out||this.result||!cmd||typeof cmd!=='object')return 'Command unavailable';
+    const {act,type,id,action,shift}=cmd;
+    const pos=Number.isFinite(cmd.x)&&Number.isFinite(cmd.y)?{x:clamp(cmd.x,16,WIDTH-16),y:clamp(cmd.y,16,HEIGHT-16)}:null;
+    const u=this.get(id);
+    if(act==='train'){
+      if(!troops.includes(type)&&!techs.includes(type))return 'Unknown unit';
+      let error='';
+      for(let i=0;i<(shift?5:1);i++){
+        error=this.train(team,type,id);
+        if(error)break;
+      }
+      return error;
     }
-    const bonus = (u.type === 'strider' && v.building) || (u.type === 'skimmer' && v.type === 'ranger');
-    v.hp -= spec.damage * (bonus ? 2 : 1);
-    this.fx('pulse', u, v);
-    if (!v.team && v.building && this.time >= this.alertAt) {
-      this.notify('Base under attack', 'warning', v);
-      this.alertAt = this.time + 10;
+    if(act==='build'&&pos){
+      if(type==='wall'&&Number.isFinite(cmd.ex)&&Number.isFinite(cmd.ey)){
+        const end={x:clamp(cmd.ex,16,WIDTH-16),y:clamp(cmd.ey,16,HEIGHT-16)};
+        let error='';
+        for(const p of wallPoints(pos,end))error=this.build(team,type,p)||error;
+        return error;
+      }
+      return this.build(team,type,pos);
     }
-    if (v.team && v.building && this.difficulty !== 'relaxed' && this.time >= (this.ai.respond || 0)) {
-      const guards = this.list(1).filter(a => isFighter(a) && a.order === 'idle' && dist(a, v) < 240);
-      this.command(guards.slice(0, modes[this.difficulty].reserve), 'push', u);
-      this.ai.respond = this.time + 8;
+    if(act==='power'&&pos&&Object.hasOwn(powers,type))return this.cast(team,type,pos);
+    if(act==='ping'&&pos){
+      this.effect('ping',{team,...pos});
+      return '';
     }
-    if (v.hp <= 0) {
-      this.teams[v.team].lost++;
-      this.teams[u.team].kills++;
-      this.fx('burst', v);
-      if (v.type === 'hq') this.result = v.team ? 'victory' : 'defeat';
+    if(act==='convoy'&&this.story.kind==='convoy'&&team===0){
+      this.story.hold=!this.story.hold;
+      return '';
     }
+    if(act==='order'&&Array.isArray(cmd.ids)){
+      const units=[...new Set(cmd.ids.slice(0,MAX_CAP+12))].map(i=>this.get(i)).filter(a=>a?.team===team&&active(a)&&!a.scripted);
+      if(!units.length)return 'Select a unit';
+      const target=cmd.target<0?this.ore.find(o=>o.id===cmd.target):this.get(cmd.target);
+      if(target?.type&&!this.visible(target,team))return 'Target not visible';
+      return giveOrder(this,units,action,pos,target,!!shift);
+    }
+    if(u?.team!==team||u.hp<=0||!u.building)return 'Invalid selection';
+    switch(act){
+      case 'cancel':return Number.isInteger(cmd.index)&&cmd.index>=0?this.cancel(u,cmd.index):'Invalid order';
+      case 'sell':return this.sell(u);
+      case 'repair':
+        if(!active(u))return 'Construction in progress';
+        u.repair=!u.repair;
+        if(u.repair)this.message(team,'repair','Automatic repairs enabled',u);
+        return '';
+      case 'pause':u.paused=!u.paused;return '';
+      case 'primary':
+        for(const b of this.list(team,u.type))b.primary=b===u;
+        return '';
+    }
+    return 'Invalid order';
   }
-  updateUnit(u, dt) {
-    const spec = types[u.type];
-    u.moving = false;
-    u.cd = Math.max(0, u.cd - dt);
-    u.scan -= dt;
-    if (u.order === 'mine') {
-      this.mining(u, dt);
-      return;
-    }
-    if (u.order === 'move') {
-      if (this.walk(u, u.goal, dt)) {
-        u.order = 'idle';
-        u.goal = null;
-      }
-      return;
-    }
-    let target = null;
-    if (u.order === 'attack' || u.order === 'heal') {
-      target = this.get(u.focus);
-      if (!target || target.hp <= 0) {
-        u.order = 'idle';
-        u.focus = 0;
-        u.routeTo = null;
-        u.path = [];
-        target = null;
-      }
-    }
-    if (!target && spec.range) {
-      target = this.get(u.target);
-      if (!this.validTarget(u, target) || dist(u, target) > spec.range + target.radius + (u.order === 'push' ? 60 : 0))
-        target = null;
-      if (u.scan <= 0) {
-        target = this.scan(u);
-        u.scan = 0.24;
-      }
-    }
-    u.target = target?.id || 0;
-    if (target) {
-      if (dist(u, target) <= spec.range + target.radius) {
-        if (!u.cd && this.validTarget(u, target)) this.fire(u, target);
-      } else if (!u.building && u.order !== 'hold') this.walk(u, target, dt);
-      return;
-    }
-    if (u.order === 'push' && u.goal && this.walk(u, u.goal, dt)) {
-      u.order = 'idle';
-      u.goal = null;
-    }
-  }
-  separate(dt) {
-    const moving = this.actors.filter(u => !u.building);
-    for (let i = 0; i < moving.length; i++) {
-      const a = moving[i];
-      for (let j = i + 1; j < moving.length; j++) {
-        const b = moving[j],
-          min = (a.radius + b.radius) * (a.moving && b.moving ? 0.82 : 1.09);
-        let dx = a.x - b.x,
-          dy = a.y - b.y;
-        if (Math.abs(dx) > min || Math.abs(dy) > min) continue;
-        if (!dx && !dy) dx = 0.1;
-        const d = Math.hypot(dx, dy);
-        if (d >= min) continue;
-        const push = (Math.min(0.45, dt * 5) * (min - d)) / d;
-        dx *= push;
-        dy *= push;
-        if (this.nav.free(a.x + dx, a.y + dy)) {
-          a.x += dx;
-          a.y += dy;
+  cleanUp(){
+    let dirty=false;
+    for(const u of this.actors){
+      if(u.hp>0)continue;
+      if(u.building)dirty=true;
+      if(u.passengers?.length)unload(this,u,true);
+      if(!u.sold&&!u.removed){
+        const t=this.teams[u.team];
+        if(t){
+          t.lost++;
+          if(u.building&&u.type!=='wall')this.message(u.team,'destroy',this.label(u)+' lost',u,2);
+          else this.message(u.team,'lost','Unit lost',u,12);
         }
-        if (this.nav.free(b.x - dx, b.y - dy)) {
-          b.x -= dx;
-          b.y -= dy;
-        }
+        this.effect('explode',u,{size:u.width,side:u.side,domain:u.domain});
       }
-    }
-  }
-  removeDead() {
-    let rebuild = false;
-    this.actors = this.actors.filter(u => {
-      if (u.hp > 0) return true;
-      if (u.building) rebuild = true;
       this.byId.delete(u.id);
-      return false;
-    });
-    if (rebuild) this.rebuild();
-    else this.recount();
+    }
+    this.actors=this.actors.filter(u=>u.hp>0);
+    if(dirty)this.rebuild();
+    this.recount();
   }
-  computer() {
-    const ai = this.ai,
-      mode = modes[this.difficulty],
-      t = this.teams[1];
-    if (this.time >= ai.plan) {
-      ai.plan = this.time + 6;
-      const wants = [
-        ['plant', 1342, 518],
-        ['refinery', 1306, 403],
-        ['barracks', 1141, 575],
-        ['factory', 1152, 395],
-        ['tower', 1026, 543],
-        ['relay', 1232, 344],
-      ];
-      if (this.time > 180 && this.difficulty !== 'relaxed') wants.push(['tower', 1066, 350]);
-      const site = wants.find(
-        ([type, x, y]) => !this.actors.some(u => u.team === 1 && u.type === type && dist(u, { x, y }) < 60)
-      );
-      if (site && (!t.online || site[0] !== 'relay' || this.time >= 50)) {
-        const [type, x, y] = site;
-        this.build(1, type, { x, y });
-      }
-      if (!this.list(1, 'harvester').length && !t.queue.some(q => q.type === 'harvester') && t.ready.refinery)
-        this.train(1, 'harvester');
-      if (t.credits > 600 && this.difficulty !== 'relaxed') {
-        const injured = this.list(1).find(u => u.building && u.hp < types[u.type].hp * 0.65);
-        if (injured) injured.repairing = true;
-      }
+  record(){
+    this.history.push(this.teams.map(t=>[t.count,t.mined,t.kills]));
+    if(this.history.length>480)this.history.splice(1,1);
+  }
+  finish(alliance,reason){
+    if(this.result)return;
+    this.record();
+    this.result={alliance,reason,time:this.time,bonus:this.mission&&alliance===0?operationBonus(this):false};
+    this.emit({kind:'end',...this.result});
+  }
+  tick(){
+    if(this.result)return;
+    const dt=STEP;
+    this.time=++this.frame*dt;
+    if(this.frame%4===1){
+      this.scans=this.scans.filter(s=>s.until>this.time);
+      this.recount();this.updateVision();
     }
-    if (this.time >= ai.train) {
-      const roster = ['ranger', 'skimmer', 'vanguard', 'ranger', 'vanguard', 'strider', 'wisp', 'ranger', 'vanguard'];
-      const next = roster[ai.roster % roster.length];
-      const order = types[next].tech && !t.ready.relay ? 'vanguard' : next;
-      if (this.train(1, order) || (!t.ready[types[order].source] && this.train(1, 'ranger'))) {
-        ai.roster++;
-        ai.train = this.time + mode.cadence;
-      } else ai.train = this.time + 3;
+    for(const t of this.teams){
+      this.charge(t,dt);
+      if(!t.human&&!t.out&&this.time>=t.ai.think)think(this,t);
     }
-    if (this.time >= ai.attack) {
-      const army = this.list(1).filter(u => isFighter(u) && u.order === 'idle');
-      const group = army.slice(0, Math.max(0, Math.min(army.length - mode.reserve, mode.size + ai.wave)));
-      if (group.length && group.some(u => types[u.type].damage)) {
-        const hq = this.list(0, 'hq')[0];
-        this.command(group, 'push', hq);
-        ai.attack = this.time + mode.period;
-        ai.wave++;
-        this.notify('Enemy squad approaching', 'warning');
-      } else ai.attack = this.time + 8;
+    this.indexUnits();
+    for(const u of this.actors){
+      if(u.hp<=0||u.inside||u.broken)continue;
+      if(u.building&&u.team>=0)this.production(u,dt);
+      if(active(u))operate(this,u,dt);
+    }
+    updateShots(this,dt);
+    if(this.frame%2===0)separate(this,dt*2);
+    if(this.actors.some(u=>u.hp<=0))this.cleanUp();
+    if(this.frame%10===0){
+      if(this.options.crates)collectCrates(this);
+      tickObjective(this);
+      if(this.frame%200===0)this.record();
     }
   }
-  tick(dt) {
-    if (!this.started || this.result) return;
-    this.time += dt;
-    this.computer();
-    this.production(0, dt);
-    this.production(1, dt);
-    for (const u of this.actors) {
-      if (u.hp <= 0) continue;
-      if (u.building) {
-        this.construction(u, dt);
-        if (!active(u) || u.type !== 'tower' || !this.teams[u.team].online) continue;
-      }
-      this.updateUnit(u, dt);
-      if (this.result) break;
-    }
-    if (this.actors.some(u => u.hp <= 0)) this.removeDead();
-    this.separate(dt);
-  }
+}
+function wallPoints(a,b){
+  const n=Math.min(12,Math.floor(dist(a,b)/49));
+  const angle=Math.atan2(b.y-a.y,b.x-a.x);
+  return Array.from({length:n+1},(_,i)=>({x:a.x+Math.cos(angle)*i*49,y:a.y+Math.sin(angle)*i*49}));
 }
