@@ -2,14 +2,13 @@
 
 // Fan centers travel through the hull's projection so the blades remain seated
 // in the ducts at every heading. Only the blades and lift wash animate per frame.
-const rotorcraft = u =>
-  settings.quality === 'high' && (u.type === 'dropship' || u.type === 'wisp' || u.type === 'mirage');
+const rotorcraft = u => settings.quality === 'high' && ['dropship', 'wisp', 'mirage', 'kite'].includes(u.type);
 const rotorMeshes = new Map();
 
-function rotorModel(type, side) {
-  const key = type + side;
+function rotorModel(type, side, pose = '') {
+  const key = type + side + pose;
   if (rotorMeshes.has(key)) return rotorMeshes.get(key);
-  const { parts, pod, deck, turn } = modelParts();
+  const { parts, pod, deck, turn, strut } = modelParts();
   const vents = [],
     tails = [];
   const { skin: shell, paint, trim, glow, glass, metal: steel, brass } = hullFinishes[side];
@@ -50,7 +49,56 @@ function rotorModel(type, side) {
     }
   };
 
-  if (type === 'dropship') {
+  if (type === 'kite') {
+    // The solar film folds down each side of the keel during flight. Each
+    // wing has three mirror facets on the same moving spar.
+    const spread = pose / 4,
+      gold = 0xffc144,
+      copper = 0x9f5820;
+    const body = [
+      [-32, 0],
+      [-5, -11],
+      [17, -8],
+      [40, 0],
+      [17, 8],
+      [-5, 11],
+    ];
+    deck(-10, 0, trim, body, shell);
+    deck(0, 6, brass, body, paint, 0.76);
+    for (const s of [-1, 1]) {
+      const tip = [-31 + spread * 21, s * (31 + spread * 24), 19 - spread * 5],
+        elbow = [12 + 5 * spread, s * (22 + spread * 16), 4],
+        back = [-18, s * (21 + 12 * spread), 4],
+        root = [14, 6 * s, 5],
+        heel = [-19, 5 * s, 2];
+      const edge = [root, elbow, tip, back, heel];
+      const ridge = [-4, s * (18 + spread * 7), 11];
+      for (const [i, foil] of [shell, gold, paint, 0xffda76, gold].entries()) {
+        const a = edge[i],
+          b = edge[(i + 1) % edge.length];
+        parts.push([foil, a, b, ridge]);
+        strut(a, b, 1.8, 1.8, trim, i === 1 ? paint : brass);
+        strut(a, ridge, 0.85, 0.85, copper, brass);
+      }
+      strut([17, 6 * s, 3], [10, s * (20 + 13 * spread), 6], 3.5, 2.5, trim, paint);
+      strut([-10, 5 * s, 0], [-30, 6 * s, -2], 5, 3.2, trim, shell);
+      strut([-24, 4 * s, 1], [-52, 19 * s, 8], 4, 0.4, brass, paint);
+      strut([-25, 3 * s, 4], [-44, 12 * s, 8], 1.7, 0.5, brass, shell);
+      tails.push([-32, 6 * s, -3]);
+    }
+    strut([12, 0, 6], [37, 0, 2], 4, 0.6, glass, glow);
+    strut([36, 0, 1], [46, 0, -2], 2.6, 0.1, copper, gold);
+    turn(0, 0, 5, 'z', [
+      [0, 10],
+      [4, 10, trim],
+      [6, 9, brass],
+      [6, 7, shell],
+      [4, 6, copper],
+      [4, 5, trim],
+      [9, 5, glass],
+      [12, 0, glow],
+    ]);
+  } else if (type === 'dropship') {
     // Stepped flight deck, cargo doors, tailplane and widely separated fans.
     const outline = [
       [-35, -8],
@@ -310,7 +358,8 @@ function prepareRotorcraft(u, dt) {
   const delta = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw));
   f.yaw += clamp(delta, -dt * 5.2, dt * 5.2);
   if (settings.motion) f.spin += dt * (u.moving ? 16 : 11);
-  f.frame = vehicleFrame(u, f.yaw);
+  const pose = u.type === 'kite' ? hingePose(f, !u.moving, dt) : '';
+  f.frame = vehicleFrame(u, f.yaw, 0, pose);
   f.size = u.width * (u.type === 'wisp' ? 1.31 : 1.22);
   flying.set(u, f);
 }
@@ -320,7 +369,7 @@ function drawRotorcraft(ctx, u, t, scale) {
     { tile, tails } = frame;
   const color = pulseColors[u.side],
     mirage = u.type === 'mirage';
-  const count = mirage ? 3 : 2,
+  const count = u.type === 'kite' ? 0 : mirage ? 3 : 2,
     r = ((u.type === 'wisp' ? 18 : mirage ? 12.7 : u.side ? 14 : 13.5) * w) / 120;
   const fan = r * 0.68;
   ctx.translate(u.x, u.y - heightOf(u, t) - 10);
@@ -350,6 +399,10 @@ function drawRotorcraft(ctx, u, t, scale) {
     }
   }
   ctx.drawImage(scaled(tile, w * scale), -w / 2, -w / 2, w, w);
+  if (u.type === 'kite' && u.linked) {
+    const pulse = settings.motion ? Math.sin(t * 4 + u.id) : 0;
+    light(ctx, 0, -w * 0.09, w * (0.23 + 0.035 * pulse), '#ffbb38', 0.87);
+  }
   if (mirage) light(ctx, 0, -w * 0.055, w * 0.21, color, 0.67 + Math.sin(t * 3) * 0.19);
   if (w * scale < 24) return;
   for (let i = 0; i < count; i++) {
