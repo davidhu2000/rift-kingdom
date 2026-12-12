@@ -133,9 +133,15 @@ const assetFiles = {
   industry:'assets/infrastructure.png',blue:'assets/vanguard.png',red:'assets/furnace.png',
 };
 const pictures={};
-function sprite(image,[x,y,w,h]){
-  const frame=surface(w,h);
-  frame.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h);
+function sprite(image,[x,y,w,h,outline]){
+  const frame=surface(w,h),ctx=frame.getContext('2d');
+  // Some diagonal silhouettes share a rectangular crop with their neighbors.
+  if(outline){
+    ctx.beginPath();
+    for(const [a,b] of outline)ctx.lineTo(a-x,b-y);
+    ctx.closePath();ctx.clip();
+  }
+  ctx.drawImage(image,x,y,w,h,0,0,w,h);
   return frame;
 }
 function atlas(side,image,names,crops){
@@ -183,10 +189,13 @@ async function loadArt(){
     art[side].bridge=art[side].wall;
     atlas(side,side?pictures.red:pictures.blue,['engineer','spy','siege','carrier','fighter','bomber','dropship','titan','cutter','cruiser','sub','builder'],side?[
       [19,6,299,331],[401,32,310,306],[723,10,362,332],[1090,9,358,307],[10,349,339,336],[357,386,385,256],[740,354,354,297],[1099,339,335,348],
-      [3,706,359,333],[362,686,365,362],[725,721,366,303],[1091,699,356,340],
+      [3,706,357,333],[361,686,368,360,[[361,686],[729,686],[729,916],[696,1046],[361,1046]]],[720,721,372,303,[[746,721],[1092,721],[1092,889],[1066,1024],[720,1024],[720,894]]],[1090,699,357,340],
     ]:[
       [5,12,314,345],[352,27,355,329],[727,1,331,350],[1066,3,382,344],[5,370,357,302],[364,403,364,243],[728,377,374,292],[1108,354,322,342],
-      [3,710,357,332],[326,672,409,396],[695,716,382,337],[1047,700,394,363],
+      [3,710,362,332,[[3,710],[365,710],[365,910],[265,1042],[3,1042]]],
+      [320,666,426,401,[[368,666],[746,666],[746,864],[660,1006],[660,1067],[320,1067],[320,956],[368,905]]],
+      [690,716,395,337,[[750,716],[1085,716],[1085,845],[1040,907],[1040,1053],[690,1053],[690,925],[750,852]]],
+      [1043,698,398,365,[[1092,698],[1441,698],[1441,1063],[1043,1063],[1043,887],[1092,816]]],
     ]);
   }
   atlas(0,pictures.props,['oak','fir','bush','rock','palm','cactus','icepine','ash','cabin','shed','tent','truck','lamp','tanks','boxes','blocks'],[
