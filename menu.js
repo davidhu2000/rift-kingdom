@@ -99,7 +99,7 @@ function homeMenu() {
         go(id, '<span>' + title + '</span><i>' + glyph('chevron') + '</i>', '', i === 0 ? 'focused' : '')
       )
       .join('')}</nav>
-    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V0.2.2</div>
+    <footer><div class="build-stamp"><img src="assets/mark.svg" alt="">RIFTLINE <span>/</span> V0.3.0</div>
       <div class="utilities">${tool('sound', 'Toggle sound', settings.sound ? 'sound' : 'mute')}${tool('fullscreen', 'Fullscreen', document.fullscreenElement ? 'window' : 'fullscreen')}</div>
     </footer></div>`;
 }
@@ -235,7 +235,7 @@ function setupScreen(online = false) {
   if (!Object.hasOwn(formats, o.format)) o.format = Object.keys(formats)[0];
   const selected = online ? (net.mySide ?? o.side) : o.side,
     arena = arenaFor(o);
-  return `${heading(online ? 'Host match' : 'Skirmish', online ? networkLabel : 'Custom battle')}
+  return `${heading(online ? 'Host match' : 'Skirmish', online ? net.label : 'Custom battle')}
     <div class="shell-content setup">
       <section class="map-select">
         <div class="cap"><b>Battlefield</b><div class="map-tools"><small>${arena.weather} ${arena.naval ? ' &nbsp; / &nbsp; Naval' : ''}</small>${go('workshop', 'Edit map', 'editor')}</div></div>
@@ -616,7 +616,7 @@ function menuBack() {
   else if (screenPage === 'workshop') workshop.leave();
   else if (screenPage === 'pause') resumeGame();
   else if (screenPage === 'confirm') menuAction(dialogPrevious);
-  else if (screenPage === 'lobby') net.leave();
+  else if (screenPage === 'lobby' || screenPage === 'connecting') net.leave();
   else if (screenPage === 'host') renderScreen('multiplayer');
   else if (screenPage === 'main') return;
   else if (screenPage === 'debrief') mainMenu();
@@ -643,7 +643,10 @@ function selectOption(key, value) {
     }
     return;
   }
-  if (key === 'manual') manualTab = value;
+  if (key === 'network') {
+    remember('nickname', net.name);
+    net.quality = value;
+  } else if (key === 'manual') manualTab = value;
   else if (key === 'bookside') bookSide = +value;
   else if (key === 'archive') archiveTab = value;
   else if (key === 'difficulty' && screenPage === 'campaign') {

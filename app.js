@@ -410,7 +410,7 @@ async function boot() {
     applySettings();
     audio.mix();
     renderScreen('main');
-    if (location.hash.startsWith('#join=')) renderScreen('multiplayer');
+    if (/^#(join|local)=/.test(location.hash)) renderScreen('multiplayer');
     $('boot').hidden = true;
     requestAnimationFrame(frame);
   } catch (err) {
