@@ -243,6 +243,7 @@
   .archive>.cap small{text-align:right}
 }
 @media(max-height:780px){
+  .preferences{row-gap:2.4vh}.preferences section{gap:clamp(8px,1.55vh,12px)}.preferences .cap:not(:first-child){margin-top:5px}.prefs-footer{padding-top:1.8vh}
   #shell{--bar:62px}.shell-content{padding:20px 0 26px}.operation{max-width:159vh}.campaign-list,.brief,.parameters,.map-select{gap:14px}
   .setup{max-width:173vh}.map-tile{aspect-ratio:1.58}.map-tiles{gap:7px}.faction-picks canvas{max-width:90px}
   .map-select .cap,.parameters .cap{padding-bottom:7px}

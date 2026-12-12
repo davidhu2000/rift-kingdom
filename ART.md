@@ -35,7 +35,7 @@ CRUCIAL layout: 80 percent mostly flat unoccupied terrain, with TWO HUGE mostly 
 
 ## Typography and sound
 
-Barlow, Barlow Condensed and Chakra Petch are bundled locally via Fontsource. See the corresponding OFL licenses in [assets/fonts](assets/fonts/). The emblem and interface icons are drawn in SVG. Sounds are synthesized in the browser using Web Audio.
+Barlow, Barlow Condensed and Chakra Petch are bundled locally via Fontsource. See the corresponding OFL licenses in [assets/fonts](assets/fonts/). The emblem and interface icons are drawn in SVG. The original score, positional effects and environmental sound are synthesized in the browser using Web Audio. The models in [flight.js](flight.js) and [fleet.js](fleet.js) are built from original geometry. The maps and unit portraits use the art sheets below.
 
 ## Radio performances
 

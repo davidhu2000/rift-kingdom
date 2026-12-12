@@ -1,7 +1,7 @@
 'use strict';
 
 const defaultSettings={
-  sound:true,music:45,effects:70,voices:82,subtitles:true,weather:true,motion:true,cinematics:true,quality:'high',bars:'adaptive',
+  sound:true,music:45,effects:70,voices:82,ambience:54,subtitles:true,weather:true,motion:true,cinematics:true,quality:'high',bars:'adaptive',
   camera:65,edge:false,classic:false,autosave:true,lighting:'theater',brightness:100,track:'auto',
 };
 function recall(key,fallback) {
@@ -13,11 +13,6 @@ function remember(key,value) {
   catch{return false;}
 }
 let settings={...defaultSettings,...recall('settings',{})};
-const score=[
-  {name:'Under the Surface',bpm:82,bass:[38,38,34,34,41,41,36,33],notes:[0,7,12,14,15,14,12,7,0,7,12,19,17,15,14,10]},
-  {name:'Slipstream',bpm:117,bass:[38,38,41,36,38,34,41,36],notes:[0,7,12,7,10,12,15,7,0,7,12,7,14,10,12,19]},
-  {name:'Black Foundry',bpm:128,bass:[33,33,36,31,33,33,38,34],notes:[0,0,7,0,12,7,0,3,0,0,7,12,3,0,10,7]},
-];
 const audio={
   voice:$('voice'),priority:0,end:0,beat:0,track:-1,combat:0,throttle:{},
   unlock(){
@@ -28,6 +23,8 @@ const audio={
         const compressor=c.createDynamicsCompressor();
         compressor.threshold.value=-14;compressor.ratio.value=7;
         compressor.connect(c.destination);
+        this.waves=instruments(c);
+        this.ambient=c.createGain();this.ambient.connect(compressor);
         this.fx=c.createGain();this.bus=c.createGain();
         this.fx.connect(compressor);this.bus.connect(compressor);
         const echo=c.createDelay(1),returnLevel=c.createGain();
@@ -36,7 +33,7 @@ const audio={
         this.hiss=c.createBuffer(1,c.sampleRate*2,c.sampleRate);
         const samples=this.hiss.getChannelData(0);
         for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
-        this.next=c.currentTime;
+        this.next=c.currentTime;this.nextScene=0;this.nextMotion=0;
         this.mix();
       }catch{this.ctx=null;return;}
     }
@@ -46,7 +43,8 @@ const audio={
     this.voice.volume=settings.sound?settings.voices/100:0;
     if(!this.ctx)return;
     const time=this.ctx.currentTime;
-    this.fx.gain.setTargetAtTime(settings.sound?settings.effects/100:0,time,0.04);
+    this.fx.gain.setTargetAtTime(settings.sound?settings.effects/100*(this.priority?.72:1):0,time,0.04);
+    this.ambient.gain.setTargetAtTime(settings.sound?settings.ambience/100*(this.priority?.46:1):0,time,.24);
     this.bus.gain.setTargetAtTime(settings.sound?settings.music/100*(this.priority?0.42:1):0,time,0.16);
   },
   mute(){
@@ -96,7 +94,7 @@ const audio={
     const src=noise?c.createBufferSource():c.createOscillator(),gain=c.createGain();
     if(noise){src.buffer=this.hiss;src.loop=true;}
     else{
-      src.type=shape;
+      if(this.waves[shape])src.setPeriodicWave(this.waves[shape]);else src.type=shape;
       src.frequency.setValueAtTime(hz,at);
       src.frequency.exponentialRampToValueAtTime(Math.max(end,8),at+duration);
     }
@@ -110,14 +108,16 @@ const audio={
     }
     gain.gain.setValueAtTime(0.0001,at);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0001,level),at+attack);
+    if(this.waves[shape]||music==='ambient')gain.gain.linearRampToValueAtTime(.69*level,at+attack+(duration-attack)*.54);
     gain.gain.exponentialRampToValueAtTime(0.0001,at+duration+0.01);
     node.connect(gain);node=gain;
     if(pan&&c.createStereoPanner){
       const p=c.createStereoPanner();p.pan.value=clamp(pan,-1,1);
       node.connect(p);node=p;
     }
-    node.connect(music?this.bus:this.fx);
-    src.start(at);src.stop(at+duration+0.04);
+    node.connect(music==='ambient'?this.ambient:music?this.bus:this.fx);
+    if(noise)src.start(at,Math.random()*this.hiss.duration);else src.start(at);
+    src.stop(at+duration+0.04);
   },
   play(key,pan=0,intensity=1){
     if(!this.ctx||!settings.sound||!settings.effects)return;
@@ -160,52 +160,19 @@ const audio={
       }
     }
   },
-  musicStep(song,index,when,beat){
-    const n=index%16,bar=Math.floor(index/16)%16,root=song.bass[bar%8],metal=this.track===2;
-    const tone=(pitch,d,v,wave='triangle',cut=0,attack=0.012,pan=0)=>{
-      const hz=440*2**((pitch-69)/12);
-      this.note(wave,hz,hz,d,v,when,cut,attack,true,pan);
-    };
-    const hit=(freq,d,v)=>this.note('noise',1,1,d,v,when,freq,0.003,true);
-    const active=this.track!==0||bar>=8;
-    if(!n){
-      const minor=[33,38,41].includes(root);
-      [0,7,minor?15:16,26].forEach((note,i)=>{
-        tone(root+note,beat*21,0.085-i*0.012,'sawtooth',430+60*i,beat*2.5,i%2?-0.46:0.46);
-        tone(root+note+0.08,beat*20,0.078-i*0.012,'triangle',680,beat*2.8,i%2?0.35:-0.35);
-      });
-      tone(root-12,beat*17,0.2,'sine',0,0.14);
-    }
-    if(n%4===0||active&&(n===3||n===10||metal&&n===7)){
-      tone(root,beat*(active?2.9:6),active?0.19:0.09,metal?'sawtooth':'triangle',metal?320:620);
-      if(active)tone(root+7,beat*2.25,0.07,'sawtooth',430);
-    }
-    if(index%2===0&&(bar%4!==0||n<8)||this.combat>0&&n===15){
-      const pitch=root+song.notes[(n+Math.floor(bar/2)*3)%16]+(active?12:24);
-      tone(pitch,beat*4.8,active?0.082:0.062,'triangle',1900,0.006,Math.sin(index*4)*0.55);
-      tone(pitch+12,beat*2.5,0.019,'sine');
-    }
-    if(!active)return;
-    if(n%8===0||n===6||this.combat>0&&[3,10,11,14].includes(n)){
-      this.note('sine',163,38,0.42,0.39,when,0,0.003,true);
-      hit(180,0.24,0.33);hit(3100,0.066,0.065);
-    }
-    if(n===4||n===12){hit(1600,0.28,0.21);hit(520,0.32,0.15);tone(51,0.26,0.11);}
-    if(n%2||this.combat>0)hit(7800,n%4===3?0.18:0.08,0.038);
-    if((bar%4===3||this.combat>0)&&[0,3,8,10,14].includes(n)){
-      tone(root+12,beat*2.1,0.078,'sawtooth',1050);tone(root+19,beat*1.7,0.05,'sawtooth',1350);
-    }
-  },
   update(track){
     if(this.priority&&this.voice.currentTime>=this.end)this.stopVoice();
-    if(!this.ctx||!settings.sound||!settings.music||this.ctx.state!=='running')return;
+    if(!this.ctx||!settings.sound||this.ctx.state!=='running')return;
+    if(game&&settings.ambience&&(playing()||intro))sceneSound(this,game,view);
+    if(!settings.music)return;
+    if(game?.story.kind==='raid'&&game.story.phase>0)track=3;
     if(settings.track!=='auto')track=+settings.track;
     const now=this.ctx.currentTime;
     if(this.track!==track){this.track=track;this.beat=0;this.next=now+0.05;}
     const song=score[track],beat=15/song.bpm;
     if(this.next<now-0.15)this.next=now;
     while(this.next<now+0.18){
-      this.musicStep(song,this.beat++,this.next-now,beat);
+      playPhrase(this,song,this.beat++,this.next-now,beat);
       this.next+=beat;this.combat=Math.max(0,this.combat-beat);
     }
   },

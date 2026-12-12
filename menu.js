@@ -141,8 +141,8 @@ function settingsScreen(){
     <section>
       <div class="cap"><b>${icon('sound')} Audio</b></div>
       ${toggle('sound','Master audio',settings.sound)}
-      ${slider('music','Music')}${slider('effects','Effects')}${slider('voices','Radio')}
-      <small>Soundtrack</small>${segments('track',{auto:'Adaptive',0:'Surface',1:'Slipstream',2:'Foundry'},settings.track)}
+      ${slider('music','Music')}${slider('effects','Effects')}${slider('ambience','Ambience')}${slider('voices','Radio')}
+      <small>Soundtrack</small>${segments('track',{auto:'Adaptive',0:'Surface',1:'Slipstream',2:'Foundry',3:'Overload'},settings.track)}
       ${toggle('subtitles','Radio subtitles',settings.subtitles)}
       ${toggle('cinematics','Mission introductions',settings.cinematics,!settings.motion)}
       <div class="cap"><b>${icon('save')} Progress</b></div>
