@@ -22,6 +22,7 @@ function onlinePort(code, create, opened) {
 
   function ping() {
     if (!ready) return;
+    if (socket.readyState !== WebSocket.OPEN) return reconnect(socket);
     socket.send(JSON.stringify({ ping: performance.now() }));
     timeout = setTimeout(() => reconnect(socket), 6000);
   }
@@ -84,7 +85,7 @@ function onlinePort(code, create, opened) {
       } else if (Number.isFinite(msg.pong)) {
         clearTimeout(timeout);
         net.ping = Math.max(1, performance.now() - msg.pong);
-        heartbeat = setTimeout(ping, net.active ? 3500 : 15000);
+        heartbeat = setTimeout(ping, net.active && !game?.result ? 3500 : 15000);
       } else if (msg.data) {
         if (msg.n !== received + 1) return net.disconnected('Room fell out of sync.');
         received = msg.n;
@@ -105,7 +106,11 @@ function onlinePort(code, create, opened) {
         if (data.type !== 'bye') net.disconnected('Room fell out of sync.');
         return;
       }
-      if (ready) socket.send(body);
+      if (!ready || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(body);
+      // Two seconds without an acknowledgement. Pause before a replay burst
+      // could exceed the room's rate limit or leave guests far behind.
+      if (data.type === 'frames' && pending.size >= 20) reconnect(socket);
     },
     close() {
       closed = true;

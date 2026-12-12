@@ -382,6 +382,7 @@ const net = {
       if (game.frame < this.until) this.clientTick();
       return;
     }
+    if (this.reconnecting) return;
     game.tick();
     if (game.frame % 2 === 0 || game.result) {
       const state = this.quality !== 'online' && (game.frame % 120 === 0 || game.result) ? game.exportState() : null;
