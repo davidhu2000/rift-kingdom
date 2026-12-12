@@ -332,3 +332,12 @@
   .map-tools small{display:none}
 }
 @media(max-width:540px){.edit-bar{gap:3px}.edit-bar button{gap:4px;font-size:12px}.draft p{font-size:13px;min-height:2.8em}.kit .cap{display:none}}
+
+@media(min-height:541px) and (max-height:800px) and (min-width:650px){
+  #screen .landing{padding-top:42px;padding-bottom:97px;gap:5.4vh}
+  .landing nav button{height:clamp(34px,5.95vh,47px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #screen .landing{padding-top:15px!important;gap:3.2vh!important}
+  .landing nav button{height:7.6vh}
+}

@@ -124,7 +124,7 @@ function label(ctx, text, x, y, color, size) {
 
 
 const assetFiles = {
-  specialists:'assets/specialists.png',
+  specialists:'assets/specialists.png',effects:'assets/effects.png',
   props:'assets/props.png',ground:'assets/ground.png',
   frontier:'assets/frontier.png',cast:'assets/cast.png',union:'assets/union.png',directorate:'assets/directorate.png',
   valley:'assets/valley.png',basin:'assets/basin.png',junction:'assets/junction.png',sound:'assets/sound.png',frost:'assets/frost.png',caldera:'assets/caldera.png',
@@ -195,7 +195,12 @@ async function loadArt(){
     [11,92,413,313],[436,96,390,308],[849,102,384,291],[6,461,409,324],[422,458,403,321],[835,463,411,328],
     [7,811,404,357],[417,834,409,327],[840,880,405,262],
   ]);
-  delete pictures.props;delete pictures.ground;delete pictures.specialists;
+  atlas(0,pictures.effects,['flash','fireball','embercloud','soot','smoke','steam','dust','foam','plasma','starburst','bubble','flames'],[
+    [20,13,322,334],[365,6,354,349],[731,9,349,344],[1090,4,352,347],
+    [12,367,344,345],[365,366,355,354],[730,370,353,347],[1090,361,353,352],
+    [8,725,347,353],[370,730,348,347],[739,736,337,335],[1094,727,346,347],
+  ]);
+  delete pictures.props;delete pictures.ground;delete pictures.specialists;delete pictures.effects;
   $('horizon').replaceChildren(pictures.frontier);
   for(const name of ['buildings','units','ember','legion','industry','blue','red'])delete pictures[name];
 }

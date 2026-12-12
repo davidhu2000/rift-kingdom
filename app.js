@@ -7,14 +7,14 @@ const ui={selected:new Set(),groups:new Map(),hover:null,pointer:null,box:null,t
 const playing=()=>!!game&&shell.hidden;
 const selected=()=>[...ui.selected].map(id=>game.get(id)).filter(u=>u&&u.hp>0&&!u.inside);
 const compact=()=>matchMedia('(max-width:800px),(max-height:540px)').matches;
-const titleFor=g=>g.mission?.name||g.arena.name+' · '+rulesets[g.options.mode][0];
+const titleFor=g=>g.options.training?'Training':g.mission?.name||g.arena.name+' · '+rulesets[g.options.mode][0];
 
 function latestSave(){
   const slot=recall('resume',null);
   return slot&&recall('slot-'+slot+'-meta',null)?slot:null;
 }
 function saveSlot(slot,quiet=false){
-  if(!game||game.result||net.active||replay)return false;
+  if(!game||game.result||net.active||replay||game.options.training&&slot==='auto')return false;
   const camera={x:view.x,y:view.y,scale:view.scale/view.normal};
   const data={version:3,state:game.exportState(),log:groupLog,camera,groups:[...ui.groups],selection:[...ui.selected],speed};
   const meta={name:titleFor(game),map:game.map,seed:game.options.seed,at:Date.now(),when:new Date().toLocaleString(),time:game.time};
@@ -33,6 +33,10 @@ function loadSlot(slot){
   beginGame(saved.state.options,saved);
 }
 function storeDebrief(){
+  if(game.options.training){
+    if(recall('slot-'+latestSave()+'-meta',null)?.seed===game.options.seed)remember('resume',null);
+    return;
+  }
   const t=game.teams[seat],win=t.alliance===game.result.alliance;
   const meta={name:titleFor(game),map:game.map,time:game.time,when:new Date().toLocaleString(),win};
   profile.matches++;profile.victories+=Number(win);
@@ -93,7 +97,7 @@ function endGame(){
   if(!replay)storeDebrief();
   renderScreen('debrief');
   audio.stopVoice();audio.play(won?'victory':'defeat');
-  audio.speak(won&&game.mission?'end'+game.options.mission:won?'win':'defeat',5);
+  audio.speak(game.options.training?'trainingClear':won&&game.mission?'end'+game.options.mission:won?'win':'defeat',5);
 }
 function mainMenu(){
   if(settings.autosave)saveSlot('auto',true);
@@ -127,6 +131,8 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   $('chat-log').hidden=!net.active;$('chat').hidden=!net.active;$('chat-form').hidden=true;
   $('speed').disabled=net.active;
   $('replay-bar').hidden=!replay;
+  guideLesson.last?.classList.remove('guided');guideLesson.last=null;
+  $('coach').hidden=!game.options.training;$('coach').dataset.step='';
   $('convoy').hidden=game.story.kind!=='convoy';
   $('convoy').disabled=!!replay;
   $('game').classList.toggle('escort',game.story.kind==='convoy');
@@ -143,7 +149,8 @@ function beginGame(options,saved=null,playback=null,networkSeat=0){
   if(playback)updateReplayBar();
   initFieldReport();
   tab('base',false);renderGroups();updateHud(true);
-  if(!saved&&game.mission)radio('start'+game.options.mission);
+  if(game.options.training)audio.speak('school'+game.story.lesson,5);
+  else if(!saved&&game.mission)radio('start'+game.options.mission);
   else if(!saved)audio.speak('ready');
 }
 function dispatch(cmd){

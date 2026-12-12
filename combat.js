@@ -241,7 +241,7 @@ function interact(g,u,o,dt) {
   face(u,v);
   if(o.mode==='transit'){
     const exit=canTransit(u,v)&&pairedGate(g,v);
-    if(!exit){g.message(u.team,'error','Slipgate link offline',v,3);nextOrder(u);return;}
+    if(!exit){g.message(u.team,'offline','Slipgate link offline',v,3);nextOrder(u);return;}
     const angle=2.39996*u.id;
     const cell=g.nav.nearest(exit.x+90*Math.cos(angle),exit.y+90*Math.sin(angle),u.domain,8);
     if(cell<0){g.message(u.team,'error','Slipgate exit blocked',exit,3);nextOrder(u);return;}

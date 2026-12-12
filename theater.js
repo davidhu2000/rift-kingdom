@@ -112,6 +112,7 @@ function seedTheater(g){
       if(type==='uplink'&&g.map==='sound'&&coords[0]===754)u.reef=true;
     }
   }
+  if(o.training)startLesson(g);
   if(kind!=='convoy')for(const t of g.teams)if(!t.raiders)deployBase(g,t);
   if(kind!=='convoy'&&!arena.custom)balanceSeams(g);
   if(g.mission)prepareMission(g);
@@ -322,6 +323,7 @@ function waveTick(g){
 }
 function tickObjective(g){
   const s=g.story,player=g.teams[0];
+  if(s.kind==='training'){teach(g);return;}
   if(s.kind==='convoy'){convoyTick(g);return;}
   if(s.kind==='survival'){waveTick(g);return;}
   if(g.mission){
@@ -393,6 +395,7 @@ function tickObjective(g){
 const signal=(g,id)=>Math.floor(g.teams.filter(t=>t.alliance===id).reduce((n,t)=>n+t.signal,0));
 
 function objective(g,team=0){
+  if(g.options.training)return lessonPlan(g);
   const s=g.story,t=g.teams[team],sites=s.targets.map(i=>g.get(i)).filter(Boolean);
   const goal=sites.find(u=>u.team!==team)||sites[0],enemy=g.nearestEnemy(team,t.home);
   const centers=g.actors.filter(u=>u.type==='uplink');

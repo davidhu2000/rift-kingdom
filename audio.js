@@ -2,7 +2,7 @@
 
 const defaultSettings={
   sound:true,music:45,effects:70,voices:82,subtitles:true,weather:true,motion:true,quality:'high',bars:'adaptive',
-  camera:65,edge:false,classic:false,autosave:true,brightness:100,track:'auto',
+  camera:65,edge:false,classic:false,autosave:true,lighting:'theater',brightness:100,track:'auto',
 };
 function recall(key,fallback) {
   try{return JSON.parse(localStorage.getItem('riftline.2.'+key))??fallback;}
@@ -75,6 +75,11 @@ const audio={
     if(!units.length||performance.now()<this.replyAt)return;
     const lead=units[0];
     if(lead.building)return;
+    const commander=types[lead.type].commander;
+    if(commander!=null){
+      this.replyAt=performance.now()+1400;
+      this.speak('lead'+commander+(['move','fire'].includes(action)?action==='move'?1:2:0),1);return;
+    }
     let key=action==='fire'?'fire':action==='stop'?'halt':action==='move'?'move':'choose';
     if(key==='choose'){
       if(lead.type==='engineer')key='tech';

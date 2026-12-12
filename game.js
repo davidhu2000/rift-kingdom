@@ -144,7 +144,7 @@ class Match {
   visible(u,team=0){
     if(!u||u.inside||u.hp<=0)return false;
     if(team<0||this.allied(team,u.team)||u.team<0&&u.building)return true;
-    if(team===0&&this.mission&&u.building&&(this.story.targets.includes(u.id)||this.story.ports?.includes(u.id)))return true;
+    if(team===0&&(this.mission||this.options.training)&&u.building&&(this.story.targets.includes(u.id)||this.story.ports?.includes(u.id)))return true;
     const v=this.vision[team],i=fogIndex(u);
     return !!v.lit[i]&&(!(types[u.type]?.stealth||u.veiled>this.time)||u.reveal>this.time||!!v.detected[i]);
   }
@@ -276,9 +276,12 @@ class Match {
       u.progress+=v;
       u.hp=Math.min(u.max,u.hp+u.max*0.82*v);
       if(u.progress>=1){
+        if(u.hp>u.max-.01)u.hp=u.max;
         this.recount();
         if(u.type==='refinery')this.spawn(u,'harvester');
-        this.message(u.team,'built',d.name+' complete',u,0.45);
+        if(u.type==='gate'&&t.ready.gate===2)this.message(u.team,'arch','Slipgate link online',u);
+        else this.message(u.team,'built',d.name+' complete',u,0.45);
+        if(u.type==='nexus')for(const other of this.teams)if(this.hostile(other.id,u.team))this.message(other.id,'surgeAlert','Enemy Nexus online',u);
         this.effect('built',u);
       }
       return;
@@ -341,6 +344,7 @@ class Match {
   sell(u){
     const d=types[u.type];
     if(!u.building||!d.cost||u.protected)return 'Cannot sell this structure';
+    if(this.options.training&&active(u))return 'Keep completed structures during training';
     const refund=Math.floor(d.cost*(u.progress<1?1:0.55)+u.queue.reduce((n,j)=>n+types[j.type].cost,0));
     this.spend(u.team,-refund);
     this.message(u.team,'sold','Reclaimed +'+refund,u);

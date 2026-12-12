@@ -97,10 +97,11 @@ function radio(cue){
 function onGameEvent(e){
   if(!game||!view||e.kind==='end'||replay?.seek!=null)return;
   if(e.kind==='radio'){radio(e.cue);return;}
+  if(e.kind==='lesson'){audio.play('capture');audio.speak('school'+e.step,5);hudAt=0;return;}
   if(e.kind==='message'){
     if(e.team>=0&&e.team!==seat)return;
-    const urgent=['attack','ally','low','destroy','warning','incoming'].includes(e.key);
-    notify(e.text,e.key==='error'||urgent?'error':e.key==='promote'?'star':'ready',e);
+    const urgent=['attack','ally','low','destroy','warning','incoming','surgeAlert'].includes(e.key);
+    notify(e.text,e.key==='error'||e.key==='lost'||urgent?'error':e.key==='promote'?'star':'ready',e);
     audio.speak(e.key,urgent?4:2);
     if(urgent&&e.x!=null)view.effect({...e,kind:'alert'});
     return;
@@ -402,7 +403,41 @@ function updateHud(force=false){
     }
   }
   if(!game.frame||game.frame%20<=2)renderGroups();
+  if(game.options.training)guideLesson(task);
   if(replay||game.story.kind==='convoy')updateFieldReport();
   else {updateCards();updateQueue(force);}
   updatePowers(force);drawSelection(force);
+}
+
+function guideLesson(task){
+  const box=$('coach');
+  const step=game.story.lesson;
+  if(box.dataset.step!==task.text){
+    box.dataset.step=task.text;
+    box.innerHTML=figure('cast 1',105)+'<div><small>Toma Chen · Instructor</small><p>'+escapeText(task.text)+'</p>'+
+      '<button>'+icon('locate')+' Show me</button></div>';
+    drawAssets(box);
+    box.querySelector('button').onclick=()=>{
+      const plan=lessonPlan(game);
+      if(plan.unit){
+        select([plan.unit]);
+        focusAt({x:(plan.unit.x+plan.target.x)/2,y:(plan.unit.y+plan.target.y)/2});
+      }else if(plan.type){
+        cancelMode();view.home();tab(plan.category);
+        $('catalog').querySelector('[data-type="'+plan.type+'"]')?.scrollIntoView({block:'nearest'});
+      }else if(step===7){
+        action('army');action('attackMove');focusAt(plan.target);
+      }else focusAt(plan.target);
+      audio.speak('school'+step,5);
+    };
+  }
+  let hint;
+  if(task.type&&!ui.build){
+    const showCard=ui.tab===task.category&&(!compact()||aside.classList.contains('open'));
+    hint=showCard?'[data-type="'+task.type+'"]':'[data-tab="'+task.category+'"]';
+  }else if(step===7)hint=ui.action?null:selected().some(isFighter)?'[data-order="attackMove"]':compact()?'#touchArmy':'#army';
+  const el=hint?document.querySelector(hint):null;
+  if(guideLesson.last!==el){
+    guideLesson.last?.classList.remove('guided');guideLesson.last=el;el?.classList.add('guided');
+  }
 }

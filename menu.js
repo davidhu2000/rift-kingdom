@@ -39,7 +39,7 @@ function homeMenu(){
   const save=latestSave();
   const items=[
     ...(save?[['continue','Continue']]:[]),
-    ['campaign','Campaign'],['skirmish','Skirmish'],['multiplayer','Multiplayer'],['archive','War room'],['manual','Field manual'],['settings','Settings'],
+    ['campaign','Campaign'],['skirmish','Skirmish'],['multiplayer','Multiplayer'],['training','Training'],['archive','War room'],['manual','Field manual'],['settings','Settings'],
   ];
   return `<div class="landing">
     <div class="mast">${wordmark}<div><em></em><span>THE FRACTURE WAR</span><em></em></div></div>
@@ -151,6 +151,7 @@ function settingsScreen(){
       <div class="cap"><b>${icon('eye')} Display</b></div>
       <small>Detail</small>${segments('quality',{low:'Performance',high:'High'},settings.quality)}
       <small>Health bars</small>${segments('bars',{selected:'Selected',adaptive:'Adaptive',always:'Always'},settings.bars)}
+      <small>Battlefield lighting</small>${segments('lighting',{theater:'Theater',day:'Day',night:'Night',cycle:'Cycle'},settings.lighting)}
       ${slider('brightness','Brightness',65,130)}
       ${toggle('weather','Weather effects',settings.weather)}${toggle('motion','Camera shake and motion',settings.motion)}
       <div class="cap"><b>${icon('move')} Controls</b></div>
@@ -216,13 +217,13 @@ function pauseScreen(){
 }
 function intelScreen(){
   const m=game.mission,goal=objective(game,seat),o=game.options,t=game.teams[seat];
-  const details=m?.hint||(
+  const details=goal.text||m?.hint||(
     o.mode==='survival'?'Build defenses along the approach and prepare interceptors for later waves. Repair structures between attacks.':
     o.mode==='control'?'Select an engineer and order it onto a marked uplink. Defend each connected station for as long as possible.':
     'Harvest crystals, build up production and scout enemy positions. Use attack move to engage forces on your way. Capture pump stations for extra income.');
   return `${heading('Objectives',escapeText(game.arena.name))}<div class="shell-content dossier"><section>${m?figure('mission '+o.mission,800,450):figure(game.map,800,470)}</section>
     <section><small>${factions[t.side].name} &nbsp; / &nbsp; ${modes[o.difficulty].label}</small><h3>${goal.name}</h3>
-      <p class="primary-task">${icon('objective')}${m?.task||rulesets[o.mode][1]}</p>
+      <p class="primary-task">${icon('objective')}${o.training?goal.label:m?.task||rulesets[o.mode][1]}</p>
       ${m?'<p class="bonus">'+icon('star')+m.bonus+'</p>':''}
       <p>${details}</p>
       <p class="commander-intel">${cast[t.commander][0]} · ${commanders[t.commander][1]} Signature unit · ${types[commanders[t.commander][0]].name}</p>
@@ -264,7 +265,7 @@ function debriefScreen(){
     <section class="outcome ${win?'win':'loss'}"><small>${replay?'Replay':'After action'} &nbsp; / &nbsp; ${m?.name||escapeText(game.arena.name)}</small>
     <h2>${replay?.incomplete?'Replay stopped':win?'Victory':game.result.alliance===-1?'Draw':'Defeat'}</h2><p>${game.result.reason}</p>
     ${m&&win?`<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus?'star':'close')}${m.bonus}</p>`:''}
-    <div class="end-actions">${next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
+    <div class="end-actions">${game.options.training?regularButton('campaign','Campaign'):next?regularButton('next-mission','Next mission'):m&&win?regularButton('campaign','Campaign'):!net.active?regularButton('rematch',m?'Retry mission':'Play again','restart'):''}
     ${game.recorded?go('watch-last','Replay','repeat','outline'):''}${go('main','Main menu','exit','outline')}</div></section>
     <section class="performance"><div class="cap"><b>Battle report</b><small>${factions[t.side].name}</small></div>
       <div class="totals">${data.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')}</div>
@@ -375,6 +376,7 @@ function menuAction(action){
     case 'deploy':
       remember('skirmish',battleSetup);
       beginGame({...battleSetup,mission:null});return;
+    case 'training':beginGame({training:true,map:'valley',start:'outpost',side:0,commander:1,credits:14000,difficulty:'story',crates:false});return;
     case 'launch-mission':
       beginGame({mission:selectedMission,difficulty:missionDifficulty});return;
     case 'next-mission':selectedMission=game.options.mission+1;mainMenu();briefing();return;
