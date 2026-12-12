@@ -3,7 +3,7 @@
 // Each sequence starts over the objective and cuts to a live view of the landing zone.
 // Flights belong to the renderer only. The simulation and its random stream stay at frame zero.
 const slates = [
-  ['North aqueduct', '06:21', 'dropship'],
+  ['River Clinic', '06:21', 'dropship'],
   ['Salt miners’ depot', '08:45', 'dropship'],
   ['Nine Banners blockade', '11:18', 'fighter'],
   ['Seizure spires', '05:52', 'fighter'],
@@ -20,7 +20,7 @@ function openSequence() {
   const [site, local, craft] = slates[id],
     [speaker, words] = m.start;
   const story = game.story;
-  const target = story.vent || game.get(story.bridge || story.depot || story.targets[0]) || objective(game).target;
+  const target = story.vent || game.get(story.depot || story.targets[0]) || objective(game).target;
   const overlay = $('cinema');
   overlay.style.setProperty('--team', factions[game.teams[0].side].color);
   intro = {
@@ -132,7 +132,8 @@ function filmFrame(dt) {
     age = s.age;
   if (!s.cut && age >= cut) {
     s.cut = true;
-    overlay.querySelector('.movie-title b').textContent = 'Deployment zone';
+    overlay.querySelector('.movie-title b').textContent =
+      game.story.kind === 'dawn' ? 'Shen Bo’s relief flight' : 'Deployment zone';
     audio.play('flyby');
   }
   const local = s.cut ? age - cut : age,

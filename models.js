@@ -67,7 +67,45 @@ function modelParts() {
       last = ring;
     }
   }
-  return { parts, deck, pod, turn };
+  // Tapered square strut between two hinges. Keep the top facet facing up.
+  function strut(a, b, width, tip, color, cap = color) {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2],
+      run = Math.hypot(dx, dy),
+      length = Math.hypot(run, dz);
+    const x = run ? dx / run : 1,
+      y = run ? dy / run : 0;
+    function ring([cx, cy, cz], size) {
+      return [
+        [-1, 1],
+        [1, 1],
+        [1, -1],
+        [-1, -1],
+      ].map(([u, v]) => [
+        cx - size * (u * y + (v * x * dz) / length),
+        cy + size * (u * x - (v * y * dz) / length),
+        cz + (size * v * run) / length,
+      ]);
+    }
+    const root = ring(a, width),
+      end = ring(b, tip);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4,
+        face = i ? color : cap;
+      parts.push([face, root[i], root[j], end[i]], [face, end[i], root[j], end[j]]);
+    }
+    for (const box of [root, end]) parts.push([color, box[0], box[1], box[2]], [color, box[0], box[2], box[3]]);
+  }
+  return { parts, deck, pod, turn, strut };
+}
+
+// Store the hinges on the view, not the unit. Five poses share the tile cache.
+function hingePose(f, open, dt) {
+  const goal = open ? 1 : 0;
+  if (!settings.motion || f.hinge == null) f.hinge = goal;
+  f.hinge += clamp(goal - f.hinge, -dt * 2.4, dt * 2.4);
+  return Math.round(f.hinge * 4);
 }
 
 const tileSize = 240,
@@ -83,10 +121,14 @@ function vehicleFrame(u, yaw, roll = 0, part = '') {
     vehicleFrames.set(key, cached);
     return cached;
   }
-  const { parts, vents = [] } = fixedWing(u)
+  const {
+    parts,
+    vents = [],
+    lamps,
+  } = fixedWing(u)
     ? airframe(u.type, u.side)
     : rotorcraft(u)
-      ? rotorModel(u.type, u.side)
+      ? rotorModel(u.type, u.side, part)
       : u.domain === 'sea'
         ? fleetModel(u.type, u.side)
         : roverModel(u.type, u.side, part);
@@ -172,7 +214,7 @@ function vehicleFrame(u, yaw, roll = 0, part = '') {
   shade.globalCompositeOperation = 'source-in';
   shade.fillStyle = '#07131b';
   shade.fillRect(0, 0, 80, 80);
-  const frame = { tile, shadow, tails: vents.map(project) };
+  const frame = { tile, shadow, tails: vents.map(project), lamps: lamps?.map(project) };
   if (vehicleFrames.size > 144) vehicleFrames.delete(vehicleFrames.keys().next().value);
   vehicleFrames.set(key, frame);
   return frame;

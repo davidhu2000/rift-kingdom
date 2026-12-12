@@ -11,9 +11,9 @@ function setupOperation(opts, mission) {
     mode: 'conquest',
     format: ['collapse', 'countdown'].includes(mission.kind) ? 'teams' : 'duel',
     start: 'base',
-    credits: [3500, 0, 6200, 7400, 3200, 4000, 6800, 8200][opts.mission],
+    credits: [4400, 0, 6200, 7400, 3200, 4000, 6800, 8200][opts.mission],
     fog: true,
-    crates: true,
+    crates: mission.kind !== 'dawn',
     superpowers: true,
   });
 }
@@ -75,13 +75,15 @@ function siteAt(g, t, type, x, y, params = {}) {
 }
 function deployBase(g, t) {
   const { options: o } = g;
-  const bare = o.start === 'outpost',
+  const dawn = g.story.kind === 'dawn',
+    bare = o.start === 'outpost',
     large = o.start === 'fortress';
   const hq = siteAt(g, t, 'hq', 0, 0);
   t.home = point(hq);
   if (!bare) {
-    siteAt(g, t, 'plant', -148, -70);
-    siteAt(g, t, 'barracks', 144, -83);
+    if (dawn) siteAt(g, t, 'lantern', 100, 0);
+    else siteAt(g, t, powerBuilding(t.side), -148, -70);
+    siteAt(g, t, 'barracks', dawn ? -140 : 144, -83);
     const seam = closest(hq, g.ore);
     const angle = simAngle(seam.y - hq.y, seam.x - hq.x);
     const refinery = siteAt(g, t, 'refinery', -137, 91);
@@ -90,10 +92,11 @@ function deployBase(g, t) {
       y: refinery.y + simSin(angle) * 69,
     });
     harvester.deposit = seam.id;
+    if (dawn) return;
     siteAt(g, t, 'factory', 55, 138);
     siteAt(g, t, 'tower', 265, 39);
     if (large) {
-      siteAt(g, t, 'plant', -180, 68);
+      siteAt(g, t, powerBuilding(t.side), -180, 68);
       siteAt(g, t, 'relay', -28, -140);
       siteAt(g, t, 'lab', 139, 244);
       siteAt(g, t, 'hangar', -57, 255);
@@ -139,7 +142,7 @@ function seedTheater(g) {
     const alliance = o.format === 'teams' ? id % 2 : id;
     const side = o.sides?.[id] ?? (id % 2 ? 1 - o.side : o.side);
     const t = newTeam(id, side, alliance, humans.includes(id), home, o);
-    if ((shared || kind === 'defense') && id === 1) t.raiders = true;
+    if ((shared || kind === 'defense' || kind === 'dawn') && id === 1) t.raiders = true;
     if (o.difficulty === 'story' && t.human) t.credits += 1200;
     g.teams.push(t);
   }
@@ -159,7 +162,7 @@ function seedTheater(g) {
     for (const coords of arena[key] || []) {
       const p = worldPoint(coords);
       if (type === 'depot' && spawns.some(h => near(h, p, 235))) continue;
-      if (kind === 'convoy' || (kind === 'defense' && type === 'house')) continue;
+      if (kind === 'dawn' || kind === 'convoy' || (kind === 'defense' && type === 'house')) continue;
       const u = station(g, -1, type, p);
       if (type === 'uplink' && g.map === 'sound' && coords[0] === 754) u.reef = true;
     }
@@ -201,26 +204,26 @@ function prepareMission(g) {
   const friendly = (type, x, y, params) => siteAt(g, player, type, x, y, params);
   const hostile = (type, x, y, params) => siteAt(g, enemy, type, x, y, params);
   const help = () => {
-    friendly('plant', -242, 80);
+    friendly(powerBuilding(player.side), -242, 80);
     friendly('relay', 26, -156);
     friendly('hangar', -59, 240);
   };
   switch (s.kind) {
-    case 'capture': {
-      const bridge = sites('bridge')[0];
-      bridge.broken = true;
-      bridge.hp = 1;
-      s.bridge = bridge.id;
-      s.targets = [sites('uplink')[0].id];
-      s.engineer = own('engineer')[0].id;
+    case 'dawn': {
+      // Each district is one Sun Kite from the starter Lantern, in a different direction.
+      s.targets = [
+        ['River Clinic', 833, 687],
+        ['Bell Foundry', 1060, 1040],
+        ['Peach Garden', 836, 1375],
+      ].map(([title, x, y], district) => station(g, -1, 'district', { x, y }, { title, district, immune: true }).id);
+      s.deadline = { story: 540, standard: 360, veteran: 270, brutal: 210 }[player.difficulty];
+      s.nextWave = 105;
+      s.holdTime = 40;
       s.held = 0;
-      // Give the player time to repair the bridge before rival engineers arrive.
-      enemy.ai.capture = enemy.ai.attack = 148;
-      enemy.ai.plan = 52;
-      enemy.ai.train = 45;
-      reinforce(g, 1, ['ranger', 'ranger', 'ranger', 'skimmer'], worldPoint([900, 316]));
-      friendly('wisp', 144, -157);
-      friendly('vanguard', 207, -139);
+      friendly('engineer', -58, -87);
+      friendly('vanguard', 194, -52);
+      friendly('vanguard', 187, 67);
+      reinforce(g, 0, ['ranger', 'ranger', 'ranger'], { x: 780, y: 1020 });
       break;
     }
     case 'convoy': {
@@ -268,7 +271,7 @@ function prepareMission(g) {
     case 'landing': {
       s.targets = [sites('uplink').at(-1).id];
       s.port = own('dock')[0].id;
-      friendly('plant', -208, -118);
+      friendly(powerBuilding(player.side), -208, -118);
       friendly('hangar', -42, 245);
       friendly('engineer', 116, 121);
       const second = hostile('dock', 443, 300);
@@ -286,7 +289,7 @@ function prepareMission(g) {
         const t = g.teams[id];
         const spire = siteAt(g, t, 'nexus', -116, 138, { title: 'Seizure spire', protected: true });
         s.targets.push(spire.id);
-        siteAt(g, t, 'plant', -239, -97);
+        siteAt(g, t, powerBuilding(t.side), -239, -97);
         siteAt(g, t, 'antiair', 185, 140);
       }
       help();
@@ -390,8 +393,8 @@ function missionUpdate(g) {
 function operationBonus(g) {
   const s = g.story;
   switch (s.kind) {
-    case 'capture':
-      return !!g.get(s.engineer);
+    case 'dawn':
+      return s.targets.every(id => g.get(id)?.linked);
     case 'convoy':
       return s.arrived === 3;
     case 'landing':
@@ -512,6 +515,49 @@ function gridIssue(t, plants) {
   if (count < plants) return 'Build Power Plants · ' + count + ' / ' + plants;
   if (!t.online) return 'Restore grid power';
 }
+function dawnTick(g) {
+  const s = g.story,
+    player = g.teams[0],
+    warm = s.targets.map(id => g.get(id)).filter(site => site.linked);
+  for (const site of warm) {
+    if (site.litOnce) continue;
+    site.litOnce = true;
+    if (site.district === 0) station(g, 0, 'wisp', site);
+    else if (site.district === 1) station(g, 0, 'qilin', site);
+    else player.credits += 1000;
+    const reward = ['Wisp dispatched', 'Qilin reinforcements', '+1,000 credits'][site.district];
+    g.message(0, 'objective', site.title + ' online · ' + reward, site);
+    missionUpdate(g);
+    if (!s.wave) s.nextWave = Math.min(s.nextWave, g.time + 7);
+  }
+  if (warm.length >= 2 && g.list(0, 'kite').some(u => u.linked)) s.held += 0.5;
+  else if (s.held) {
+    s.held = 0;
+    const dark = s.targets.map(id => g.get(id)).find(site => site.litOnce && !site.linked);
+    g.message(0, 'objective', 'Heat interrupted · restore the line', dark || player.home, 3);
+  }
+  if (s.held >= s.holdTime) {
+    g.finish(0, 'Heat restored. Yunxi’s council controls the mirrors again.');
+    return;
+  }
+  if (g.time >= s.deadline) {
+    g.finish(1, 'The district pipes froze before the Sun Kites could restore heat.');
+    return;
+  }
+  // The first live line gives away the settlement. Meridian comes from the two river roads.
+  if (g.time >= s.nextWave && s.wave < 4) {
+    const north = s.wave % 2 === 0,
+      entry = north ? { x: 1130, y: 638 } : { x: 1200, y: 1350 },
+      roster = ['ranger', 'ranger', s.wave ? 'vanguard' : 'skimmer'];
+    if (player.difficulty === 'story') roster.pop();
+    if (player.difficulty === 'veteran' || player.difficulty === 'brutal') roster.push('skimmer');
+    if (player.difficulty === 'brutal') roster.push('vanguard');
+    const units = reinforce(g, 1, roster, entry, player.home);
+    g.message(0, 'warning', 'Meridian recovery crew · ' + (north ? 'North road' : 'South road'), units[0]);
+    s.wave++;
+    s.nextWave = g.time + (s.wave === 1 ? 21 : 50);
+  }
+}
 function tickObjective(g) {
   const s = g.story,
     player = g.teams[0];
@@ -547,19 +593,8 @@ function tickObjective(g) {
     }
     const owned = s.targets.filter(id => g.allied(0, g.get(id)?.team)).length;
     switch (s.kind) {
-      case 'capture':
-        if (!owned) s.held = 0;
-        else if (!g.get(s.bridge)?.broken && !gridIssue(player, 2)) {
-          if (!s.held) missionUpdate(g);
-          s.held += 0.5;
-          if ([8, 31, 54].includes(s.held)) {
-            const u = g.get(s.targets[0]);
-            const roster = ['ranger', 'ranger', 'vanguard', 'skimmer'];
-            if (s.held > 30) roster.push('strider');
-            reinforce(g, 1, roster, worldPoint([1110, 255]), u);
-          }
-          if (s.held >= 75) g.finish(0, 'Water is flowing to the terraces of Yunxi.');
-        }
+      case 'dawn':
+        dawnTick(g);
         break;
       case 'landing':
         if (!s.ports.some(id => g.get(id))) {
@@ -630,6 +665,88 @@ function tickObjective(g) {
 }
 const signal = (g, id) => Math.floor(g.teams.filter(t => t.alliance === id).reduce((n, t) => n + t.signal, 0));
 
+function dawnPlan(g, sites) {
+  const s = g.story,
+    t = g.teams[0],
+    warm = sites.filter(u => u.linked),
+    cold = sites.find(u => !u.linked),
+    kites = g.list(0, 'kite');
+  const plan = { name: g.mission.name, marks: sites, target: t.home };
+  const build = (type, label, text) => {
+    const pending = g.list(0).find(u => (u.type === type && !active(u)) || u.queue?.some(job => job.type === type));
+    if (pending)
+      return {
+        ...plan,
+        target: pending,
+        label: (pending.paused ? 'Paused · ' : 'In progress · ') + types[type].name,
+        text: pending.paused
+          ? 'Select the Sky Loom and resume production.'
+          : 'Your crews are working. Select the building to check progress.',
+      };
+    return { ...plan, category: types[type].building ? 'base' : 'works', type, label, text };
+  };
+  if (!t.ready.sunwell || !t.online)
+    return build(
+      'sunwell',
+      'Build a Sunwell',
+      'Place a Sunwell near the Lantern at HQ. Each lit node can power the next one.'
+    );
+  // A spare Kite can launch beside one already supplying a district. Keep the line in place.
+  const idle = kites.find(u => !u.order && !g.actors.some(v => v.gridParent === u.id));
+  if (s.held)
+    return {
+      ...plan,
+      unit: cold && idle,
+      target: cold || warm[0],
+      label: 'Hold heat · ' + timing(Math.ceil(s.holdTime - s.held)),
+      text:
+        cold && idle
+          ? 'Defend both lines. Click here to select your spare Kite and send it to ' + cold.title + ' for the bonus.'
+          : 'Keep two districts warm and a Sun Kite linked. Defend the line. Heat all three by the end for the bonus.',
+    };
+  if (!t.ready.loom && !kites.length)
+    return build(
+      'loom',
+      'Build a Sky Loom',
+      'Place a Sky Loom on clear land at your base. It researches and builds Shanhe machines.'
+    );
+  if (!t.tech.mirrors)
+    return build(
+      'mirrors',
+      'Research Silk Mirrors',
+      'Open the Sky Loom tab and research Silk Mirrors to unlock Sun Kites.'
+    );
+  if (idle && !idle.linked && sites.some(site => near(site, idle, GRID_RADIUS)))
+    return build(
+      'lantern',
+      'Bridge the gap · Lantern',
+      'Build a Lantern between the Sunwell and the stranded Kite. Keep each link within 440.'
+    );
+  if (idle)
+    return {
+      ...plan,
+      unit: idle,
+      target: cold || g.active(0, 'sunwell')[0],
+      label: cold ? 'Send Kite to a district' : 'Connect a Sun Kite',
+      text: cold
+        ? 'Click this objective to select a Sun Kite. Click a dark district, then leave the Kite there to carry heat.'
+        : 'Park a Sun Kite near any Sunwell or lit Lantern. Keep it still while the pipes warm up.',
+    };
+  if (kites.some(u => u.order))
+    return {
+      ...plan,
+      target: cold || t.home,
+      label: 'Sun Kite in flight',
+      text: 'Kites relay power when they stop moving.',
+    };
+  if (!t.ready.loom) return build('loom', 'Rebuild the Sky Loom', 'Replace the Sky Loom to build more Sun Kites.');
+  return build(
+    'kite',
+    kites.length ? 'Train another Sun Kite' : 'Train a Sun Kite',
+    'Open the Sky Loom tab. Train one Sun Kite for each district you want to heat.'
+  );
+}
+
 function objective(g, team = 0) {
   if (g.options.training) return lessonPlan(g);
   if (g.options.mode === 'raid') return raidGoal(g);
@@ -643,13 +760,8 @@ function objective(g, team = 0) {
   const name = g.mission?.name || rulesets[g.options.mode][0];
   const summary = (label, target = focus, marks = [target]) => ({ name, label, target, marks: marks.filter(Boolean) });
   switch (s.kind) {
-    case 'capture': {
-      const bridge = g.get(s.bridge),
-        issue = gridIssue(t, 2);
-      if (issue) return summary(issue, t.home);
-      if (bridge?.broken) return summary('Repair north bridge · Engineer', bridge);
-      return summary(s.held ? 'Fill reservoirs · ' + timing(Math.ceil(75 - s.held)) : 'Capture the bridge uplink');
-    }
+    case 'dawn':
+      return dawnPlan(g, sites);
     case 'convoy': {
       const lead = sites.filter(u => !u.arrived).sort((a, b) => b.x - a.x)[0];
       return summary('Heat exchangers · ' + s.arrived + ' / 3', lead || g.get(s.depot), [g.get(s.depot), lead]);

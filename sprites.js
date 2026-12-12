@@ -165,6 +165,7 @@ function label(ctx, text, x, y, color, size) {
 }
 
 const assetFiles = {
+  shanhe: 'assets/shanhe.png',
   specialists: 'assets/specialists.png',
   effects: 'assets/effects.png',
   props: 'assets/props.png',
@@ -173,6 +174,7 @@ const assetFiles = {
   medals: 'assets/medals.png',
   frontier: 'assets/frontier.png',
   cast: 'assets/cast.png',
+  dawn: 'assets/dawn.png',
   union: 'assets/union.png',
   directorate: 'assets/directorate.png',
   raid: 'assets/raid.png',
@@ -300,6 +302,21 @@ async function loadArt() {
       [939, 318, 315, 294],
     ]
   );
+  const shanhe = ['sunwell', 'loom', 'lantern', 'kite', 'ox', 'qilin', 'clinic', 'foundry', 'garden'];
+  atlas(0, pictures.shanhe, shanhe, [
+    [30, 1, 375, 423],
+    [425, 0, 446, 423],
+    [943, 2, 226, 425],
+    [29, 439, 392, 334],
+    [421, 427, 410, 368],
+    [850, 477, 394, 265],
+    [12, 797, 394, 415],
+    [415, 801, 420, 415],
+    [836, 797, 418, 418],
+  ]);
+  for (const name of shanhe) art[1][name] = art[0][name];
+  art[0].district = art[1].district = art[0].clinic;
+  delete pictures.shanhe;
   for (const side of [0, 1]) {
     atlas(
       side,
@@ -544,6 +561,7 @@ function drawAssets(root = document) {
     const [name, index = 0] = c.dataset.picture.split(' ');
     if (name === 'cast') frameImage(c, name, +index, 3, 2);
     else if (name === 'medals') frameImage(c, name, +index, 4, 3);
+    else if (name === 'mission' && +index === 0) frameImage(c, 'dawn');
     else if (name === 'mission') frameImage(c, +index < 4 ? 'union' : 'directorate', +index % 4, 2, 2);
     else frameImage(c, name);
   }

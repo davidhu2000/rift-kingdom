@@ -7,7 +7,7 @@ const roverMeshes = new Map(),
 function roverModel(type, side, part) {
   const key = type + part + side;
   if (roverMeshes.has(key)) return roverMeshes.get(key);
-  const { parts, pod, deck, turn } = modelParts();
+  const { parts, pod, deck, turn, strut } = modelParts();
   const { skin: white, metal: skin, paint, trim, brass, glow, glass } = hullFinishes[side];
   const metal = side ? 0x64585a : 0x577784,
     dark = 0x202832,
@@ -16,9 +16,11 @@ function roverModel(type, side, part) {
     gold = 0xffbc39,
     amber = 0xb6651a;
   const ore = type === 'harvester',
-    truck = ore || type === 'builder' || type === 'rig',
+    ox = type === 'ox',
+    truck = ore || ox || type === 'builder' || type === 'rig',
     long = type === 'siege';
-  const flare = [];
+  const flare = [],
+    lamps = [];
   const disc = (x, y, z, r, h, b, c = b) =>
     turn(
       x,
@@ -214,7 +216,7 @@ function roverModel(type, side, part) {
     disc(0, 0, 24, 17, 1.4, dark);
     pod(25, 0, 6, 9, 24.8, 0.6, side ? skin : white);
   } else if (truck) {
-    // A six-wheel frame supports the mine truck, mobile base and repair rig.
+    // A common six-wheel frame supports the industrial vehicles.
     const amberCoat = ore ? gold : paint;
     pod(-1, 0, 83, 43, 7, 12, rubber, dark);
     pod(1, 0, 80, 47, 16, 6, metal, skin);
@@ -242,7 +244,42 @@ function roverModel(type, side, part) {
       pod(17, s * 19, 5, 5, 33, 3, brass, glow);
       pod(40, s * 14, 6, 8, 20, 5, white, glow);
     }
-    if (ore) {
+    if (ox) {
+      // Twin hoists tuck against the loading bed in transit. When the Ox
+      // stops they swing out past the wheels and lower their jade worklights.
+      const open = part / 4;
+      pod(-17, 0, 53, 39, 20, 6, trim, paint);
+      for (let j = 0; j < 4; j++) {
+        const x = -34 + 11 * j;
+        pod(x, 0, 10, 22, 25, 7, amber, j % 2 ? white : brass);
+        pod(x, 0, 3, 23, 26, 7, metal, trim);
+      }
+      for (const s of [-1, 1]) {
+        pod(-20, 21 * s, 43, 8, 22, 9, trim, paint);
+        for (let j = 0; j < 4; j++) pod(-35 + j * 10, 25 * s, 3, 2, 23, 8, brass);
+        const base = [-32, 16 * s, 28],
+          elbow = [-6 - open * 6, (17 + open * 2) * s, 36 + open * 14],
+          hook = [-33 + open * 12, (17 + open * 14) * s, 38 + open * 1.5];
+        disc(...base, 7, 4, dark, brass);
+        strut(base, elbow, 4, 3, amber, gold);
+        strut(elbow, hook, 3.5, 2, amber, gold);
+        disc(...elbow, 5, 3, amber, dark);
+        disc(...elbow, 3, 4, brass, gold);
+        const [x, y, z] = hook;
+        pod(x, y, 5, 6, z - 4, 7, trim, white);
+        const bottom = z - 6 - 11 * open;
+        pod(x, y, 1.8, 1.8, bottom, z - bottom, dark);
+        pod(x, y, 7, 7, bottom - 3, 4, brass, glow);
+        lamps.push([x, y, bottom - 2]);
+        pod(-42, s * 13, 5, 7, 9, 10, metal, white);
+        pod(-45, s * 13, 2, 6, 12, 4, 0xff751c);
+        const horn = [28, 33 * s, 30];
+        strut([34, 14 * s, 27], horn, 5, 3, amber, brass);
+        strut(horn, [14, 35 * s, 41], 3, 0.2, brass, white);
+      }
+      pod(44, 0, 10, 24, 14, 10, amber, brass);
+      for (const s of [-1, 1]) pod(48, 6 * s, 5, 5, 16, 5, dark);
+    } else if (ore) {
       pod(-16, 0, 55, 39, 19, 6, amber, dark);
       for (let i = 0; i < 5; i++) pod(-35 + 9 * i, 0, 6, 35, 25, 1.2, metal, skin);
       for (const s of [-1, 1]) {
@@ -311,6 +348,73 @@ function roverModel(type, side, part) {
         pod(-26, 0, 6, 17, 47, 6, amber, gold);
       }
     }
+  } else if (type === 'qilin') {
+    // A jade lamellar spine between two low lift pods. The branching crest
+    // sits above the mask so it remains legible from behind the guardian.
+    const jade = 0x168677,
+      scale = 0x43d5a7;
+    pod(-3, 0, 65, 30, 5, 11, trim, paint);
+    pod(6, 0, 49, 24, 14, 7, glass, glow, 0.63);
+    for (const s of [-1, 1]) {
+      const podEdge = [
+        [-39, 16 * s],
+        [-25, 28 * s],
+        [4, 27 * s],
+        [31, 18 * s],
+        [18, 12 * s],
+        [-18, 10 * s],
+      ];
+      deck(2, 8, dark, podEdge, glow);
+      deck(8, 16, paint, podEdge, white, 0.83);
+      for (const x of [-20, 8]) {
+        const y = 31 * s;
+        disc(x, y, 3, 11, 5, trim, brass);
+        disc(x, y, 8, 9, 1, white, glass);
+        disc(x, y, 9, 5, 1, jade, glow);
+      }
+      for (let j = 0; j < 4; j++) {
+        const x = 13 - 12 * j,
+          y = j === 0 ? 20 : 25;
+        const plate = [
+          [x - 14, y * s],
+          [x - 5, 12 * s],
+          [x + 9, 12 * s],
+          [x + 3, (y - 3) * s],
+        ];
+        deck(15, 19, trim, plate, brass, 0.95);
+        deck(19, 24 - j, brass, plate, paint, 0.77);
+      }
+      strut([-19, 20 * s, 18], [-47, 29 * s, 24], 6, 0.4, paint, brass);
+      strut([-22, 16 * s, 17], [-46, 12 * s, 13], 5, 1.2, trim, scale);
+      flare.push([-39, 20 * s, 8]);
+      const root = [22, 10 * s, 25],
+        fork = [10, 20 * s, 35];
+      strut(root, fork, 4, 3, amber, gold);
+      strut(fork, [-8, 22 * s, 44], 3, 0.25, amber, gold);
+      strut(fork, [13, 25 * s, 44], 2.7, 0.25, brass, white);
+      strut([1, 21 * s, 39], [1, 25 * s, 50], 1.8, 0.2, brass, gold);
+      lamps.push([1, 25 * s, 50]);
+      strut([26, 6 * s, 25], [16, 16 * s, 21], 4, 5, paint, white);
+      strut([37, 6 * s, 18], [26, 13 * s, 21], 2.3, 2.8, glass, glow);
+    }
+    for (let j = 0; j < 4; j++) {
+      const x = 4 - 10 * j,
+        h = 27 - 1.8 * j;
+      const plate = [
+        [x - 18, 0],
+        [x - 7, -14],
+        [x + 7, 0],
+        [x - 7, 14],
+      ];
+      deck(h - 7, h - 3, trim, plate, brass, 0.94);
+      deck(h - 3, h + 1, jade, plate, j % 2 ? scale : jade, 0.78);
+    }
+    strut([17, 0, 21], [40, 0, 14], 10, 6, trim, white);
+    strut([24, 0, 30], [41, 0, 20], 4.5, 1, brass, paint);
+    pod(40, 0, 13, 17, 9, 9, amber, brass);
+    pod(46, 0, 4, 10, 12, 4, dark, glass);
+    disc(21, 0, 29, 6, 2, brass, glow);
+    lamps.push([21, 0, 32]);
   } else {
     const ferry = type === 'carrier',
       prism = type === 'prism';
@@ -454,7 +558,7 @@ function roverModel(type, side, part) {
       }
     }
   }
-  const model = { parts, vents: flare };
+  const model = { parts, vents: flare, lamps };
   roverMeshes.set(key, model);
   return model;
 }
@@ -462,7 +566,7 @@ function roverModel(type, side, part) {
 const rotatingCab = u => u.type === 'vanguard' || u.type === 'siege';
 const modeledRover = u =>
   settings.quality === 'high' &&
-  (rotatingCab(u) || ['harvester', 'builder', 'rig', 'carrier', 'prism', 'skimmer'].includes(u.type));
+  (rotatingCab(u) || ['harvester', 'builder', 'rig', 'carrier', 'prism', 'skimmer', 'ox', 'qilin'].includes(u.type));
 function followHeading(a, b, limit) {
   const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
   return a + clamp(delta, -limit, limit);
@@ -473,7 +577,7 @@ function prepareRover(u, dt, g) {
   const goal = !rotatingCab(u) && !u.moving && g.get(u.target);
   f.yaw = followHeading(f.yaw, goal ? Math.atan2(goal.y - u.y, goal.x - u.x) : target, dt * 5.2);
   const load = u.type === 'harvester' ? (u.scripted || u.cargo >= 170 ? 'loaded' : u.cargo ? 'loading' : '') : '';
-  f.base = vehicleFrame(u, f.yaw, 0, load);
+  f.base = vehicleFrame(u, f.yaw, 0, u.type === 'ox' ? hingePose(f, !u.moving, dt) : load);
   if (rotatingCab(u)) {
     const v = g.get(u.target);
     const aim = v ? Math.atan2(v.y - u.y, v.x - u.x) : f.yaw;
@@ -500,6 +604,14 @@ function drawRover(ctx, u, t, g, scale, bob) {
       );
   }
   layer(f.base);
+  if ((u.type === 'ox' && !u.moving && u.disabled <= g.time) || (u.type === 'qilin' && u.energized)) {
+    const bright = settings.motion ? Math.cos(t * 5 + u.id) : 0;
+    for (const [a, b] of f.base.lamps) {
+      const x = (a / tileSize - 0.5) * w,
+        y = (b / tileSize - 0.5) * w;
+      light(ctx, x, y, w * (u.type === 'ox' ? 0.09 : 0.12), '#42ffbb', 0.76 + bright * 0.16);
+    }
+  }
   if (f.upper) {
     const delay = types[u.type].delay / (1 + u.rank * 0.09) / (u.overdrive > g.time ? 1.8 : 1);
     const flash = clamp((u.fireAt - g.time - delay + 0.18) / 0.18, 0, 1);

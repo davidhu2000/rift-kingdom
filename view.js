@@ -55,6 +55,17 @@ function light(ctx, x, y, r, color, alpha = 1) {
 }
 const pulseColors = ['#40d6ff', '#ff5929'];
 const heightOf = (u, t) => (u.domain === 'air' ? (u.type === 'wisp' ? 20 : 48) + 3 * Math.sin(t * 3 + u.id) : 0);
+function frozenDistrict(key) {
+  const img = art[0][key],
+    canvas = surface(img.width, img.height),
+    ctx = canvas.getContext('2d');
+  ctx.filter = 'saturate(0.23) brightness(0.82)';
+  ctx.drawImage(img, 0, 0);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = '#81c6ff50';
+  ctx.fillRect(0, 0, img.width, img.height);
+  return canvas;
+}
 // Static terrain details are drawn once. Use deterministic variation to keep saved games identical.
 function landscape(image, game) {
   const canvas = surface(WIDTH, HEIGHT),
@@ -204,6 +215,9 @@ class Battlefield {
     this.mask = this.fog.getContext('2d').createImageData(FOW_W, FOW_H);
 
     this.terrain = game.map;
+    this.dawn = game.story.kind === 'dawn';
+    this.warmth = 0;
+    if (this.dawn) this.frozen ??= districtArt.map(frozenDistrict);
     this.water = game.arena.naval || game.map === 'valley' ? new WaterSurface(game) : null;
     this.backdrop = null;
     this.map = landscape(this.images[game.map], game);
@@ -252,6 +266,14 @@ class Battlefield {
   home() {
     this.scale = this.normal;
     const base = this.game.teams[this.local].home;
+    if (this.dawn) {
+      // Frame the clinic and gardens beside the objective and selection panels.
+      const portrait = this.w < this.h * 0.84;
+      const zoom = portrait ? this.w / 820 : Math.max(this.h / 1070, Math.min(0.43, this.h / 860));
+      this.scale = clamp(zoom, this.fit, this.normal);
+      this.center(base.x + (portrait ? 180 : 65), base.y - 39);
+      return;
+    }
     this.center(base.x + (base.x < WIDTH / 2 ? 1 : -1) * (this.w / this.h < 0.9 ? 66 : 115), base.y + 12);
   }
   overview() {
@@ -392,6 +414,7 @@ class Battlefield {
     return cache.get(image);
   }
   image(u, paint = false) {
+    if (u.type === 'district') return u.linked ? art[0][districtArt[u.district]] : this.frozen[u.district];
     const bank = art[u.side || 0];
     const image = (u.back && bank[u.type + 'Back']) || bank[u.type];
     return paint ? this.paint(image, u.side, u.team) : image;
@@ -676,6 +699,19 @@ class Battlefield {
     ctx.restore();
     if (u.progress < 1) return;
     if (u.building) {
+      if (u.linked && (u.type === 'sunwell' || u.type === 'lantern')) {
+        const px = u.x,
+          py = b.y + b.h * (u.type === 'sunwell' ? 0.35 : 0.47);
+        light(ctx, px, py, b.w * 0.44, '#ffb342', settings.motion ? 0.59 + 0.1 * Math.sin(t * 3) : 0.59);
+        light(ctx, px, py, b.w * 0.14, '#ffedb0', 0.81);
+      }
+      if (u.type === 'district' && u.linked) {
+        const [x, y, color] = [[0.54, 0.4, '#62ecc7'], [0.4, 0.68, '#ffa51c'], [0.5, 0.44, '#ff96c6']][u.district];
+        light(ctx, b.x + b.w * x, b.y + b.h * y, b.w * 0.39, color, 0.71);
+        for (const s of [-1, 1]) light(ctx, u.x + b.w * 0.25 * s, u.y - b.h * 0.07, 24, '#ffba49', 0.69);
+      }
+      if (u.type === 'loom' && u.queue.length && u.disabled <= g.time && g.teams[u.team].online)
+        light(ctx, u.x, b.y + b.h * 0.77, 38, '#ffe486', settings.motion ? 0.62 + 0.2 * Math.sin(t * 8) : 0.65);
       if (u.type === 'gate' && pairedGate(g, u)) {
         light(ctx, u.x, b.y + b.h * 0.39, 39, '#55edff', 0.34 + 0.21 * Math.sin(t * 5));
         for (let j = 0; j < 11; j++) {
@@ -834,6 +870,7 @@ class Battlefield {
     }
   }
   health(ctx, u, selected, hover, g) {
+    if (u.type === 'district') return;
     const b = this.bounds(u),
       ratio = clamp(u.hp / u.max, 0, 1);
     const offline = u.team >= 0 && types[u.type].power < 0 && !g.teams[u.team].online;
@@ -881,6 +918,66 @@ class Battlefield {
     if (carrying(u)) label(ctx, '+' + carrying(u), u.x + w * 0.65, y + h, '#f5faff', 13 / scale);
     if (offline || u.disabled > g.time) label(ctx, '!', u.x, y - 5 / scale, '#ffc35b', 17 / scale);
     if (u.type === 'bridge' && u.broken) label(ctx, 'REPAIR', u.x, u.y, '#ffd579', 14 / scale);
+  }
+  powerLines(ctx, g, visible) {
+    const s = 1 / this.scale,
+      time = settings.motion ? this.elapsed : 0;
+    const portY = u => u.y - (u.type === 'kite' ? heightOf(u, this.elapsed) + 18 : u.width * 0.24);
+    for (const u of visible) {
+      if (!u.linked || (u.team !== this.local && u.type !== 'district')) continue;
+      if (!u.gridParent || !this.onScreen(u, GRID_REACH + 100)) continue;
+      const source = g.get(u.gridParent);
+      if (!source || !this.sees(g, source)) continue;
+      const y = portY(source),
+        end = portY(u),
+        gold = u.type === 'district',
+        color = gold ? '#ffd275' : '#72f6dc';
+      line(ctx, source.x, y, u.x, end, '#051c22aa', 4.4 * s);
+      line(ctx, source.x, y, u.x, end, color + '63', 3 * s);
+      line(ctx, source.x, y, u.x, end, color, 1.3 * s);
+      if (settings.quality !== 'low') {
+        const f = (time * 0.56 + u.id * 0.34) % 1,
+          x = source.x + (u.x - source.x) * f,
+          py = y + (end - y) * f;
+        light(ctx, x, py, 12 * s, color, 0.8);
+        oval(ctx, x, py, 2 * s, 2 * s, '#ffffeb');
+      }
+    }
+  }
+  gridGuide(ctx, g, ui) {
+    if (ui.power || ui.build || ui.selected.size !== 1) return;
+    const single = g.get(ui.selected.values().next().value),
+      s = 1 / this.scale;
+    if (!single || single.team !== this.local) return;
+    if (single.type === 'ox') {
+      oval(ctx, single.x, single.y, OX_RADIUS, OX_RADIUS, '#fff1a80e', '#ffd57bce', 1.4 * s);
+      return;
+    }
+    if (!types[single.type].grid) return;
+    const p = single.type === 'kite' && !replay && (ui.previewOrder?.start || ui.pointer);
+    const moving = p && !near(single, p, 28);
+    // A moving Kite can only draw from the network that remains after takeoff.
+    const source = moving ? closest(p, g.gridLinks(this.local, single).keys()) : single;
+    const live = moving ? source && near(source, p, GRID_REACH) : single.linked;
+    ctx.save();
+    ctx.setLineDash([7 * s, 5 * s]);
+    if (source) oval(ctx, source.x, source.y, GRID_REACH, GRID_REACH, null, '#72f6dcbb', 1.45 * s);
+    if (moving && live) line(ctx, source.x, source.y, p.x, p.y, '#82ffdf', 2 * s);
+    ctx.restore();
+    this.showWarmth(ctx, g, moving ? p : single, live);
+    if (moving && !live) label(ctx, 'Outside grid', p.x, p.y + 29 * s, '#ffc4b3', 13 * s);
+  }
+  showWarmth(ctx, g, p, linked) {
+    const color = linked ? '#ffcf6a' : '#ff876b';
+    oval(ctx, p.x, p.y, GRID_RADIUS, GRID_RADIUS, color + '15', color + 'cd', 1.7 / this.scale);
+    if (linked && this.dawn) {
+      for (const id of g.story.targets) {
+        const district = g.get(id);
+        if (!district || !near(district, p, GRID_RADIUS)) continue;
+        line(ctx, p.x, p.y, district.x, district.y, '#ffdd8b', 2 / this.scale);
+        light(ctx, district.x, district.y, 142, '#ffd56a', 0.51);
+      }
+    }
   }
   orderPath(ctx, u, ui) {
     const scale = this.scale,
@@ -1105,6 +1202,10 @@ class Battlefield {
     }
     for (const u of marks) {
       if (!this.onScreen(u, 48)) continue;
+      if (u.type === 'district') {
+        this.districtLabel(ctx, u);
+        continue;
+      }
       const b = u.type ? this.bounds(u) : { y: u.y };
       if (!u.type && g.options.training) oval(ctx, u.x, u.y, 51, 31, '#fcbc4f4a', '#ffda66', 2.3 / this.scale);
       const s = 1 / this.scale,
@@ -1138,6 +1239,28 @@ class Battlefield {
       ctx.restore();
     }
   }
+  districtLabel(ctx, u) {
+    const color = u.linked ? '#ffda88' : '#a6deff',
+      s = 1 / this.scale,
+      b = this.bounds(u);
+    ctx.save();
+    const beside = (b.y - this.top) * this.scale < 38;
+    ctx.translate(beside ? b.x + b.w + 46 * s : u.x, beside ? b.y + b.h / 2 : b.y - 22 * s);
+    ctx.scale(s, s);
+    const small = this.w < 720 || this.scale < 0.5;
+    ctx.font = '700 ' + (small ? 11 : 13) + 'px Barlow';
+    ctx.textAlign = 'center';
+    const title = small ? u.title.split(' ').at(-1) : u.title;
+    const w = Math.ceil(ctx.measureText(title).width / 2) + 16;
+    ctx.fillStyle = '#071722eb';
+    ctx.fillRect(-w, -11, w * 2, 22);
+    line(ctx, -w, 11, w, 11, color, 1.5);
+    shape(ctx, beside ? [[-w, -4], [-w, 4], [-w - 5, 0]] : [[-4, 12], [4, 12], [0, 16]], color);
+    oval(ctx, -w + 11, 0, 3.7, 3.7, u.linked ? color : null, color, 1.6);
+    ctx.fillStyle = u.linked ? '#fff0be' : '#e3f6ff';
+    ctx.fillText(title, 6, 4);
+    ctx.restore();
+  }
   preview(ctx, g, ui) {
     const p = ui.pointer,
       team = this.local,
@@ -1156,20 +1279,24 @@ class Battlefield {
     }
     if (!ui.build) return;
     const type = ui.build,
-      d = types[type],
-      dock = type === 'dock',
-      radius = dock ? 565 : BUILD_RADIUS;
+      d = types[type];
     ctx.setLineDash([7 * s, 6 * s]);
-    for (const u of g.actors)
-      if (
-        u.team === team &&
-        active(u) &&
-        u.building &&
-        !types[u.type].defense &&
-        !['pump', 'uplink'].includes(u.type)
-      ) {
-        oval(ctx, u.x, u.y, radius, radius, null, '#a2fff953', 1.45 * s);
+    for (const u of g.actors) {
+      if (u.team !== team) continue;
+      const radius = g.buildReach(u, type);
+      if (!radius || !this.onScreen(u, radius)) continue;
+      oval(ctx, u.x, u.y, radius, radius, null, type === 'lantern' ? '#72f6dcbd' : '#a2fff953', 1.45 * s);
+    }
+    if (type === 'sunwell') {
+      for (const u of g.actors) {
+        if (u.team === team && types[u.type].grid && !u.linked && near(u, p, GRID_REACH))
+          line(ctx, u.x, u.y, p.x, p.y, '#72f6dc', 2 * s);
       }
+    }
+    if (type === 'lantern') {
+      const source = g.gridSource(team, p);
+      if (source) line(ctx, source.x, source.y, p.x, p.y, '#72f6dc', 2 * s);
+    }
     ctx.setLineDash([]);
     const positions = type === 'wall' && ui.wall ? wallPoints(ui.wall, p) : [p];
     let error = '';
@@ -1187,6 +1314,7 @@ class Battlefield {
       };
       if (msg) error = msg;
       const b = this.bounds(u);
+      if (type === 'sunwell' || type === 'lantern') this.showWarmth(ctx, g, pos, !msg);
       if (d.range) oval(ctx, u.x, u.y, d.range, d.range, color + '18', color + 'bd', 1.6 * s);
       const r = u.radius * 1.35;
       shape(
@@ -1237,7 +1365,9 @@ class Battlefield {
       else oval(ctx, u.x, u.y, 13, 13, ui.selected.has(u.id) ? '#fff' : c, '#092533', 3);
     }
     for (const p of objective(g, this.local).marks) {
-      const r = 49 + Math.sin(this.elapsed * 4) * 8;
+      const r = 49 + (settings.motion ? Math.sin(this.elapsed * 4) * 8 : 0);
+      const district = p.type === 'district',
+        color = district && !p.linked ? '#9edcff' : '#ffc762';
       shape(
         ctx,
         [
@@ -1246,10 +1376,11 @@ class Battlefield {
           [p.x + r, p.y],
           [p.x, p.y + r],
         ],
-        null,
-        '#ffc762',
+        district ? '#081927ce' : null,
+        color,
         8
       );
+      if (district && p.linked) oval(ctx, p.x, p.y, 19, 19, color);
     }
     for (const e of this.effects)
       if (e.kind === 'ping' || e.kind === 'alert') {
@@ -1271,7 +1402,7 @@ class Battlefield {
   illuminate(ctx, g, actors, t) {
     const mode = settings.lighting;
     const local = {
-      valley: 0.03,
+      valley: this.dawn ? 0.87 - this.warmth * 0.7 : 0.03,
       basin: 0.1,
       sound: 0.05,
       junction: 0.78,
@@ -1313,7 +1444,7 @@ class Battlefield {
       c.globalCompositeOperation = 'destination-out';
       for (const u of actors) {
         if (u.type === 'wall' || u.type === 'bridge') continue;
-        const lit = u.building && g.teams[u.team]?.online && active(u);
+        const lit = u.building && (u.type === 'district' ? u.linked : g.teams[u.team]?.online && active(u));
         const radius = u.width * (lit ? 1.7 : 1.06);
         contact(c, u.x, u.y - u.width * 0.22, radius, radius * 0.75, lit ? 0.91 : 0.67);
       }
@@ -1385,7 +1516,7 @@ class Battlefield {
   }
   weather(ctx, t) {
     if (!settings.weather || settings.quality === 'low') return;
-    const cold = this.terrain === 'frost',
+    const cold = this.terrain === 'frost' || (this.dawn && settings.motion),
       rain = this.terrain === 'junction',
       hot = this.terrain === 'caldera',
       dust = this.terrain === 'basin';
@@ -1401,7 +1532,7 @@ class Battlefield {
       }
     }
     if (cold || rain || hot || dust) {
-      const count = rain ? 320 : cold ? 175 : 70;
+      const count = this.dawn ? 125 * (1 - this.warmth) : rain ? 320 : cold ? 175 : 70;
       for (let i = 0; i < count; i++) {
         const x = ((i * 139.37 + t * (rain ? 158 : 30 + (i % 32))) % (this.w + 45)) - 22;
         const fall = ((i * 81.56 + t * (rain ? 733 : cold ? 34 + (i % 44) : 23 + (i % 12))) % (this.h + 42)) - 21;
@@ -1456,6 +1587,10 @@ class Battlefield {
     if (this.shake > 0) ctx.translate(Math.sin(t * 120) * this.shake, Math.cos(t * 100) * this.shake * 0.5);
     ctx.scale(scale, scale);
     ctx.translate(-this.left, -this.top);
+    if (this.dawn) {
+      const live = g.story.targets.filter(id => g.get(id)?.linked).length / 3;
+      this.warmth += (live - this.warmth) * (settings.motion ? Math.min(1, dt * 1.6) : 1);
+    }
     if (g.options.fog && !replay?.reveal && !this.scene) this.fogLayer(g);
     this.drawTerrain(ctx, t);
     this.drawZones(ctx, g);
@@ -1474,7 +1609,9 @@ class Battlefield {
       if (u.domain === 'sea') prepareShip(u, dt, t);
       if (modeledRover(u)) prepareRover(u, dt, g);
       this.shadow(ctx, u);
+      if (u.type === 'district' && u.linked) light(ctx, u.x, u.y, 187, '#ffab47', 0.5);
     }
+    if (!g.teams[this.local].side) this.powerLines(ctx, g, visible);
     for (const u of actors) {
       if (u.type === 'bridge') continue;
       const selected = ui.selected.has(u.id),
@@ -1493,6 +1630,7 @@ class Battlefield {
     for (const c of this.scars) c.age += dt;
     while (this.scars[0]?.age > 64) this.scars.shift();
     if (!this.scene) {
+      if (!g.teams[this.local].side) this.gridGuide(ctx, g, ui);
       for (const u of actors) this.health(ctx, u, ui.selected.has(u.id), ui.hover === u.id, g);
       this.markers(ctx, g);
     }
