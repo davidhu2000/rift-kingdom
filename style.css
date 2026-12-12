@@ -48,6 +48,8 @@ nav{gap:5px}
 nav button,.icon{font:700 17px Chakra;min-width:38px;height:37px;font-size:21px;color:#d5dfe5;border-radius:3px}
 #speed{padding:0 8px;gap:4px;font-size:17px}
 #speed i{font-size:19px}
+#start{color:var(--accent);border:1px solid #977537;background:#ffb44312;padding:0 12px;font-size:15px;gap:5px;margin-right:4px}
+#start:hover{background:#ffb44325}
 #pause{border:1px solid #52616c;background:linear-gradient(#36434d,#26323b);margin-left:6px}
 #pause:hover,.icon:hover{border-color:var(--accent)}
 main{display:grid;grid-template-columns:minmax(0,1fr) var(--rail);min-height:0}
@@ -89,10 +91,11 @@ button.notice{pointer-events:auto}
 #count:empty{display:none}
 #readout{width:133px;align-self:center;white-space:nowrap}
 #role{font-size:10px;letter-spacing:1.3px;color:var(--blue);margin-bottom:3px;overflow:hidden;text-overflow:ellipsis}
-#name{font:700 22px/1 Condensed;text-transform:uppercase;letter-spacing:.45px}
+#name{display:block;font:700 22px/1 Condensed;text-transform:uppercase;letter-spacing:.45px}
 #health{height:6px;background:#060b0f;margin:10px 0 3px;padding:1px}
 #health div{background:var(--green);height:100%}
-#hp{font:bold 11px/1.1 Chakra;color:#bccad4;letter-spacing:.4px}
+#hp{display:block;font:bold 11px/1.1 Chakra;color:#bccad4;letter-spacing:.4px}
+#health[hidden]+#hp{margin-top:5px}
 #actions{display:flex;align-items:stretch;padding:4px 0 4px 13px;border-left:1px solid #43505a;gap:6px}
 #actions:empty{display:none}
 #actions button{width:clamp(55px,4.5vw,76px);background:linear-gradient(#2c3943,#1e2932);border:1px solid #4a5964;border-radius:3px;flex-direction:column;font:700 12px/1 Barlow;gap:8px;color:#dce6ec;padding-top:11px}
@@ -165,6 +168,9 @@ h2{margin:4px 0 0;font:700 34px/1.1 Condensed;letter-spacing:.8px;text-transform
 #dialog-body i{font-size:20px}
 #dialog-body .buttons{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 #dialog-body .chosen{color:var(--accent);border-color:var(--accent);background:#493820}
+#dialog-body .maps button{flex-direction:column;align-items:stretch;padding:4px 4px 8px}
+.maps canvas{width:100%}
+#dialog-body>small{color:var(--dim);margin-top:3px}
 #dialog-body .keys{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:12px}
 .keys kbd{color:white;font-size:12px;text-align:right}
 .summary{display:flex;gap:12px;justify-content:space-between;padding:8px 0 16px}
@@ -230,6 +236,7 @@ h2{margin:4px 0 0;font:700 34px/1.1 Condensed;letter-spacing:.8px;text-transform
   .objective{padding:7px 11px;gap:9px}
 }
 @media(max-width:930px){
+  #start{padding:0 6px;font-size:13px}
   h1,.clock i,#speed i{display:none}
   .stat{padding:0 12px}
   #selection{height:84px;gap:8px;padding:7px}
@@ -330,7 +337,7 @@ h2{margin:4px 0 0;font:700 34px/1.1 Condensed;letter-spacing:.8px;text-transform
   #tip{display:none}
 }
 @media(max-width:550px){
-  #sound,#speed,.clock{display:none}
+  #sound,#speed,.clock,#start{display:none}
   .brand img{width:26px}
   .stat{padding:0 clamp(5px,1.7vw,9px)}
   .stat i{margin-right:1px}

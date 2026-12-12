@@ -23,7 +23,8 @@
       </div>
     </div>
     <nav aria-label="Game settings">
-      <span class="clock"><i data-icon="clock"></i><time id="clock">00:00</time></span>
+      <button id="start" data-tip="Start skirmish|Your first order also starts the clock."><i data-icon="play"></i>Start</button>
+      <span id="time" class="clock" hidden><i data-icon="clock"></i><time id="clock">00:00</time></span>
       <button id="speed" aria-label="Change game speed" data-tip="Game speed|Cycle through 1×, 1.5×, 2× and 0.5×."><i data-icon="speed"></i><span>1×</span></button>
       <button id="sound" aria-label="Sound" data-tip="Sound on" aria-pressed="true"><i data-icon="sound"></i></button>
       <button id="help" aria-label="How to play" data-tip="How to play  ·  ?"><i data-icon="help"></i></button>
@@ -32,8 +33,8 @@
   </header>
   <main>
     <section id="field" aria-label="Battlefield">
-      <canvas id="world" aria-label="Twin Crossing battlefield. Select a unit, then click a destination or an enemy."></canvas>
-      <button class="objective plate" id="objective" data-tip="Locate enemy HQ|Destroy the red headquarters across the river. Defend your blue HQ.">
+      <canvas id="world" aria-label="Battlefield. Select a unit, then click a destination or an enemy."></canvas>
+      <button class="objective plate" id="objective" data-tip="Locate enemy HQ|Destroy the red headquarters. Defend your blue HQ.">
         <i data-icon="objective"></i>
         <span><small>Primary objective</small><b>Destroy the enemy HQ</b></span>
         <i data-icon="locate"></i>
@@ -63,7 +64,7 @@
           <canvas id="mini" width="600" height="400" aria-label="Minimap. Click or drag to move the camera."></canvas>
           <span></span>
         </div>
-        <div class="map-label"><i data-icon="location"></i><strong>Twin Crossing</strong>
+        <div class="map-label"><i data-icon="location"></i><strong id="map-name">Twin Crossing</strong>
           <button id="army" data-tip="Select army  ·  F|Select all combat units, including support drones." aria-label="Select army"><i data-icon="select"></i></button>
           <button id="overview" data-tip="Map overview  ·  Tab" aria-label="Toggle map overview"><i data-icon="expand"></i></button>
         </div>

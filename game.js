@@ -38,7 +38,8 @@ function faction(credits) {
   return {credits, queue:[], lost:0, kills:0, mined:0, count:0, supply:0, demand:0, cap:0, online:true, ready:{}};
 }
 class Match {
-  constructor(difficulty,notify,fx) {
+  constructor(difficulty,notify,fx,map='valley') {
+    this.map=map;
     this.difficulty=difficulty;
     this.notify=notify;
     this.fx=fx;
@@ -49,11 +50,12 @@ class Match {
     this.actors=[];
     this.byId=new Map();
     this.nextId=1;
-    this.nav=new Navigation();
+    this.nav=new Navigation(map);
     this.ai={wave:0, attack:modes[difficulty].first, plan:7, train:8, roster:0};
     this.alertAt=0;
-    this.ore=[[110,668],[475,788],[465,175],[1388,291],[1065,741],[1044,175]]
-      .map(([x,y],i)=>({id:-1-i,x,y,radius:34,stock:14400}));
+    this.ore=maps[map].deposits.map(([x,y],i)=>({
+      id:-1-i,x,y,radius:34,stock:map==='basin' && i%2===0 ? 5760:14400,
+    }));
     for (const [type,x,y] of [
       ['hq',290,503],['plant',180,459],['barracks',386,432],['refinery',196,566],['factory',355,586],['tower',509,421],
     ]) this.create(0,type,x,y);
@@ -92,6 +94,7 @@ class Match {
     this.recount();
   }
   recount() {
+    const wasOnline=this.teams[0].online;
     for (const t of this.teams) {
       t.count=t.supply=t.demand=t.cap=0;
       t.ready={};
@@ -106,6 +109,7 @@ class Match {
       else t.demand-=spec.power;
     }
     for (const t of this.teams) t.online=t.supply>=t.demand;
+    if (wasOnline && !this.teams[0].online && !this.result) this.notify('Low power · build a Power Plant','warning');
   }
   visible(u) {
     if (u.team===0 || u.building || this.teams[0].ready.relay) return true;
@@ -120,12 +124,12 @@ class Match {
     if (t.credits<spec.cost) return 'Insufficient credits';
     return '';
   }
-  train(team,type) {
+  train(team,type,source=null) {
     const error=this.requirement(team,type);
     if (error) { if (!team) this.notify(error,'error'); return false; }
     const t=this.teams[team];
     t.credits-=types[type].cost;
-    t.queue.push({type,elapsed:0});
+    t.queue.push({type,elapsed:0,source:source?.type===types[type].source ? source.id : null});
     this.started=true;
     return true;
   }
@@ -176,7 +180,8 @@ class Match {
     job.elapsed+=dt*(t.online?1:.35)*(1+.25*(t.ready[spec.source]-1));
     if (job.elapsed>=spec.time) {
       t.queue.shift();
-      this.spawn(this.list(team,spec.source)[0],job.type);
+      const factory=this.get(job.source);
+      this.spawn(active(factory)?factory:this.list(team,spec.source)[0],job.type);
     }
   }
   placement(team,type,p) {
@@ -185,7 +190,7 @@ class Match {
       return 'Build closer to your base';
     for (let y=p.y-radius*.7;y<=p.y+radius*.7+4;y+=4) {
       for (let x=p.x-radius;x<=p.x+radius+4;x+=4) {
-        if (terrain[indexAt(x,y)]) return 'Requires clear land';
+        if (this.nav.terrain[indexAt(x,y)]) return 'Requires clear land';
       }
     }
     for (const obj of [...this.actors,...this.ore]) {
@@ -207,6 +212,7 @@ class Match {
   }
   sell(u) {
     if (!u.building || u.type==='hq' || u.team || u.hp<=0) return;
+    this.started=true;
     const value=Math.floor(types[u.type].cost*(active(u)?.5*u.hp/types[u.type].hp:1));
     this.teams[0].credits+=value;
     this.notify((active(u)?'Sold':'Canceled')+' · +'+value+' credits','cash');
@@ -220,6 +226,7 @@ class Match {
       u.progress+=dp;
       u.hp=Math.min(spec.hp,u.hp+dp*.75*spec.hp);
       if (u.progress>=1) {
+        if (spec.hp-u.hp<.001) u.hp=spec.hp;
         this.recount();
         if (u.type==='refinery' && t.count<MAX_CAP) this.spawn(u,'harvester');
         if (!u.team) this.notify(spec.name+' online','ready',u);
@@ -244,11 +251,11 @@ class Match {
       return {x:(p?.x||0)+(i%cols-(count-1)/2)*spacing,
               y:(p?.y||0)+(row-(Math.ceil(group.length/cols)-1)/2)*spacing*.78};
     });
-    group.sort((a,b)=>dist(a,p||a)-dist(b,p||b));
+    if (p) group.sort((a,b)=>dist(a,p)-dist(b,p));
     for (const u of group) {
       let action=order;
       if (order==='mine' && u.type!=='harvester') continue;
-      if (order==='heal' && u.type!=='wisp') continue;
+      if (order==='heal' && (u.type!=='wisp' || u===focus)) continue;
       if (order==='attack' && !types[u.type].damage) action=u.type==='wisp'?'push':'idle';
       if (order==='push' && u.type==='harvester') action='idle';
       u.order=action;
@@ -360,11 +367,15 @@ class Match {
     }
     const bonus=(u.type==='strider' && v.building) || (u.type==='skimmer' && v.type==='ranger');
     v.hp-=spec.damage*(bonus?2:1);
-    v.flash=this.time+.12;
     this.fx('pulse',u,v);
     if (!v.team && v.building && this.time>=this.alertAt) {
       this.notify('Base under attack','warning',v);
       this.alertAt=this.time+10;
+    }
+    if (v.team && v.building && this.difficulty!=='relaxed' && this.time>=(this.ai.respond||0)) {
+      const guards=this.list(1).filter(a=>isFighter(a) && a.order==='idle' && dist(a,v)<240);
+      this.command(guards.slice(0,modes[this.difficulty].reserve),'push',u);
+      this.ai.respond=this.time+8;
     }
     if (v.hp<=0) {
       this.teams[v.team].lost++;
@@ -488,7 +499,6 @@ class Match {
   tick(dt) {
     if (!this.started || this.result) return;
     this.time+=dt;
-    const power=this.teams[0].online;
     this.computer();
     this.production(0,dt);
     this.production(1,dt);
@@ -503,6 +513,5 @@ class Match {
     }
     if (this.actors.some(u=>u.hp<=0)) this.removeDead();
     this.separate(dt);
-    if (power && !this.teams[0].online) this.notify('Low power · build a Power Plant','warning');
   }
 }

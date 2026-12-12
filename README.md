@@ -4,9 +4,16 @@ An original single-player, isometric real-time strategy game. Build a base, mine
 
 ## Play
 
-Download the repository as a ZIP, extract it, then open [index.html](index.html) in a modern browser. Keep the assets and scripts next to the page. Everything runs locally, including graphics and sound.
+[Download Riftline.html](https://github.com/davidhu2000/riftline/releases/latest/download/Riftline.html) and open it in a modern browser. Everything runs locally, including graphics and sound.
 
-Your blue base starts on the left. Your first order starts the match. Destroy the red **Command HQ** to win. Select the objective to locate it. Open the pause menu to change difficulty, save on this device or start over.
+Your blue base starts on the left. Press **Start** or issue an order to begin. Destroy the red **Command HQ** to win. Select the objective to locate it. Open the pause menu to save your progress in this browser. Loading the file in another browser or from another location may use a different save slot.
+
+![Riftline gameplay at Twin Crossing](docs/twin-crossing.jpg)
+
+Open **Pause → New skirmish** for two battlefields and three computer opponents. Relaxed gives you time to build, Standard sends regular waves, and Veteran attacks early and often.
+
+- **Twin Crossing** has two bridges. Each side has three crystal fields.
+- **Red Basin** has an open pass. The starting fields run out sooner, leaving two deposits in the center.
 
 ## Controls
 
@@ -33,7 +40,9 @@ On touchscreens, tap a unit and then a destination. Drag to pan, pinch to zoom a
 - Build enough Power Plants. When demand exceeds supply, towers go offline and production slows. A Relay reveals enemy units and unlocks Striders and Wisps.
 - Set rally points on Factories and Barracks. Keep Wisps near damaged units. Use the minimap to give orders across the battlefield.
 
-## Source
+## Development
+
+Clone the repository or extract the source ZIP, then open [index.html](index.html) directly. Keep the assets and scripts next to the page. To package a single-file copy, run `node export.mjs` from the project root and open `dist/Riftline.html`.
 
 The game uses plain JavaScript, Canvas 2D and Web Audio. No dependencies or build step. [map.js](map.js) owns terrain and navigation, [game.js](game.js) runs the simulation at 25 ticks per second, [view.js](view.js) renders the battlefield, and [app.js](app.js) handles input, menus, sound and local saves.
 

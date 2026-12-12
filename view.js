@@ -37,7 +37,7 @@ const art=[{},{}];
 // Build the smaller sprite sizes once, instead of resampling full atlas cells on every frame.
 const scaledImages=new WeakMap();
 function scaled(image,pixels) {
-  const width=2**Math.ceil(Math.log2(pixels));
+  const width=Math.round(1.3*2**(Math.ceil(2*Math.log2(pixels))*.5));
   if (width>=image.width) return image;
   if (!scaledImages.has(image)) scaledImages.set(image,new Map());
   const sizes=scaledImages.get(image);
@@ -51,9 +51,10 @@ function scaled(image,pixels) {
   return sizes.get(width);
 }
 async function loadArt() {
-  const [map,buildings,units]=await Promise.all(['valley','structures','units'].map(async name=>{
+  const files=['assets/valley.png','assets/basin.png','assets/structures.png','assets/units.png'];
+  const [valley,basin,buildings,units]=await Promise.all(files.map(async src=>{
     const image=new Image();
-    image.src='assets/'+name+'.png';
+    image.src=src;
     await image.decode();
     return image;
   }));
@@ -64,7 +65,7 @@ async function loadArt() {
       art[team][name+'Back']=sprite(units,back,team);
     }
   }
-  return map;
+  return {valley,basin};
 }
 function portrait(canvas,type,team=0) {
   const image=art[team][type], ctx=canvas.getContext('2d');
@@ -106,23 +107,24 @@ function label(ctx,text,x,y,color,size) {
 }
 
 // Static terrain details are drawn once. Use deterministic variation to keep saved games identical.
-function landscape(image) {
+function landscape(image,game) {
   const canvas=surface(WIDTH*2,HEIGHT*2), ctx=canvas.getContext('2d');
   ctx.scale(2,2);
   ctx.drawImage(image,0,0);
-  ctx.fillStyle='#0538431a';
+  ctx.fillStyle=game.map==='basin'?'#42263824':'#0538431a';
   ctx.fillRect(0,0,WIDTH,HEIGHT);
   let seed=337;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   for (let i=0;i<3300;i++) {
     const x=rand()*WIDTH,y=rand()*HEIGHT;
-    if (terrain[indexAt(x,y)]) continue;
+    if (game.nav.terrain[indexAt(x,y)]) continue;
     const tint=rand()>.5?'#fbef9b6e':'#123c273c';
     for (let j=0;j<3;j++) {
       const px=x+rand()*5;
       line(ctx,px,y,px+rand()*2-1,y-rand()*2.8,tint,.75);
     }
   }
+  if (game.map==='basin') return canvas;
   // Feather the edges of the vehicle tracks into the grass.
   for (const path of [
     [[84,368],[234,511],[421,545],[521,399],[594,260]],[[132,685],[176,559],[284,502],[344,370],[396,272]],
@@ -153,12 +155,21 @@ function landscape(image) {
 }
 
 class Battlefield {
-  constructor(image) {
+  constructor(images) {
     this.canvas=$('world');
     this.ctx=this.canvas.getContext('2d',{alpha:false});
     this.mini=$('mini').getContext('2d',{alpha:false});
-    this.map=landscape(image);
+    this.images=images;
     this.minimap=surface(600,400);
+    this.effects=[];
+    this.elapsed=0;
+    this.minimapTime=0;
+    this.resize();
+  }
+  setMap(game) {
+    if (this.terrain===game.map) return;
+    this.terrain=game.map;
+    this.map=landscape(this.images[game.map],game);
     const mapCtx=this.minimap.getContext('2d');
     mapCtx.imageSmoothingQuality='high';
     mapCtx.drawImage(this.map,0,0,600,400);
@@ -166,11 +177,6 @@ class Battlefield {
     mapCtx.fillRect(0,0,600,400);
     for (let x=0;x<600;x+=50) line(mapCtx,x,0,x,400,'#a9d5e52c',1);
     for (let y=0;y<400;y+=50) line(mapCtx,0,y,600,y,'#a9d5e52c',1);
-    this.effects=[];
-    this.elapsed=0;
-    this.minimapTime=0;
-    this.resize();
-    this.home();
   }
   resize() {
     const {width,height}=this.canvas.getBoundingClientRect();
@@ -178,7 +184,7 @@ class Battlefield {
     this.canvas.width=Math.round(width*dpr);
     this.canvas.height=Math.round(height*dpr);
     this.w=width;this.h=height;
-    this.normal=width/height<.9 ? Math.max(width/555,height/HEIGHT) : Math.max(width/820,height/620);
+    this.normal=width/height<.9 ? Math.max(width/555,height/HEIGHT) : clamp(width/820,height/620,height/510);
     this.fit=Math.min(width/WIDTH,height/HEIGHT);
     this.scale=clamp(ratio*this.normal,this.fit,this.normal*2.65);
     this.dpr=dpr;
@@ -238,6 +244,7 @@ class Battlefield {
   }
   drawTerrain(ctx,t) {
     ctx.drawImage(this.map,0,0,WIDTH,HEIGHT);
+    if (this.terrain==='basin') return;
     // Moving glints stay between the river banks, off the bridge decks.
     for (let i=0;i<110;i++) {
       const y=(i*47+t*(2+i%4))%HEIGHT;

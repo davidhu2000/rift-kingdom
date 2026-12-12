@@ -41,23 +41,44 @@ function inside(x,y,polygon) {
   return hit;
 }
 
-const terrain = Uint8Array.from({length: COLS*ROWS}, (_, i) => {
+const mesas = [
+  [[0,0],[1536,0],[1536,296],[1439,216],[1322,180],[1206,184],[1156,129],[968,123],[842,219],
+   [812,299],[760,368],[682,289],[648,174],[554,134],[436,161],[362,200],[159,204],[0,313]],
+  [[0,742],[190,863],[414,885],[532,871],[631,794],[702,652],[753,618],[820,702],[882,868],
+   [1067,864],[1192,788],[1305,820],[1536,661],[1536,1024],[0,1024]],
+];
+const maps = {
+  valley: {
+    name:'Twin Crossing', description:'Two bridges and rich crystal fields behind each base.',
+    deposits:[[110,668],[475,788],[465,175],[1388,291],[1065,741],[1044,175]],
+  },
+  basin: {
+    name:'Red Basin', description:'An open canyon with two contested crystal fields in the pass.',
+    deposits:[[110,668],[691,407],[1388,291],[845,581]],
+  },
+};
+function makeTerrain(map) {
+  return Uint8Array.from({length: COLS*ROWS}, (_, i) => {
   const {x,y} = centerOf(i);
   if (x<16 || x>WIDTH-16 || y<16 || y>HEIGHT-16) return 1;
+  if (map==='basin') return Number(mesas.some(p=>inside(x,y,p)));
   if (inRiver(x,y)) return (y>=240 && y<=274) || (y>=680 && y<=717) ? 2 : 1;
   return Number(cliffs.some(p => inside(x,y,p)) ||
     outcrops.some(([cx,cy,w,h]) => ((x-cx)/w)**2 + ((y-cy)/h)**2 < 1));
-});
+  });
+}
 
 // Search storage is shared between orders. Only structures change walkability.
 class Navigation {
-  constructor() {
+  constructor(map) {
+    const terrain=this.terrain=makeTerrain(map);
     this.blocked = new Uint8Array(terrain.length);
     this.parent = new Int32Array(terrain.length);
     this.queue = new Int32Array(terrain.length);
     this.version = 0;
   }
   rebuild(buildings, ore) {
+    const {terrain}=this;
     for (let i=0;i<terrain.length;i++) this.blocked[i] = terrain[i] === 1;
     for (const obj of [...buildings,...ore]) {
       if (obj.hp<=0 || obj.stock<=0) continue;

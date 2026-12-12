@@ -27,6 +27,7 @@ const paths = {
   move:'M12 2v20 M2 12h20 M8 6l4-4 4 4 M8 18l4 4 4-4 M6 8l-4 4 4 4 M18 8l4 4-4 4',
   attack:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 1v6 M12 17v6 M1 12h6 M17 12h6 M12 12h.1',
   hold:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5z M12 7v9 M8 10h8',
+  follow:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
   stop:'M5 5h14v14H5z',
   mine:'M2 10 7 4h10l5 6-10 11z M2 10h20 M7 4l5 17 5-17',
   rally:'M5 22V3 M5 4q4-3 8 0t8 0v10q-4 3-8 0t-8 0',
@@ -49,8 +50,8 @@ const compact=()=>matchMedia('(max-width:760px)').matches;
 const aside=document.querySelector('aside'), dialog=$('dialog');
 const ui={selected:new Set(),hover:null,tab:'structures',pointer:null,box:null,build:null,action:null};
 const groups=new Map(), keys=new Set(), touchPoints=new Map();
-let game,view,speed=1,modal='',choice='standard',paused=false,saved=false;
-let lastFrame=0,accumulator=0,hudTime=0,prevSelection='',lastPick=null,drag=null,pinch=null,confirmSell=0;
+let game,view,speed=1,modal='',choice='standard',mapChoice='valley',paused=false,saved=false;
+let lastFrame=0,accumulator=0,hudTime=0,endAt=0,prevSelection='',lastPick=null,drag=null,pinch=null,confirmSell=0;
 const audio={
   on:true, ctx:null,
   unlock() {
@@ -91,7 +92,8 @@ const audio={
     else this.tone(670,580,.09,.038);
   },
 };
-document.addEventListener('pointerdown',()=>audio.unlock(),true);
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse') audio.unlock();},true);
+document.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse') audio.unlock();},true);
 
 function notify(text,kind='ready',unit=null) {
   const messages=$('messages');
@@ -106,6 +108,7 @@ function notify(text,kind='ready',unit=null) {
   audio.play(kind);
 }
 function effect(kind,a,b,value) {
+  if (kind==='burst' && a.type==='hq') focusAt(a);
   view.effect(kind,a,b,value);
   if (['burst','pulse','build'].includes(kind) && view.onScreen(a)) audio.play(kind);
 }
@@ -132,6 +135,7 @@ function select(objects,append=false) {
   }
   prevSelection='';
   hudTime=0;
+  drawSelection();
   view.minimapTime=0;
 }
 function cancelMode() {
@@ -166,7 +170,7 @@ function useCard(type) {
     document.querySelector('[data-type="'+type+'"]').classList.add('on');
     showMode('Place '+types[type].name+' near your base');
     audio.play('select');
-  } else if (game.train(0,type)) audio.play('select');
+  } else if (game.train(0,type,selected()[0])) audio.play('select');
   hideTip();
   hudTime=0;
 }
@@ -241,6 +245,7 @@ const actions={
   hold:['Hold','G','Stay in position and engage enemies within range.'],
   stop:['Stop','S','Cancel current orders. Units will still engage nearby enemies.'],
   mine:['Harvest','C','Resume automatic harvesting, or right-click a specific crystal field.'],
+  follow:['Follow','R','Choose an allied unit for this Wisp to follow and repair.'],
   rally:['Rally','R','Choose where newly trained units should gather.'],
   repair:['Repair','R','Restore 3 health per credit. Click again to stop.'],
   cash:['Sell','','Sell this building for up to half its cost.'],
@@ -268,9 +273,10 @@ function action(key) {
       return;
     }
     game.sell(u);select([]);hideTip();
-  } else if (['move','attack','rally'].includes(key)) {
+  } else if (['move','attack','rally','follow'].includes(key)) {
     ui.action=key;
-    showMode(key==='attack'?'Choose an enemy or attack-move destination':key==='rally'?'Set rally point':'Choose a destination');
+    showMode({attack:'Choose an enemy or attack-move destination',rally:'Set rally point',
+      move:'Choose a destination',follow:'Choose an allied unit to follow'}[key]);
   } else {
     game.command(group,key==='stop'?'idle':key);
     if (key==='hold') notify('Holding position','ready');
@@ -281,6 +287,7 @@ function action(key) {
 function drawSelection() {
   for (const id of ui.selected) if (!game.get(id)) ui.selected.delete(id);
   const group=selected(),u=group[0], spec=u&&types[u.type];
+  if (!u && (ui.action || confirmSell)) cancelMode();
   const mixed=group.some(v=>v.type!==u.type);
   const hp=group.reduce((n,v)=>n+v.hp,0), max=group.reduce((n,v)=>n+types[v.type].hp,0);
   const sig=[...ui.selected,ui.action,confirmSell,u?.repairing,active(u),u?.order].join('|');
@@ -302,7 +309,7 @@ function drawSelection() {
       if (['barracks','factory'].includes(u.type)) options.unshift('unit','rally');
       if (!active(u)) options=['close'];
     } else if (group.every(v=>v.type==='harvester')) options=['move','mine','stop'];
-    else if (group.every(v=>v.type==='wisp')) options=['move','hold','stop'];
+    else if (group.every(v=>v.type==='wisp')) options=['move','follow','hold','stop'];
     for (const key of options) {
       const [caption,shortcut,desc]=actions[key];
       const btn=document.createElement('button');
@@ -323,6 +330,8 @@ function drawSelection() {
 }
 function updateHud() {
   const t=game.teams[0];
+  $('start').hidden=game.started;
+  $('time').hidden=!game.started;
   $('clock').textContent=clock(game.time);
   $('credits').textContent=format(t.credits);
   $('used').textContent=t.demand;
@@ -388,6 +397,7 @@ function issue(p,target) {
   const u=units[0];
   if (u.building) {
     if (active(u) && ['barracks','factory'].includes(u.type)) {
+      game.started=true;
       u.rally=viewPoint(p);
       cancelMode();view.effect('move',u.rally);audio.play('move');
     } else cancelMode();
@@ -395,7 +405,12 @@ function issue(p,target) {
   }
   const patch=game.ore.find(o=>o.stock && dist(o,p)<o.radius+5);
   let order='move',focus=null;
-  if (target?.team===1 && ui.action!=='move' && units.some(v=>types[v.type].damage)) {
+  if (ui.action==='follow') {
+    if (!target || target.team || target.building || !units.some(v=>v!==target)) {
+      notify('Choose another allied unit','error');return;
+    }
+    order='heal';focus=target;
+  } else if (target?.team===1 && ui.action!=='move' && units.some(v=>types[v.type].damage)) {
     order='attack';focus=target;
   } else if (ui.action==='attack') order='push';
   else if (!ui.action && patch && units.some(v=>v.type==='harvester')) {order='mine';focus=patch;}
@@ -450,6 +465,7 @@ function updatePointer(p) {
 }
 function resetInput() {
   drag=pinch=ui.box=ui.pointer=ui.hover=null;
+  spaceDragged=false;
   touchPoints.clear();
   keys.clear();
   if (view) $('world').style.cursor='default';
@@ -470,9 +486,10 @@ field.onpointerdown=e=>{
     if (touchPoints.size>1) {
       pinch=pinchData();drag=null;ui.box=null;return;
     }
+    if (ui.build) updatePointer(p);
   }
   drag={start:p,x:view.x,y:view.y,button:e.button,id:e.pointerId,moved:false,
-    pan:e.button!==0 || keys.has(' ') || e.pointerType==='touch'};
+    pan:e.button!==0 || keys.has(' ') || (e.pointerType==='touch' && !ui.build)};
 };
 field.onpointermove=e=>{
   if (!view || paused) return;
@@ -558,6 +575,7 @@ $('home').onclick=()=>view.home();
 $('overview').onclick=()=>view.overview();
 $('army').onclick=$('touchArmy').onclick=()=>action('army');
 $('sound').onclick=changeSound;
+$('start').onclick=()=>{game.started=true;audio.play('ready');hideTip();hudTime=0;};
 $('speed').onclick=changeSpeed;
 $('pause').onclick=()=>menu('pause');
 $('help').onclick=()=>menu('help');
@@ -575,7 +593,7 @@ for (const button of document.querySelectorAll('[data-tab]')) {
   };
 }
 window.addEventListener('keydown',e=>{
-  if (!game || e.metaKey || e.altKey) return;
+  if (!game || game.result || e.metaKey || e.altKey) return;
   const key=e.key.toLowerCase();
   if (paused) {
     if (key==='p' && !e.repeat && modal==='pause') resume();
@@ -623,7 +641,7 @@ let spaceDragged=false;
 window.addEventListener('blur',resetInput);
 window.addEventListener('resize',()=>{view?.resize();resetInput();});
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden && game?.started && !paused) menu('pause');
+  if (document.hidden && game?.started && !game.result && !paused) menu('pause');
   lastFrame=performance.now();
 });
 
@@ -632,6 +650,7 @@ const stateKeys=['difficulty','time','started','teams','actors','nextId','ai','a
 function saveMatch() {
   const state=Object.fromEntries(stateKeys.map(k=>[k,game[k]]));
   state.camera=[view.x,view.y,view.scale/view.normal];
+  state.map=game.map;
   state.selection=[...ui.selected];
   state.groups=[...groups];
   state.speed=speed;
@@ -644,7 +663,7 @@ function loadMatch() {
   try {
     const state=JSON.parse(localStorage.getItem(SAVE));
     if (!state || !modes[state.difficulty] || !stateKeys.every(key=>key in state)) throw Error();
-    const next=new Match(state.difficulty,notify,effect);
+    const next=new Match(state.difficulty,notify,effect,state.map);
     for (const key of stateKeys) next[key]=state[key];
     next.byId=new Map(next.actors.map(u=>[u.id,u]));
     next.rebuild();
@@ -674,7 +693,7 @@ function menu(kind) {
   resetInput();hideTip();
   const end=!!game.result;
   const title={pause:'Game paused',help:'How to play',new:'New skirmish',load:'Load skirmish',victory:'Victory',defeat:'Defeat'};
-  $('eyebrow').textContent='Twin Crossing  /  '+modes[game.difficulty].label+'  /  '+clock(game.time);
+  $('eyebrow').textContent=kind==='new'?'Select battlefield':maps[game.map].name+'  /  '+modes[game.difficulty].label+'  /  '+clock(game.time);
   $('title').textContent=title[kind];
   dialog.querySelector('.dialog-top button').hidden=end && kind===game.result;
   const back=menuButton('back','Back','back');
@@ -698,27 +717,36 @@ function menu(kind) {
       ['Pan camera','Arrows / right-drag'],['Zoom / overview / base','Wheel / Tab / H'],
       ['Structures / units','B / T'],['Cancel order / pause','Esc / P'],
     ];
-    content='<p><strong>Destroy the red HQ across the river.</strong> The skirmish begins with your first order. Protect your blue HQ from incoming squads.</p>'+
+    content='<p><strong>Destroy the red HQ to the east.</strong> The skirmish begins with your first order. Protect your blue HQ from incoming squads.</p>'+
       '<p>Harvesters collect gold crystals automatically. Train units, expand near existing buildings, and keep power consumption below supply. Build a Relay to reveal enemy squads.</p>'+
       help.map(([what,how])=>'<div class="keys"><span>'+what+'</span><kbd>'+how+'</kbd></div>').join('')+
       (from==='pause'?back:menuButton('resume','Got it','ready','primary'));
   } else if (kind==='new') {
-    if (from!=='new') choice=game.difficulty;
-    content='<p>Choose the computer opponent’s difficulty. '+(game.started && !end?'Starting over replaces the current match.':'')+'</p>'+
+    if (from!=='new') {choice=game.difficulty;mapChoice=game.map;}
+    content='<div class="buttons maps">'+Object.entries(maps).map(([id,m])=>
+      '<button data-map="'+id+'" class="'+(mapChoice===id?'chosen':'')+'"><canvas width="300" height="152"></canvas>'+m.name+'</button>').join('')+'</div>'+
+      '<p>'+maps[mapChoice].description+'</p><small>Opponent</small>'+
       '<div class="buttons">'+Object.entries(modes).map(([id,m])=>menuButton(id,m.label,'',choice===id?'chosen':'')).join('')+'</div>'+
       '<p>First wave at '+clock(modes[choice].first)+'. '+({relaxed:'Smaller squads and longer breaks between attacks.',standard:'Steady pressure with time to expand.',veteran:'Frequent attacks and a larger defending force.'})[choice]+'</p>'+
+      (game.started && !end?'<p>Starting over replaces the current match.</p>':'')+
       menuButton('start','Start skirmish','play','primary')+back;
   } else if (kind==='load') {
     content='<p>Restore the saved skirmish on this device? Unsaved progress will be lost.</p>'+menuButton('restore','Load saved game','load','primary')+back;
   } else {
     const t=game.teams[0];
-    content='<p>'+(kind==='victory'?'Enemy headquarters destroyed. Twin Crossing is yours.':'Your headquarters fell. Reinforce your base before the next push.')+'</p>'+
+    content='<p>'+(kind==='victory'?'Enemy headquarters destroyed. '+maps[game.map].name+' is yours.':'Your headquarters fell. Reinforce your base before the next push.')+'</p>'+
       '<div class="summary"><span><b>'+t.kills+'</b>Destroyed</span><span><b>'+t.lost+'</b>Lost</span><span><b>'+format(t.mined)+'</b>Credits mined</span></div>'+
       menuButton('start','Play again','play','primary')+start+(saved?load:'');
-    choice=game.difficulty;
+    choice=game.difficulty;mapChoice=game.map;
     audio.play(kind);
   }
   $('dialog-body').innerHTML=content;
+  for (const button of dialog.querySelectorAll('[data-map]')) {
+    const ctx=button.firstElementChild.getContext('2d');
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(view.images[button.dataset.map],0,0,300,152);
+    button.onclick=()=>{mapChoice=button.dataset.map;menu('new');};
+  }
   if (!dialog.open) dialog.showModal();
 }
 function resume() {
@@ -735,7 +763,7 @@ dialog.addEventListener('click',e=>{
   else if (id==='back') menu(game.result||'pause');
   else if (id==='save') saveMatch();
   else if (id==='restore' || (id==='load' && !game.started)) loadMatch();
-  else if (id==='start') {begin(new Match(choice,notify,effect));resume();}
+  else if (id==='start') {begin(new Match(choice,notify,effect,mapChoice));resume();}
   else if (id==='audio') {changeSound();menu('pause');}
   else if (id==='speed') {changeSpeed();menu('pause');}
   else if (id in modes) {choice=id;menu('new');}
@@ -744,6 +772,11 @@ dialog.addEventListener('click',e=>{
 
 function begin(next) {
   game=next;
+  endAt=0;
+  document.querySelector('main').inert=document.querySelector('header').inert=false;
+  view.setMap(game);
+  $('map-name').textContent=maps[game.map].name;
+  document.title='Riftline · '+maps[game.map].name;
   groups.clear();resetInput();
   accumulator=0;speed=1;
   $('messages').replaceChildren();
@@ -761,15 +794,21 @@ function frame(now) {
     const dy=Number(keys.has('arrowdown'))-Number(keys.has('arrowup'));
     if (dx || dy) {
       const delta=dt*560/view.scale;
+      const {left,top}=view;
       view.center(view.x+dx*delta,view.y+dy*delta);
-      if (ui.pointer) {ui.pointer.x+=dx*delta;ui.pointer.y+=dy*delta;}
+      if (ui.pointer) {ui.pointer.x+=view.left-left;ui.pointer.y+=view.top-top;}
     }
     accumulator+=dt*speed;
     while (accumulator>=.04) {game.tick(.04);accumulator-=.04;}
     view.render(game,ui,dt);
     hudTime-=dt;
     if (hudTime<=0) {updateHud();hudTime=.14;}
-    if (game.result) menu(game.result);
+    if (game.result && !endAt) {
+      resetInput();cancelMode();hideTip();
+      document.querySelector('main').inert=document.querySelector('header').inert=true;
+      endAt=now+850;
+    }
+    if (endAt && now>=endAt) menu(game.result);
   }
   requestAnimationFrame(frame);
 }
