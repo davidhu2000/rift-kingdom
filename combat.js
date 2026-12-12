@@ -31,19 +31,50 @@ function contextOrder(g,u,v) {
   return 'move';
 }
 
-function formationSlot(center,p,i,n,formation) {
-  const width=formation==='line'?n:Math.ceil(Math.sqrt(n));
-  const spacing=formation==='spread'?85:49;
-  const row=Math.floor(i/width),col=i%width;
-  let lateral=(col-(Math.min(width,n-row*width)-1)/2)*spacing;
-  let forward=(Math.ceil(n/width)/2-0.5-row)*spacing;
-  if(formation==='wedge'){
-    lateral=Math.ceil(i/2)*(i%2?-1:1)*spacing*0.8;
-    forward=(n/5-Math.ceil(i/2))*spacing*0.7;
+// Stable lateral ordering keeps a column from crossing itself at the destination.
+// Choose short-range units for the front and support units for the rear.
+function formationPlan(units,p,bearing,shift=false){
+  const formation=units[0]?.formation||'box',n=units.length;
+  const origins=units.map(u=>shift?(u.orders?.at(-1)||u.order||u):u);
+  const center={x:0,y:0};
+  for(const a of origins){center.x+=a.x/n;center.y+=a.y/n;}
+  const angle=bearing??Math.atan2(p.y-center.y,p.x-center.x);
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const width=formation==='line'?Math.min(n,21):Math.ceil(Math.sqrt(n));
+  const spacing=formation==='spread'?82:48;
+  const rows=Math.ceil(n/width);
+  const slots=units.map((_,i)=>{
+    const row=Math.floor(i/width),col=i%width;
+    let lateral=(col-(Math.min(width,n-row*width)-1)/2)*spacing;
+    let forward=((rows-1)/2-row)*spacing;
+    if(formation==='wedge'){
+      const k=i%21;
+      lateral=Math.ceil(k/2)*(k%2?-1:1)*spacing*.84;
+      forward=(Math.min(21,n)/5-Math.ceil(k/2)-Math.floor(i/21)*2)*spacing*.78;
+    }
+    return {lateral,forward,x:p.x+cos*forward-sin*lateral,y:p.y+sin*forward+cos*lateral};
+  });
+  for(const [axis,bound] of [['x',WIDTH],['y',HEIGHT]]){
+    const coords=slots.map(a=>a[axis]);
+    const delta=Math.max(24-Math.min(...coords),Math.min(0,bound-24-Math.max(...coords)));
+    for(const a of slots)a[axis]+=delta;
   }
-  const angle=Math.atan2(p.y-center.y,p.x-center.x);
-  return {x:clamp(p.x+Math.cos(angle)*forward-Math.sin(angle)*lateral,22,WIDTH-22),
-    y:clamp(p.y+Math.sin(angle)*forward+Math.cos(angle)*lateral,22,HEIGHT-22)};
+  const rank=units.map((u,i)=>{
+    const a=origins[i],d=types[u.type];
+    return {i,lateral:a.y*cos-a.x*sin,depth:a.x*cos+a.y*sin,role:d.damage?(d.range>235?1:0):2};
+  }).sort((a,b)=>a.role-b.role||b.depth-a.depth);
+  const result=[];
+  const pace=Math.min(...units.map(u=>u.speed||types[u.type].speed||Infinity));
+  for(let i=0;i<n;i+=width){
+    const bySide=rank.slice(i,i+width).sort((a,b)=>a.lateral-b.lateral);
+    slots.slice(i,i+width).sort((a,b)=>a.lateral-b.lateral).forEach((a,k)=>{
+      const order=point(a);
+      if(n>=3)order.anchor=point(p);
+      if(bearing!=null)Object.assign(order,{bearing,pace});
+      result[bySide[k].i]=order;
+    });
+  }
+  return result;
 }
 function setOrder(u,o){
   u.order=o;u.target=0;u.route=[];u.dest=null;u.stuck=0;u.moving=false;u.work=0;
@@ -51,11 +82,14 @@ function setOrder(u,o){
   if(o&&o.mode!=='attack')u.deployed=false;
 }
 function nextOrder(u){setOrder(u,u.orders.shift()||null);}
-function giveOrder(g,units,action,p=null,target=null,shift=false) {
+function finishMove(u,order){
+  if(order.bearing!=null)face(u,{x:u.x+20*Math.cos(order.bearing),y:u.y+20*Math.sin(order.bearing)});
+  nextOrder(u);
+}
+function giveOrder(g,units,action,p=null,target=null,shift=false,bearing=null) {
   if(action!=='context'&&!fieldOrders.includes(action)&&!specialOrders.includes(action)&&!formations.includes(action))return 'Invalid command';
   if(!units.length)return 'Select units';
-  const center={x:0,y:0};
-  for(const u of units){center.x+=u.x/units.length;center.y+=u.y/units.length;}
+  let plan;
   let count=0,reason='Order unavailable for this selection';
   for(let i=0;i<units.length;i++){
     const u=units[i];
@@ -113,7 +147,8 @@ function giveOrder(g,units,action,p=null,target=null,shift=false) {
     const aim=p||target;
     if(!aim)continue;
     const ground=['move','attackMove','patrol'].includes(mode);
-    const pos=ground&&units.length>1?formationSlot(center,aim,i,units.length,u.formation||'box'):point(aim);
+    if(ground&&!plan&&(units.length>1||bearing!=null))plan=formationPlan(units,aim,bearing,shift);
+    const pos=ground&&plan?plan[i]:point(aim);
     const order={mode,...pos,id:ground?null:target.id};
     if(mode==='patrol')order.origin=point(u);
     if(shift&&u.order){
@@ -149,7 +184,7 @@ function walk(g,u,p,dt,range=5) {
     return false;
   }
   const t=g.teams[u.team],d=types[u.type];
-  const speed=(u.speed||d.speed)*(t.side===0?1.12:1)*(t.tech.servos?1.2:1)*(u.overdrive>now?1.3:1)*(1+u.rank*0.035);
+  const speed=Math.min(u.speed||d.speed,p.pace||Infinity)*(t.side===0?1.12:1)*(t.tech.servos?1.2:1)*(u.overdrive>now?1.3:1)*(1+u.rank*0.035);
   const next=u.route[0],length=dist(u,next);
   const step=Math.min(length,speed*dt);
   face(u,next);
@@ -494,7 +529,7 @@ function operate(g,u,dt){
     if(mode==='move'){
       if(walk(g,u,o,dt,7)||u.stuck>2.2){
         if(u.blocked&&u.stuck>2.2)g.message(u.team,'error','No route · use a transport',o,5);
-        nextOrder(u);
+        finishMove(u,o);
       }
       return;
     }
@@ -547,8 +582,9 @@ function operate(g,u,dt){
       if(mode==='patrol'){
         const pivot=point(o);
         Object.assign(o,o.origin);o.origin=pivot;
+        delete o.anchor;
         u.dest=null;u.stuck=0;
-      }else nextOrder(u);
+      }else finishMove(u,o);
     }
   }
 }

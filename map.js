@@ -364,15 +364,31 @@ class Navigation {
     if(start<0||end<0)return [];
     const goal=this.free(dest.x,dest.y,domain)?dest:centerOf(end);
     if(this.clear(from,goal,domain))return [goal];
-    const next=this.flow(end,routeMask[domain]);
-    if(next[start]===-1)return [];
-    const route=[];
-    let last=from,i=start;
-    while(i!==end){
-      const n=next[i];
-      if(!this.clear(last,n===end?goal:centerOf(n),domain)&&i!==start)route.push(last=centerOf(i));
-      i=n;
+
+    // A formation shares one flow field. Trace both ends toward its center,
+    // then smooth across the join so units fan out before the last turn.
+    const mask=routeMask[domain],anchor=to.anchor;
+    let via=anchor?this.nearest(anchor.x,anchor.y,domain):end;
+    let next=this.flow(via,mask);
+    if(via!==end&&(next[start]<0||next[end]<0)){
+      via=end;next=this.flow(end,mask);
     }
+    if(next[start]<0)return [];
+    const route=[],tail=[];
+    let last=from,previous=start;
+    const visit=i=>{
+      const p=i===end?goal:centerOf(i);
+      if(previous!==start&&!this.clear(last,p,domain))route.push(last=centerOf(previous));
+      previous=i;
+    };
+    for(let i=end;i!==via;i=next[i])tail.push(i);
+    for(let i=start;i!==via;i=next[i]){
+      if(via!==end&&i!==start&&this.clear(centerOf(i),goal,domain)){
+        visit(end);route.push(goal);return route;
+      }
+      visit(next[i]);
+    }
+    while(tail.length)visit(tail.pop());
     route.push(goal);
     return route;
   }

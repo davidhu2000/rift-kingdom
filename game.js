@@ -439,7 +439,7 @@ class Match {
       if(!units.length)return 'Select a unit';
       const target=cmd.target<0?this.ore.find(o=>o.id===cmd.target):this.get(cmd.target);
       if(target?.type&&!this.visible(target,team))return 'Target not visible';
-      return giveOrder(this,units,action,pos,target,!!shift);
+      return giveOrder(this,units,action,pos,target,!!shift,Number.isFinite(cmd.bearing)?cmd.bearing:null);
     }
     if(u?.team!==team||u.hp<=0||!u.building)return 'Invalid selection';
     switch(act){

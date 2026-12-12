@@ -3,7 +3,7 @@
 const keys=new Set(),touchPoints=new Map();
 let drag=null,pinch=null,spaceDragged=false,lastPick=null,lastGroup=null,mouse=null,cycleIndex=0;
 function cancelMode(){
-  ui.build=ui.power=ui.action=ui.wall=null;
+  ui.build=ui.power=ui.action=ui.wall=ui.previewOrder=null;
   confirmSell=0;$('mode').hidden=true;hudAt=0;field.style.cursor='default';
   hideTip();
 }
@@ -80,17 +80,18 @@ function action(key){
       if(key==='formation')notify('Formation · '+mode);
     }
   }else if(previous!==key){
-    ui.action=key;showMode(commands[key][1]+' · Choose target');audio.play('select');
+    ui.action=key;
+    showMode(commands[key][1]+(['move','attackMove'].includes(key)?' · Click or drag to face':' · Choose target'));audio.play('select');
   }
   drawSelection(true);
 }
-function issue(p,v,shift=false){
+function issue(p,v,shift=false,bearing=null){
   const units=selected().filter(u=>u.team===seat&&!u.scripted);
   if(!units.length||replay)return;
   let mode=ui.action||'context';
   if(mode==='attackMove'&&v?.type&&(game.hostile(seat,v.team)||v.type==='bridge'))mode='attack';
   const direct=mode==='attack'||mode==='context'&&v?.team>=0&&game.hostile(seat,v.team);
-  const cmd={act:'order',ids:units.map(u=>u.id),action:mode,...point(p),target:v?.id,shift};
+  const cmd={act:'order',ids:units.map(u=>u.id),action:mode,...point(p),target:v?.id,shift,bearing};
   if(dispatch(cmd)){
     view.effect({kind:direct?'attack':'move',...point(p)});
     audio.play('move');audio.speakUnit(direct?'fire':'move',units);
@@ -161,7 +162,7 @@ field.onpointerdown=e=>{
   if(touch){
     touchPoints.set(e.pointerId,p);
     if(touchPoints.size>1){
-      pinch=pinchData();drag=null;ui.box=null;ui.wall=null;
+      pinch=pinchData();drag=null;ui.box=ui.wall=ui.previewOrder=null;
       return;
     }
   }
@@ -192,6 +193,12 @@ field.onpointermove=e=>{
     if(keys.has(' '))spaceDragged=true;
     view.center(drag.x-w/view.scale,drag.y-h/view.scale);
     field.style.cursor='grabbing';
+  }else if(['move','attackMove'].includes(ui.action)){
+    updatePointer(p);
+    const start=view.world(drag.start.x,drag.start.y);
+    const bearing=Math.atan2(h,w);
+    const units=selected().filter(u=>u.team===seat&&!u.building&&!u.scripted);
+    ui.previewOrder={start,bearing,units,positions:formationPlan(units,start,bearing,e.shiftKey)};
   }else if(ui.build||ui.action||ui.power)updatePointer(p);
   else ui.box={...drag.start,w,h};
 };
@@ -199,7 +206,11 @@ field.onpointerup=e=>{
   touchPoints.delete(e.pointerId);
   if(!drag||drag.id!==e.pointerId)return;
   const p=position(e),d=drag;drag=null;
-  if(d.moved&&ui.box){
+  if(d.moved&&ui.previewOrder){
+    const {start,bearing}=ui.previewOrder;
+    issue(start,null,e.shiftKey,bearing);
+    ui.previewOrder=null;
+  }else if(d.moved&&ui.box){
     const a=view.world(d.start.x,d.start.y),b=view.world(p.x,p.y);
     const group=game.list(seat).filter(u=>{
       const r=view.bounds(u);

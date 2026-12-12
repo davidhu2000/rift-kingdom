@@ -5,8 +5,8 @@ let lastSelection='',lastQueue='',lastPowers='',tipTimer,confirmSell=0;
 const catalogTabs=Object.entries(categories);
 const hotkeys={base:'B',infantry:'T',tech:'Y',scan:'Z',drop:'X',field:'C',strike:'N'};
 const commands={
-  move:['move','Move','M','Move to a destination without stopping to engage.'],
-  attackMove:['attack','Attack move','A','Engage enemies while advancing. Click a target to focus fire.'],
+  move:['move','Move','M','Move without stopping to engage. Drag toward the direction to face. Units match the slowest speed when you drag.'],
+  attackMove:['attack','Attack move','A','Engage enemies while advancing. Click an enemy to focus fire, or drag to face in formation.'],
   patrol:['patrol','Patrol','R','Protect a route between here and a destination.'],
   guard:['hold','Guard','D','Follow and protect a friendly unit.'],
   stop:['stop','Stop','S','Clear orders and stay alert.'],

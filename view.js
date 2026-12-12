@@ -401,6 +401,23 @@ class Battlefield {
       ctx.drawImage(this.fog,0,0,WIDTH,HEIGHT);
     }
   }
+  previewOrder(ctx,g,ui){
+    const {start,bearing,units,positions}=ui.previewOrder,scale=this.scale;
+    const color=ui.action==='attackMove'?'#ffaf73':'#89f3ff';
+    const dx=Math.cos(bearing),dy=Math.sin(bearing),length=64/scale;
+    const x=start.x+dx*length,y=start.y+dy*length;
+    for(const [i,pos] of positions.entries()){
+      const u=units[i],radius=Math.max(u.radius*1.08,9/scale);
+      const tint=g.nav.free(pos.x,pos.y,u.domain)?color:'#ff7665';
+      oval(ctx,pos.x,pos.y,radius,radius*.64,tint+'40','#06101ec4',3.8/scale);
+      oval(ctx,pos.x,pos.y,radius,radius*.64,null,tint,1.7/scale);
+      line(ctx,pos.x,pos.y,pos.x+radius*dx,pos.y+radius*.64*dy,tint,2.35/scale);
+    }
+    line(ctx,start.x,start.y,x,y,'#101a24d9',6/scale);
+    line(ctx,start.x,start.y,x,y,color,2.9/scale);
+    const wing=sign=>[x-(17*dx+sign*10*dy)/scale,y-(17*dy-sign*10*dx)/scale];
+    shape(ctx,[wing(-1),[x,y],wing(1)],color,'#101a24',1.7/scale);
+  }
   drawUnit(ctx,u,t){
     const b=this.bounds(u),sprite=this.image(u),g=this.game;
     const d=types[u.type],air=u.domain==='air',sea=u.domain==='sea'||u.domain==='hover'&&g.nav.terrain[indexAt(u.x,u.y)]===2;
@@ -899,6 +916,7 @@ class Battlefield {
       this.markers(ctx,g);
     }
     if(ui.pointer&&(ui.build||ui.power))this.preview(ctx,g,ui);
+    if(ui.previewOrder)this.previewOrder(ctx,g,ui);
     ctx.restore();
     this.weather(ctx,t);
     if(ui.box){
