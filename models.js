@@ -148,6 +148,20 @@ function vehicleFrame(u, yaw, roll = 0, part = '') {
       2 * (along * 0.714 + up * 0.7),
     ];
   }
+  const tile = renderModel(parts, project, tileSize, u.side, paint);
+  const shadow = surface(80, 80),
+    shade = shadow.getContext('2d');
+  shade.drawImage(tile, 0, 0, 80, 80);
+  shade.globalCompositeOperation = 'source-in';
+  shade.fillStyle = '#07131b';
+  shade.fillRect(0, 0, 80, 80);
+  const frame = { tile, shadow, tails: vents.map(project), lamps: lamps?.map(project) };
+  if (vehicleFrames.size > 144) vehicleFrames.delete(vehicleFrames.keys().next().value);
+  vehicleFrames.set(key, frame);
+  return frame;
+}
+
+function renderModel(parts, project, tileSize, side, paint) {
   const tile = surface(tileSize, tileSize),
     ctx = tile.getContext('2d');
   const pixels = ctx.createImageData(tileSize, tileSize),
@@ -206,16 +220,7 @@ function vehicleFrame(u, yaw, roll = 0, part = '') {
       const grain = Math.imul(i ^ (i >>> 5), 0x77c9521d) >>> 28;
       for (let k = 0; k < 3; k++) rgba[base + k] = rgba[base + k] * light + grain * 0.63 - 4;
     }
-  if (paint != null) paintArmy(rgba, u.side, paint);
+  if (paint != null) paintArmy(rgba, side, paint);
   ctx.putImageData(pixels, 0, 0);
-  const shadow = surface(80, 80),
-    shade = shadow.getContext('2d');
-  shade.drawImage(tile, 0, 0, 80, 80);
-  shade.globalCompositeOperation = 'source-in';
-  shade.fillStyle = '#07131b';
-  shade.fillRect(0, 0, 80, 80);
-  const frame = { tile, shadow, tails: vents.map(project), lamps: lamps?.map(project) };
-  if (vehicleFrames.size > 144) vehicleFrames.delete(vehicleFrames.keys().next().value);
-  vehicleFrames.set(key, frame);
-  return frame;
+  return tile;
 }
