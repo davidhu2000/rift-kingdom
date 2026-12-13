@@ -672,7 +672,8 @@ class Battlefield {
         line(ctx, -30, -42, 0, 14, '#434541');
         line(ctx, 30, -42, 0, 14, '#434541');
       }
-      if (walker) ctx.translate(0, u.y - b.y - u.width * 1.02);
+      if (walker)
+        ctx.translate((walker.frame.dx + walker.frame.w / 2) * u.width, u.y - b.y + u.width * walker.frame.dy);
       else if (!u.building && (u.back && art[u.side][u.type + 'Back'] ? u.facing < 0 : u.facing > 0)) ctx.scale(-1, 1);
       if ((d.stealth || u.veiled > g.time) && u.reveal <= g.time)
         ctx.globalAlpha = g.allied(this.local, u.team) ? 0.61 : 0.84;
@@ -687,8 +688,8 @@ class Battlefield {
         ctx.rect(-b.w / 2, top, b.w, b.h - top);
         ctx.clip();
       }
-      const w = walker ? u.width * 1.44 : b.w,
-        h = walker ? w : b.h;
+      const w = walker ? u.width * walker.frame.w : b.w,
+        h = walker ? u.width * walker.frame.h : b.h;
       const image = scaled(sprite, w * this.scale * this.dpr);
       ctx.drawImage(image, -w / 2, 0, w, h);
       if (g.time - u.hitAt < 0.115) {
@@ -698,6 +699,12 @@ class Battlefield {
       }
     }
     ctx.restore();
+    if (walker?.frame.lamps && !landing && !(u.veiled > g.time && u.reveal <= g.time)) {
+      const intensity = settings.motion ? 0.65 + 0.16 * Math.cos(walker.clock * 4 + u.id) : 0.65;
+      const k = u.width / 100;
+      for (const [x, y, r] of walker.frame.lamps)
+        light(ctx, u.x + x * k, u.y + y * k, r * k, u.side ? '#ff7a1b' : '#36ffcd', intensity);
+    }
     if (u.progress < 1) return;
     if (u.building) {
       if (u.linked && (u.type === 'sunwell' || u.type === 'lantern')) {
@@ -1635,6 +1642,7 @@ class Battlefield {
       .filter(u => this.onScreen(u, 175))
       .map(u => (u.building ? u : this.pose(u, g.frame, alpha)))
       .sort((a, b) => (a.domain === 'air') - (b.domain === 'air') || a.y - b.y);
+    poseBudget = 5;
     for (const u of actors) {
       if (u.type === 'bridge') continue;
       if (u.building && u.type !== 'dock' && u.type !== 'wall') this.foundation(ctx, u);
@@ -1643,7 +1651,7 @@ class Battlefield {
       if (u.domain === 'sea') prepareShip(u, dt, t);
       if (modeledRover(u)) prepareRover(u, dt, g);
       const gait = walkerGaits[u.type];
-      if (gait) prepareWalker(u, gait, g, (g.frame + alpha) * STEP);
+      if (gait) prepareWalker(u, gait, g, (g.frame + alpha) * STEP, scale * dpr);
       this.shadow(ctx, u);
       if (u.type === 'district' && u.linked) light(ctx, u.x, u.y, 187, '#ffab47', 0.5);
     }

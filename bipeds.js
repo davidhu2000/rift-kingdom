@@ -11,7 +11,8 @@ function bipedModel(type, side, phase, amount = 1) {
     gold = 0xffd477;
   const armor = side ? paint : skin;
   const small = type === 'strider';
-  const feet = [];
+  const feet = [],
+    lamps = [];
   if (phase == null) amount = 0;
   const cycle = phase * 2 * Math.PI;
   const weight = Math.sin(cycle - 0.25) * amount,
@@ -39,6 +40,51 @@ function bipedModel(type, side, phase, amount = 1) {
       8
     );
   }
+  // Roll each cuff around the elbow-to-wrist axis. Keep the crest on its
+  // forward face even when the hanging arm passes through vertical.
+  function gauntlet(a, b) {
+    const [x, y, z] = b.map((n, i) => n - a[i]);
+    const len = Math.hypot(x, z),
+      depth = Math.hypot(x, y, z);
+    const point = (t, f, s = 0) => [
+      a[0] + x * t - (f * z) / len - (s * x * y) / (len * depth),
+      a[1] + y * t + (s * len) / depth,
+      a[2] + z * t + (f * x) / len - (s * z * y) / (len * depth),
+    ];
+    let prev;
+    for (const [t, r, color] of [
+      [0, 5],
+      [0.18, 8, iron],
+      [0.25, 9, brass],
+      [0.63, 10, armor],
+      [0.72, 10, trim],
+      [0.84, 8.5, metal],
+      [0.91, 8, dark],
+    ]) {
+      const ring = [];
+      for (let i = 0; i < 8; i++) {
+        const angle = ((i + 0.5) * Math.PI) / 4;
+        ring.push(point(t, r * Math.cos(angle), r * Math.sin(angle)));
+      }
+      if (prev)
+        for (let i = 0; i < 8; i++) {
+          const j = (i + 1) % 8;
+          parts.push([color, prev[i], prev[j], ring[i]], [color, prev[j], ring[j], ring[i]]);
+        }
+      prev = ring;
+    }
+    for (const j of [-1, 1]) {
+      strut(point(0.25, 7, j * 5), point(0.64, 8, j * 6), 1.1, 1.25, bronze, gold);
+      strut(point(0.32, 9, 0), point(0.49, 9, j * 3), 1.1, 1.25, brass, gold);
+      strut(point(0.49, 9, j * 3), point(0.65, 9, 0), 1.25, 1.1, brass, gold);
+    }
+    pod(b[0], b[1], 14, 15, b[2] - 5, 10, dark, iron);
+    for (let j = -1; j <= 1; j++) {
+      const [x, y, z] = point(0.98, 6, j * 4.6);
+      pod(x, y, 6.4, 4.2, z - 4, 8, iron, metal);
+      pod(x + 2, y, 4, 4, z, 2.2, trim, armor);
+    }
+  }
   for (const s of [-1, 1]) {
     const p = (phase + (s < 0 ? 0.5 : 0)) % 1;
     // Hold the sole in world space for 58% of a stride. Match ground velocity
@@ -59,14 +105,34 @@ function bipedModel(type, side, phase, amount = 1) {
     const knee = [root[0] + run / 2 + drop * bend, (y + root[1]) / 2, hip - drop / 2 + run * bend];
 
     feet.push([x + 4, y, z]);
-    pod(x + 3, y, 28, 16, z, 3, dark, metal);
-    pod(x + 2, y, 26, 16, z + 2, 6, trim, armor);
-    pod(x + 11, y, 13, 16, z + 2, 5, side ? bronze : metal, side ? gold : skin, 0.73);
-    pod(x + 9, y, 5, 12, z + 7, 1.4, side ? bronze : trim, paint);
-    for (const j of [-1, 1]) pod(x + 14, y + j * 3.7, 4, 2, z + 6.2, 1, bronze, gold);
+    const boot = parts.length;
+    pod(x + 3, y, 29, 18, z, 3, dark, metal);
+    pod(x + 2, y, 26, 17, z + 2, 6, trim, armor);
+    pod(x + 12, y, 13, 18, z + 2, 6, side ? bronze : metal, side ? gold : skin, 0.78);
+    pod(x + 7, y, 7, 16, z + 7, 4, side ? bronze : trim, paint);
+    for (const j of [-1, 1]) {
+      pod(x + 13, y + j * 4.1, 5, 4.9, z + 7.9, 0.9, bronze, side ? bronze : trim);
+      pod(x + 13, y + j * 4.1, 2.4, 2, z + 8.8, 0.8, brass, gold);
+    }
+    // Flex around the ankle through toe-off and heel strike. Shared corners
+    // of neighboring triangles must rotate together, exactly once.
+    if (lift) {
+      const pitch = -0.46 * Math.sin(2 * Math.PI * swing) * lift;
+      const c = Math.cos(pitch),
+        d = Math.sin(pitch);
+      const points = new Set();
+      for (let i = boot; i < parts.length; i++) for (let j = 1; j <= 3; j++) points.add(parts[i][j]);
+      for (const p of points) {
+        const dx = p[0] - x,
+          dz = p[2] - ankle[2];
+        p[0] = x + dx * c - dz * d;
+        p[2] = ankle[2] + dz * c + dx * d;
+      }
+    }
     pivot(ankle, s, 7);
     strut(root, knee, 6.4, 5.1, dark, iron);
     strut([root[0] + 4, root[1], hip], [knee[0] + 3, knee[1], knee[2]], 4.2, 3.8, iron, armor);
+    strut([root[0] + 8, root[1], hip - 3], [knee[0] + 7, knee[1], knee[2] + 6], 1.5, 1.15, bronze, brass);
     strut(knee, ankle, 5.6, 5, iron, skin);
     // Bright piston runs down the outside of each greave.
     strut([knee[0] - 2, knee[1] + 5 * s, knee[2]], [x - 3, y + 6 * s, z + 8], 1.8, 1.25, bronze, brass);
@@ -101,9 +167,9 @@ function bipedModel(type, side, phase, amount = 1) {
     const sy = 26 * s + sway,
       h = shoulder - s * weight * 1.5;
     const reach = s * twist;
-    const elbow = [chest - 6 - 7 * reach, sy + s * 6, h - 15];
-    const fist = [chest + 6 - 13 * reach, sy + s * 10, h - 31 + 3 * reach * reach];
-    const a = [chest - 3 * reach, sy, h];
+    const a = [chest - 2 * reach, sy, h];
+    const upper = -0.31 - 0.46 * reach;
+    const elbow = [a[0] + 17 * Math.sin(upper), sy + s * 6, h - 17 * Math.cos(upper)];
     strut(a, elbow, 7, 5, iron, dark);
     pivot(elbow, s, 6.3);
     if (small) {
@@ -125,41 +191,46 @@ function bipedModel(type, side, phase, amount = 1) {
         [18, 0, 0xecfff0],
       ]);
       pod(fx - 3, sy + s * 5, 14, 9, h - 4, 3, brass, paint);
+      lamps.push([fx + 17, sy + s * 5, h - 15, 13]);
     } else {
-      strut(elbow, fist, 6.5, 8, dark, metal);
-      strut([elbow[0], elbow[1], elbow[2] - 3], [fist[0], fist[1], fist[2] + 3], 7.8, 8.6, trim, armor);
-      strut(
-        [elbow[0] + 2, elbow[1] + 6 * s, elbow[2] - 2],
-        [fist[0] + 2, fist[1] + 8 * s, fist[2] + 4],
-        2.6,
-        2,
-        bronze,
-        gold
-      );
-      pod(fist[0], fist[1], 15, 15, fist[2] - 5, 10, dark, brass);
-      pod(fist[0] - 2, fist[1], 14, 15, fist[2] + 3, 6, armor, paint);
-      for (let j = -1; j <= 1; j++) pod(fist[0] + 6, fist[1] + j * 4, 6, 3.5, fist[2] - 5, 8, iron, metal);
+      const lower = 0.61 - 0.49 * reach;
+      gauntlet(elbow, [elbow[0] + 20 * Math.sin(lower), sy + 10 * s, elbow[2] - 20 * Math.cos(lower)]);
     }
 
     // Flared lamellar shoulder plates and high gilt eaves.
     const ex = a[0] - 1,
       ey = a[1],
       length = small ? 12 : 17;
-    pod(ex, ey, 28, 21, h - 6, 10, trim, armor);
+    pod(ex, ey, 24, 21, h - 6, 11, iron, armor);
     for (let i = 0; i < 2; i++) {
-      const from = [ex + 3, ey - 10 * s, h - 3 + i * 8],
-        to = [ex - 2, ey + length * s, h + 2 + i * 8];
-      strut(from, to, 6.3, 5.4, trim, side ? paint : skin);
-      strut([from[0] + 6, from[1], from[2] + 3], [to[0] + 5, to[1], to[2] + 3], 1.35, 1.6, bronze, gold);
-      pod(ex + 10, ey + 4 * s, 2.6, 6, h - 5 + i * 8, 5, brass, gold);
+      const from = [ex + 6, ey - 10 * s, h - 4 + i * 8],
+        to = [ex - 1, ey + length * s, h + 2 + i * 8];
+      strut(from, to, 6.1, 5.1, trim, paint);
+      strut([from[0] + 5, from[1], from[2] + 2], [to[0] + 6, to[1], to[2] + 3], 1.1, 1.2, bronze, gold);
+      if (!small && !i)
+        for (let n = 0; n < 3; n++) {
+          const tx = ex + 11 - 2 * n,
+            ty = ey + s * (n * 8 - 5),
+            tz = h - 7 + n * 2;
+          pod(tx, ty, 3, 7.25, tz, 8, paint, brass);
+          pod(tx + 2, ty, 2.2, 3.5, tz + 2, 3.5, bronze, gold);
+        }
     }
     const horn = [ex - 8, ey + (length + 5) * s, h + 20];
     strut([ex, ey - 10 * s, h + 10], [ex - 4, ey + length * s, h + 14], 4.2, 3.7, trim, paint);
     strut([ex - 4, ey + length * s, h + 14], horn, 3.7, 1, bronze, gold);
     strut([ex + 4, ey - 9 * s, h + 13], [ex, ey + length * s, h + 17], 1.25, 1.2, brass, gold);
+    strut([ex - 5, ey - 9 * s, h + 12], [ex - 8, ey + length * s, h + 16], 1.2, 1.1, brass, gold);
+    for (let j = -1; j <= 1; j++) {
+      const py = ey + s * (4 + j * 7);
+      pod(ex - 2, py, 5, 4, h + 14 + j, 1.4, bronze, side ? brass : skin);
+    }
     const back = chest - 19;
     pod(back, sway + s * 10, 10, 9, hip + 10, 22, trim, brass);
-    for (let j = 0; j < 3; j++) pod(back - 5, sway + s * 10, 2, 6, hip + 16 + j * 4, 2, glass, glow);
+    for (let j = 0; j < 3; j++) pod(back - 5, sway + s * 10, 2, 6, hip + 16 + j * 4, 2, glow);
+    pod(back + 1, sway + s * 10, 7, 6, hip + 32, 1.2, bronze, iron);
+    pod(back + 1, sway + s * 10, 3, 3.8, hip + 33, 1.2, glass, glow);
+    strut([back - 2, sway + s * 6, hip + 27], [back - 3, sway, hip + 19], 1.25, 1.6, brass, gold);
   }
 
   const x = chest + 15,
@@ -193,6 +264,7 @@ function bipedModel(type, side, phase, amount = 1) {
       strut([x + 2, y + 8 * s, z + 8], [x - 4, y + 13 * s, z + 17], 3.5, 0.7, bronze, brass);
     }
     pod(x + 11, y, 6, 9, z - 4, 4, bronze, gold);
+    lamps.push([chest, y, z + 26, 10], [x + 10, y - 5, z + 2, 5], [x + 10, y + 5, z + 2, 5]);
     turn(
       x + 11,
       y,
@@ -226,6 +298,7 @@ function bipedModel(type, side, phase, amount = 1) {
     // Jade viewing slit, white cheek guard and cobalt segmented crown.
     pod(x - 1, y, 13, 21, z - 9, 17, iron, trim);
     pod(x + 5, y, 5, 16, z - 1, 5, glass, glow);
+    lamps.push([x + 7, y, z + 2, 10]);
     pod(x + 6, y, 6, 11, z - 8, 6, metal, skin);
     if (small) {
       for (const [rise, width] of [
@@ -269,5 +342,5 @@ function bipedModel(type, side, phase, amount = 1) {
       pod(chest + 2, y, 17, 4, z + 15, 5, brass, paint);
     }
   }
-  return { parts, feet };
+  return { parts, feet, lamps };
 }

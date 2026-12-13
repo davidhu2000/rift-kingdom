@@ -17,14 +17,15 @@ const walkerGaits = {
 
 const gaitMeshes = new Map(),
   gaitFrames = new Map();
-let gaitPixels = 0;
+let gaitPixels = 0,
+  poseBudget = Infinity;
 function gaitModel(u, phase, amount) {
   if (types[u.type].infantry) return infantryModel(u.type, u.side, phase, amount);
   if (u.type === 'crown') return colossusModel(phase, amount);
   if (u.type === 'titan' || (u.type === 'strider' && !u.side)) return bipedModel(u.type, u.side, phase, amount);
   return quadrupedModel(u.type, phase, amount);
 }
-function gaitFrame(u, gait, f, paint) {
+function gaitFrame(u, gait, f, paint, scale = 2) {
   const low = settings.quality === 'low';
   const headings = low || gait === infantryGait ? 16 : 32;
   const turn = ((Math.round((f.yaw * headings) / (2 * Math.PI)) % headings) + headings) % headings;
@@ -32,14 +33,23 @@ function gaitFrame(u, gait, f, paint) {
   const amount = Math.round(f.weight * 4) / 4;
   const phase = amount ? (Math.round(f.phase * steps) % steps) / steps : null;
   const pose = [u.type, u.side, phase, amount].join(':');
-  const size = low ? Math.round(gait.pixels * 0.65) : gait.pixels;
+  const size = Math.round(gait.pixels * (low ? 0.56 : scale < 1.35 ? 0.74 : 1));
   const key = [pose, turn, size, paint].join(':');
   const cached = gaitFrames.get(key);
   if (cached) {
     gaitFrames.delete(key);
     gaitFrames.set(key, cached);
+    f.skipped = 0;
     return cached;
   }
+  // Large formations can all turn together. Spread new poses over up to three
+  // frames, always drawing the unit at its current position.
+  if (f.frame && amount && poseBudget <= 0 && f.skipped < 2) {
+    f.skipped++;
+    return f.frame;
+  }
+  f.skipped = 0;
+  const start = performance.now();
   let mesh = gaitMeshes.get(pose);
   if (!mesh) {
     mesh = gaitModel(u, phase, amount);
@@ -50,40 +60,61 @@ function gaitFrame(u, gait, f, paint) {
     c = Math.cos(yaw),
     s = Math.sin(yaw),
     k = size / 144;
-  function project([x, y, z]) {
+  function project(p, screen) {
+    const x = p[0],
+      y = p[1],
+      z = p[2];
     const along = x * s + y * c;
-    return [(72 + x * c - y * s) * k, (102 + along * 0.56 - z * 0.828) * k, (along * 0.828 + z * 0.56) * k];
+    screen[0] = (72 + x * c - y * s) * k;
+    screen[1] = (102 + along * 0.56 - z * 0.828) * k;
+    screen[2] = (along * 0.828 + z * 0.56) * k;
   }
-  const tile = renderModel(mesh.parts, project, size, u.side, paint);
+  const { tile, x0, y0 } = renderModel(mesh.parts, project, size, u.side, paint, true);
   const feet = mesh.feet.map(([x, y, z]) => [x * c - y * s, (x * s + y * c) * 0.56, z]);
-  const frame = { tile, feet };
+  const lamps = mesh.lamps
+    ?.filter(([x]) => x < 8 || s > 0.25)
+    .map(([x, y, z, r]) => [x * c - y * s, (x * s + y * c) * 0.56 - z * 0.828, r]);
+  const frame = {
+    tile,
+    feet,
+    lamps,
+    dx: (x0 / k - 72) / 100,
+    dy: (y0 / k - 102) / 100,
+    w: tile.width / (100 * k),
+    h: tile.height / (100 * k),
+  };
   // Bound memory by painted area. Infantry tiles are much smaller than a boss.
-  gaitPixels += size * size;
+  gaitPixels += tile.width * tile.height;
   while (gaitPixels > 8e6) {
     const [old, frame] = gaitFrames.entries().next().value;
-    gaitPixels -= frame.tile.width ** 2;
+    gaitPixels -= frame.tile.width * frame.tile.height;
     gaitFrames.delete(old);
   }
   gaitFrames.set(key, frame);
+  poseBudget -= performance.now() - start;
   return frame;
 }
 
-function prepareWalker(u, gait, g, clock) {
-  const target = !u.moving && g.get(u.target);
-  const angle = target
-    ? Math.atan2(target.y - u.y, target.x - u.x)
-    : (u.heading ?? (u.facing === 1 ? 0.67 : Math.PI - 0.67));
-  // Invert the ground projection so planted feet match the distance on the map.
-  const aim = Math.atan2(Math.sin(angle) / 0.56, Math.cos(angle));
+function prepareWalker(u, gait, g, clock, scale) {
   let f = walking.get(u);
-  if (!f || clock < f.clock || clock - f.clock > 0.35 || !near(u, f, 45)) {
+  const target = !u.moving && g.get(u.target);
+  const angle = u.heading ?? (u.facing === 1 ? 0.67 : Math.PI - 0.67);
+  // Invert the ground projection so planted feet match the distance on the map.
+  const aim = target
+    ? Math.atan2(target.y - u.y, 0.56 * (target.x - u.x))
+    : !u.moving && f
+      ? f.yaw
+      : Math.atan2(Math.sin(angle), 0.56 * Math.cos(angle));
+  if (!f || clock < f.clock - STEP || clock - f.clock > 0.5 || !near(u, f, 45)) {
     f = { x: u.x, y: u.y, clock, yaw: aim, phase: (u.id * 0.618) % 1, weight: 0, marks: [] };
     walking.set(u, f);
   }
-  const dt = Math.max(0, clock - f.clock);
+  // Pause presents a completed tick. On resume, wait for interpolation to catch up.
+  clock = Math.max(clock, f.clock);
+  const dt = clock - f.clock;
   const travel = Math.hypot(u.x - f.x, (u.y - f.y) / 0.56);
   const moving = u.moving && u.disabled <= g.time;
-  f.yaw = settings.motion ? followHeading(f.yaw, aim, dt * (gait === infantryGait ? 12 : 5.6)) : aim;
+  f.yaw = settings.motion ? followHeading(f.yaw, aim, dt * (gait === infantryGait ? 13 : 8)) : aim;
   if (!settings.motion) {
     f.marks.length = 0;
     f.weight = 0;
@@ -95,7 +126,7 @@ function prepareWalker(u, gait, g, clock) {
   f.y = u.y;
   f.clock = clock;
   const prev = f.frame;
-  f.frame = gaitFrame(u, gait, f, types[u.type].raid ? null : g.options.colors?.[u.team]);
+  f.frame = gaitFrame(u, gait, f, types[u.type].raid ? null : g.options.colors?.[u.team], scale);
   if (prev && f.frame !== prev && f.weight > 0.5 && gait !== infantryGait && settings.quality !== 'low') {
     f.frame.feet.forEach(([x, y, z], i) => {
       if (z < 0.5 && prev.feet[i][2] >= 0.5)
