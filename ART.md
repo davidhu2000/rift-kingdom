@@ -8,6 +8,8 @@ The eight painted terrain maps still determine the coastline, roads and passable
 
 [models.js](models.js) lights and projects original 3D geometry into 32 headings as needed. The browser reuses each rendered view across a squad. [Ground vehicles](rovers.js) can turn their upper assemblies independently. [Fixed-wing aircraft](flight.js) bank into turns, [rotorcraft](rotorcraft.js) have spinning lift fans, and [ships](fleet.js) leave curved wakes. Unit cards use the illustrated portraits from the atlases.
 
+[Walkers](walkers.js) advance their gait by distance traveled. The [Manticore, Atlas and Strider](bipeds.js) bend their knees to keep their feet planted. [Infantry](infantry.js) swing their arms and carry moving gear. [Scorpion, Aegir and Siphon](quadrupeds.js) alternate pairs or tripods of legs. [Taotie](colossus.js) carries a moving furnace, while [Xuanwu](xuanwu.js) swims with jointed paddles and jade fins. All of these poses are built from original 3D geometry in the browser.
+
 ## Typography and sound
 
 Cinzel, Barlow, Barlow Condensed and Chakra Petch are bundled locally via Fontsource. See the corresponding OFL licenses in [assets/fonts](assets/fonts/). The emblem and interface icons are drawn in SVG. Web Audio synthesizes the [five original themes](score.js), positional effects and environmental sound in the browser. Shen Zhao’s five-note motif returns as the grid comes back online.

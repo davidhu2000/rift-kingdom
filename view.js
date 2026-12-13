@@ -349,6 +349,8 @@ class Battlefield {
     stamp(ctx, base, u.x, u.y + 2, w, w * 0.56, 0.96);
   }
   shadow(ctx, u) {
+    const walker = walking.get(u);
+    if (walker) return walkerShadow(ctx, u, walker, this.game.map);
     if (u.domain === 'sea') {
       drawWake(ctx, u, this.elapsed, this.scale);
       return;
@@ -616,14 +618,18 @@ class Battlefield {
       air = u.domain === 'air',
       sea = u.domain === 'sea' || (u.domain === 'hover' && g.nav.terrain[indexAt(u.x, u.y)] === 2);
     const hover = u.domain === 'hover' || sea;
-    const walker = d.infantry || ['strider', 'titan', 'leech', 'aegir'].includes(u.type);
-    const bob = hover
-      ? Math.sin(t * 3.5 + u.id) * 1.5 - 1
-      : u.moving && walker
-        ? -Math.abs(Math.sin(t * 12 + u.id)) * 2.05
-        : 0;
+    const walker = walking.get(u);
+    const bob = hover && settings.motion ? Math.sin(t * 3.5 + u.id) * 1.5 - 1 : 0;
     const landing = Math.max(0, (u.landing || 0) - g.time);
-    if (!fixedWing(u) && !rotorcraft(u) && u.domain !== 'sea' && u.moving && settings.quality !== 'low') {
+    if (
+      !walker &&
+      u.moving &&
+      settings.motion &&
+      settings.quality !== 'low' &&
+      !fixedWing(u) &&
+      !rotorcraft(u) &&
+      u.domain !== 'sea'
+    ) {
       const aim = u.route?.[0] || u.dest || u,
         angle = Math.atan2(aim.y - u.y, aim.x - u.x);
       for (let i = 0; i < 7; i++) {
@@ -645,16 +651,7 @@ class Battlefield {
               0.5 * (1 - f)
             );
           }
-        else
-          stamp(
-            ctx,
-            g.map === 'frost' ? 'steam' : 'dust',
-            x,
-            y,
-            12 + 27 * f,
-            10 + 23 * f,
-            (1 - f) * (walker ? 0.22 : 0.48)
-          );
+        else stamp(ctx, g.map === 'frost' ? 'steam' : 'dust', x, y, 12 + 27 * f, 10 + 23 * f, (1 - f) * 0.48);
       }
     }
     const y = b.y + bob - landing * 105;
@@ -668,14 +665,16 @@ class Battlefield {
       else drawAircraft(ctx, u, t);
       if (g.time - u.hitAt < 0.115) light(ctx, 0, 0, b.w * 0.5, '#ffd27f', 0.57);
     } else {
-      const sprite = this.image(u, !d.neutral && !d.strategic && !d.raid);
+      const sprite = walker ? walker.frame.tile : this.image(u, !d.neutral && !d.strategic && !d.raid);
       ctx.translate(u.x, y);
       if (landing > 0) {
         oval(ctx, 0, -41, 34, 13, '#dddcd3ef', '#575b53', 1);
         line(ctx, -30, -42, 0, 14, '#434541');
         line(ctx, 30, -42, 0, 14, '#434541');
       }
-      if (!u.building && (u.back && art[u.side][u.type + 'Back'] ? u.facing < 0 : u.facing > 0)) ctx.scale(-1, 1);
+      if (walker)
+        ctx.translate((walker.frame.dx + walker.frame.w / 2) * u.width, u.y - b.y + u.width * walker.frame.dy);
+      else if (!u.building && (u.back && art[u.side][u.type + 'Back'] ? u.facing < 0 : u.facing > 0)) ctx.scale(-1, 1);
       if ((d.stealth || u.veiled > g.time) && u.reveal <= g.time)
         ctx.globalAlpha = g.allied(this.local, u.team) ? 0.61 : 0.84;
       if (u.progress < 1) {
@@ -689,14 +688,23 @@ class Battlefield {
         ctx.rect(-b.w / 2, top, b.w, b.h - top);
         ctx.clip();
       }
-      ctx.drawImage(scaled(sprite, b.w * this.scale * this.dpr), -b.w / 2, 0, b.w, b.h);
+      const w = walker ? u.width * walker.frame.w : b.w,
+        h = walker ? u.width * walker.frame.h : b.h;
+      const image = scaled(sprite, w * this.scale * this.dpr);
+      ctx.drawImage(image, -w / 2, 0, w, h);
       if (g.time - u.hitAt < 0.115) {
         ctx.globalAlpha = 0.24;
         ctx.globalCompositeOperation = 'screen';
-        ctx.drawImage(scaled(sprite, b.w * this.scale * this.dpr), -b.w / 2, 0, b.w, b.h);
+        ctx.drawImage(image, -w / 2, 0, w, h);
       }
     }
     ctx.restore();
+    if (walker?.frame.lamps && !landing && !(u.veiled > g.time && u.reveal <= g.time)) {
+      const intensity = settings.motion ? 0.65 + 0.16 * Math.cos(walker.clock * 4 + u.id) : 0.65;
+      const k = u.width / 100;
+      for (const [x, y, r] of walker.frame.lamps)
+        light(ctx, u.x + x * k, u.y + y * k, r * k, u.side ? '#ff7a1b' : '#36ffcd', intensity);
+    }
     if (u.progress < 1) return;
     if (u.building) {
       if (u.linked && (u.type === 'sunwell' || u.type === 'lantern')) {
@@ -837,7 +845,7 @@ class Battlefield {
       if (!boss) return;
       const y = b.y + b.h * 0.31,
         tx = boss.x,
-        ty = boss.y - boss.width * 0.27;
+        ty = boss.y - boss.width * (water ? 0.331 : 0.356);
       const energy = 0.6 + 0.4 * Math.cos(t * 5 + u.id);
       light(ctx, u.x, y, 41, color, 0.61 + energy * 0.19);
       if (!boss.immune) return;
@@ -852,9 +860,8 @@ class Battlefield {
       ctx.restore();
       return;
     }
-    const px = u.x + (water ? 0.04 : 0.05) * b.w * (u.facing === 1 ? -1 : 1),
-      py = b.y + b.h * (water ? 0.16 : 0.21);
-    light(ctx, px, py, 46 + Math.sin(t * 6) * 7, color, 0.88);
+    const py = u.y - b.w * (water ? 0.331 : 0.356);
+    light(ctx, u.x, py, 46 + Math.sin(t * 6) * 7, color, 0.88);
     const mid = b.y + b.h * 0.51;
     if (u.immune) {
       stamp(ctx, 'bubble', u.x, mid, b.w * 1.26, b.h * 1.68, 0.64);
@@ -886,14 +893,16 @@ class Battlefield {
       settings.bars === 'always' ||
       (settings.bars === 'adaptive' && (ratio < 0.997 || enemy || u.queue?.length));
     const scale = Math.max(0.56, this.scale);
-    const w = clamp(b.w * 0.78, 26 / scale, 82 / scale),
+    const gait = walkerGaits[u.type],
+      top = gait ? u.y - u.width * gait.height : b.y,
+      w = clamp(b.w * 0.78, 26 / scale, 82 / scale),
       h = 4 / scale,
       x = u.x - w / 2,
-      y = b.y - (u.type === 'uplink' || u.type === 'pump' || u.type === 'depot' ? 37 : 9) / scale;
+      y = top - (u.type === 'uplink' || u.type === 'pump' || u.type === 'depot' ? 37 : 9) / scale;
     if (types[u.type].raid && !u.building && !selected && !hover) return;
     if (!show) {
       if (u.team >= 0 && (g.options.colors || u.team !== this.local || g.teams.length > 2) && u.type !== 'wall')
-        oval(ctx, u.x, b.y - 4 / scale, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
+        oval(ctx, u.x, top - 4 / scale, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
       return;
     }
     const bar = (offset, amount, color, height = h) => {
@@ -1632,6 +1641,7 @@ class Battlefield {
       .filter(u => this.onScreen(u, 175))
       .map(u => (u.building ? u : this.pose(u, g.frame, alpha)))
       .sort((a, b) => (a.domain === 'air') - (b.domain === 'air') || a.y - b.y);
+    poseBudget = 5;
     for (const u of actors) {
       if (u.type === 'bridge') continue;
       if (u.building && u.type !== 'dock' && u.type !== 'wall') this.foundation(ctx, u);
@@ -1639,6 +1649,8 @@ class Battlefield {
       else if (rotorcraft(u)) prepareRotorcraft(u, dt);
       if (u.domain === 'sea') prepareShip(u, dt, t);
       if (modeledRover(u)) prepareRover(u, dt, g);
+      const gait = walkerGaits[u.type];
+      if (gait) prepareWalker(u, gait, g, (g.frame + alpha) * STEP, scale * dpr);
       this.shadow(ctx, u);
       if (u.type === 'district' && u.linked) light(ctx, u.x, u.y, 187, '#ffab47', 0.5);
     }
