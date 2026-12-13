@@ -845,7 +845,7 @@ class Battlefield {
       if (!boss) return;
       const y = b.y + b.h * 0.31,
         tx = boss.x,
-        ty = boss.y - boss.width * 0.27;
+        ty = boss.y - boss.width * (water ? 0.331 : 0.356);
       const energy = 0.6 + 0.4 * Math.cos(t * 5 + u.id);
       light(ctx, u.x, y, 41, color, 0.61 + energy * 0.19);
       if (!boss.immune) return;
@@ -860,9 +860,8 @@ class Battlefield {
       ctx.restore();
       return;
     }
-    const px = water ? u.x - 0.04 * b.w * u.facing : u.x,
-      py = water ? b.y + b.h * 0.16 : u.y - b.w * 0.356;
-    light(ctx, px, py, 46 + Math.sin(t * 6) * 7, color, 0.88);
+    const py = u.y - b.w * (water ? 0.331 : 0.356);
+    light(ctx, u.x, py, 46 + Math.sin(t * 6) * 7, color, 0.88);
     const mid = b.y + b.h * 0.51;
     if (u.immune) {
       stamp(ctx, 'bubble', u.x, mid, b.w * 1.26, b.h * 1.68, 0.64);

@@ -10,6 +10,7 @@ const walkerGaits = {
   aegir: { stride: 48, frames: 20, pixels: 224, height: 0.74 },
   leech: { stride: 48, frames: 20, pixels: 204, height: 0.72 },
   crown: { stride: 33, frames: 40, pixels: 348, height: 0.61 },
+  tidemother: { stride: 44, frames: 40, pixels: 372, height: 0.64 },
   ranger: infantryGait,
   engineer: infantryGait,
   spy: infantryGait,
@@ -22,6 +23,7 @@ let gaitPixels = 0,
 function gaitModel(u, phase, amount) {
   if (types[u.type].infantry) return infantryModel(u.type, u.side, phase, amount);
   if (u.type === 'crown') return colossusModel(phase, amount);
+  if (u.type === 'tidemother') return xuanwuModel(phase, amount);
   if (u.type === 'titan' || (u.type === 'strider' && !u.side)) return bipedModel(u.type, u.side, phase, amount);
   return quadrupedModel(u.type, phase, amount);
 }
@@ -33,7 +35,8 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const amount = Math.round(f.weight * 4) / 4;
   const phase = amount ? (Math.round(f.phase * steps) % steps) / steps : null;
   const pose = [u.type, u.side, phase, amount].join(':');
-  const size = Math.round(gait.pixels * (low ? 0.56 : scale < 1.35 ? 0.74 : 1));
+  const distant = scale < (types[u.type].raid ? 0.85 : 1.35);
+  const size = Math.round(gait.pixels * (low ? 0.56 : distant ? 0.74 : 1));
   const key = [pose, turn, size, paint].join(':');
   const cached = gaitFrames.get(key);
   if (cached) {
@@ -127,6 +130,14 @@ function prepareWalker(u, gait, g, clock, scale) {
   f.clock = clock;
   const prev = f.frame;
   f.frame = gaitFrame(u, gait, f, types[u.type].raid ? null : g.options.colors?.[u.team], scale);
+  if (u.type === 'tidemother') {
+    if (moving && f.weight && settings.quality !== 'low' && clock - (f.marks.at(-1)?.clock ?? -1) > 0.11) {
+      const sea = g.nav.terrain[indexAt(u.x, u.y)] === 2;
+      f.marks.push({ x: u.x, y: u.y, yaw: f.yaw, sea, clock });
+    }
+    while (f.marks.length && clock - f.marks[0].clock >= 1.4) f.marks.shift();
+    return;
+  }
   if (prev && f.frame !== prev && f.weight > 0.5 && gait !== infantryGait && settings.quality !== 'low') {
     f.frame.feet.forEach(([x, y, z], i) => {
       if (z < 0.5 && prev.feet[i][2] >= 0.5)
@@ -143,6 +154,26 @@ function walkerShadow(ctx, u, f, map) {
   for (const [x, y, lift] of f.frame.feet)
     contact(ctx, u.x + x * k, u.y + y * k, w * 0.16, w * 0.092, 0.94 / (1 + 0.2 * lift));
   for (const mark of f.marks) {
+    if (u.type === 'tidemother') {
+      // Leave the paired wakes in world space as the shell turns.
+      const age = (f.clock - mark.clock) / 1.4;
+      ctx.save();
+      ctx.translate(mark.x, mark.y);
+      ctx.scale(1, 0.56);
+      ctx.rotate(mark.yaw);
+      for (const sign of [-1, 1])
+        stamp(
+          ctx,
+          mark.sea ? 'foam' : 'dust',
+          -w * (0.35 + age * 0.08),
+          w * sign * (0.15 + age * 0.28),
+          w * 0.27,
+          w * (0.15 + age * 0.18),
+          0.48 * (1 - age)
+        );
+      ctx.restore();
+      continue;
+    }
     const p = (f.clock - mark.clock) / 0.48;
     const size = w * (0.26 + p * 0.28);
     stamp(ctx, map === 'frost' ? 'steam' : 'dust', mark.x, mark.y - p * w * 0.065, size, size * 0.49, 0.7 * (1 - p));

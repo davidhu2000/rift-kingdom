@@ -58,6 +58,8 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 
 **Shanhe Works** can move its power network across the battlefield. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Shen Zhao builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** covers 27 unit types, 18 constructible structures and nine research projects.
 
+Zoom in to see the Manticore and Atlas shift their weight as they walk. Walkers and infantry keep their strides in both detail modes. **High** adds moving wheels, treads and suspension to ground vehicles. Turn off **Camera shake and motion** in Settings to disable the new movement cycles.
+
 ### Shanhe’s Sky Loom
 
 Any Shanhe commander can build a Sky Loom after a Sunwell. Choose either starting project, then complete both to research Jade Resonance. Research and fabrication share the same queue at each Loom.
@@ -149,7 +151,7 @@ The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated 
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.
-- [view.js](view.js) renders the battlefield with [3D models](models.js) for [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.
+- [view.js](view.js) renders the battlefield with [3D models](models.js) for [walkers and infantry](walkers.js), [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.
 - [link.js](link.js) handles multiplayer. [online.js](online.js) connects to the [Cloudflare room server](worker/index.js), and [protocol.js](protocol.js) checks incoming game data. [server.mjs](server.mjs) serves the LAN edition.
 
 Run `node export.mjs` from the repository root to create `dist/RiftKingdom.html`. FFmpeg is optional. If available, it compresses the artwork to WebP. Otherwise the exporter embeds the original PNGs. The game and LAN relay need no npm dependencies.
