@@ -4,6 +4,7 @@
 // vehicle turns. Both use the same orthographic projection as the air wing.
 const roverMeshes = new Map(),
   onRoad = new WeakMap();
+const treadSizes = { vanguard: [24, 72], siege: [26, 82] };
 function roverModel(type, side, part) {
   const key = type + part + side;
   if (roverMeshes.has(key)) return roverMeshes.get(key);
@@ -20,7 +21,8 @@ function roverModel(type, side, part) {
     truck = ore || ox || type === 'builder' || type === 'rig',
     long = type === 'siege';
   const flare = [],
-    lamps = [];
+    lamps = [],
+    axles = [];
   const disc = (x, y, z, r, h, b, c = b) =>
     turn(
       x,
@@ -36,6 +38,8 @@ function roverModel(type, side, part) {
       12
     );
   function wheel(x, y, z, size, w, s) {
+    // One side locates both wheel faces. The other is its mirror across the hull.
+    if (s > 0) axles.push([x, y + w + 1.2, z, size]);
     const sections = [
       [0, 0],
       [0, size * 0.84, dark],
@@ -170,8 +174,7 @@ function roverModel(type, side, part) {
       solarRoof(parts, side, -12, 45, 28, 33, 5);
     }
   } else if (type === 'vanguard' || long) {
-    const span = long ? 26 : 24,
-      len = long ? 82 : 72;
+    const [span, len] = treadSizes[type];
     pod(-1, 0, len - 4, 46, 3, 14, rubber, dark);
     pod(1, 0, len, 42, 15, 7, skin, white, 0.88);
     pod(0, 0, len - 7, 32, 20, 5.2, trim, paint, 0.78);
@@ -558,7 +561,7 @@ function roverModel(type, side, part) {
       }
     }
   }
-  const model = { parts, vents: flare, lamps };
+  const model = { parts, vents: flare, lamps, axles };
   roverMeshes.set(key, model);
   return model;
 }
@@ -571,26 +574,100 @@ function followHeading(a, b, limit) {
   const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
   return a + clamp(delta, -limit, limit);
 }
+// Undo the projection's foreshortening so the wheels run parallel to the route.
+const roverAngle = (x, y) => Math.atan2(y, x * 0.7);
 function prepareRover(u, dt, g) {
-  const target = u.heading ?? (u.facing === 1 ? 0.78 : Math.PI - 0.78);
-  const f = onRoad.get(u) || { yaw: target, look: target };
+  const target =
+    u.heading == null ? (u.facing === 1 ? 0.78 : Math.PI - 0.78) : roverAngle(Math.cos(u.heading), Math.sin(u.heading));
+  const f = onRoad.get(u) || { yaw: target, look: target, x: u.x, y: u.y, travel: 0, spring: 0 };
   const goal = !rotatingCab(u) && !u.moving && g.get(u.target);
-  f.yaw = followHeading(f.yaw, goal ? Math.atan2(goal.y - u.y, goal.x - u.x) : target, dt * 5.2);
+  f.yaw = followHeading(f.yaw, goal ? roverAngle(goal.x - u.x, goal.y - u.y) : target, dt * 5.2);
   const load = u.type === 'harvester' ? (u.scripted || u.cargo >= 170 ? 'loaded' : u.cargo ? 'loading' : '') : '';
-  f.base = vehicleFrame(u, f.yaw, 0, u.type === 'ox' ? hingePose(f, !u.moving, dt) : load);
+  const part = u.type === 'ox' ? hingePose(f, !u.moving, dt) : load;
+  f.base = vehicleFrame(u, f.yaw, 0, part);
+  f.axles ||= roverModel(u.type, u.side, part).axles;
+  if (f.axles.length) {
+    // Advance in model units from interpolated positions, never from wall time.
+    if (settings.motion && u.moving && near(u, f, 38)) {
+      const step = (Math.hypot(u.x - f.x, (u.y - f.y) / 0.7) * tileRadius) / (u.width * 1.31);
+      f.travel += step;
+      f.spring = Math.min(1, f.spring + step * 0.1);
+    } else f.spring = Math.max(0, f.spring - dt * 5);
+    f.x = u.x;
+    f.y = u.y;
+  }
   if (rotatingCab(u)) {
     const v = g.get(u.target);
-    const aim = v ? Math.atan2(v.y - u.y, v.x - u.x) : f.yaw;
+    const aim = v ? roverAngle(v.x - u.x, v.y - u.y) : f.yaw;
     f.look = followHeading(f.look, aim, dt * 9.5);
     f.upper = vehicleFrame(u, f.look, 0, 'upper');
   }
   onRoad.set(u, f);
 }
+// Match the cached hull's exact heading. Project rotating spokes onto the visible
+// wheel faces and wrap tread links down the nose or up the back without baking frames.
+function runningGear(ctx, f, w, tracks) {
+  const angle = (Math.round((f.yaw * 16) / Math.PI) * Math.PI) / 16,
+    c = Math.cos(angle),
+    s = Math.sin(angle);
+  ctx.save();
+  ctx.scale(w / tileRadius, w / tileRadius);
+  if (Math.abs(c) > 0.18) {
+    for (const [x, y, z, r] of f.axles) {
+      const side = Math.sign(c) * y;
+      ctx.save();
+      ctx.transform(c, s * 0.7, 0, -0.714, x * c - side * s, (x * s + side * c) * 0.7 - z * 0.714);
+      ctx.rotate((x - f.travel) / r);
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = '#111b29';
+        ctx.fillRect(0.22 * r, -1.4, 0.55 * r, 2.8);
+        ctx.fillStyle = '#ffe2a2';
+        ctx.fillRect(0.26 * r, 0, 0.43 * r, 1.4);
+        ctx.rotate((Math.PI * 2) / 3);
+      }
+      ctx.restore();
+    }
+  }
+  if (tracks) {
+    const [span, len] = tracks;
+    ctx.lineCap = 'butt';
+    if (Math.abs(c) > 0.18) {
+      const y = Math.sign(c) * (span + 9),
+        end = len * 0.47;
+      ctx.save();
+      ctx.transform(c, s * 0.7, 0, -0.714, -y * s, y * c * 0.7);
+      line(ctx, -end, 1.5, end, 1.5, '#101824', 3);
+      ctx.setLineDash([4, 3]);
+      ctx.lineDashOffset = f.travel % 7;
+      line(ctx, -end, 1.5, end, 1.5, '#687686', 1.7);
+      ctx.restore();
+    }
+    if (Math.abs(s) > 0.18) {
+      const front = s > 0,
+        x = front ? len / 2 : -len / 2 - 1,
+        top = front ? 16 : 8;
+      ctx.transform(-s, c * 0.7, 0, -0.714, x * c, x * s * 0.7);
+      for (const y of [-span, span]) {
+        ctx.fillStyle = '#101824';
+        ctx.fillRect(y - 6.5, 1, 13, top - 1);
+        ctx.setLineDash([4, 3]);
+        ctx.lineDashOffset = (front ? f.travel : -f.travel) % 7;
+        line(ctx, y, 1, y, top, '#516070', 13);
+        ctx.setLineDash([1, 6]);
+        ctx.lineDashOffset -= 3;
+        line(ctx, y, 1, y, top, '#9eafba', 12);
+      }
+    }
+  }
+  ctx.restore();
+}
 function drawRover(ctx, u, t, g, scale, bob) {
   const f = onRoad.get(u),
     w = u.width * 1.31;
   const layer = frame => ctx.drawImage(scaled(frame.tile, w * scale), -w / 2, -w / 2, w, w);
-  ctx.translate(u.x, u.y + bob);
+  const bounce =
+    settings.motion && f.spring ? f.spring * (Math.sin(f.travel * 0.19 + u.id) + 0.5 * Math.sin(f.travel * 0.32)) : 0;
+  ctx.translate(u.x, u.y + bob + bounce * 0.42);
   if (u.veiled > g.time && u.reveal <= g.time) ctx.globalAlpha = g.allied(seat, u.team) ? 0.61 : 0.84;
   if (u.domain === 'hover' && u.moving) {
     for (const [px, py] of f.base.tails)
@@ -604,6 +681,7 @@ function drawRover(ctx, u, t, g, scale, bob) {
       );
   }
   layer(f.base);
+  if (settings.motion && f.axles.length && w * scale > 34) runningGear(ctx, f, w, treadSizes[u.type]);
   if ((u.type === 'ox' && !u.moving && u.disabled <= g.time) || (u.type === 'qilin' && u.energized)) {
     const bright = settings.motion ? Math.cos(t * 5 + u.id) : 0;
     for (const [a, b] of f.base.lamps) {
@@ -615,7 +693,7 @@ function drawRover(ctx, u, t, g, scale, bob) {
   if (f.upper) {
     const delay = types[u.type].delay / (1 + u.rank * 0.09) / (u.overdrive > g.time ? 1.8 : 1);
     const flash = clamp((u.fireAt - g.time - delay + 0.18) / 0.18, 0, 1);
-    ctx.translate(-Math.cos(f.look) * flash * 3, -Math.sin(f.look) * flash * 2);
+    ctx.translate(-Math.cos(f.look) * flash * 3, -Math.sin(f.look) * flash * 2 + bounce * 0.52);
     layer(f.upper);
     for (const [a, b] of f.upper.tails) {
       const x = (a / tileSize - 0.5) * w,
