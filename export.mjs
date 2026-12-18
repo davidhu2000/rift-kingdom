@@ -54,11 +54,12 @@ function publish(path, ext) {
 }
 let page = text('index.html');
 if (web) page = page.replace('<html ', '<html data-static ').replace('preload="auto"', 'preload="metadata"');
+const analytics = web ? '  <script defer src="https://davidhu.io/analytics.js"></script>\n' : '';
 const source = page
   .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, path) => '<style>' + text(path) + '</style>')
   .replace(/<script src="([^"]+)"><\/script>/g, (_, path) => '<script>\n' + text(path) + '\n</script>')
   .replace(/assets\/[\w/-]+\.(png|svg|woff2|mp3)/g, asset)
-  .replace('</head>', () => '<!--\n' + licenses + '\n-->\n</head>');
+  .replace('</head>', () => analytics + '<!--\n' + licenses + '\n-->\n</head>');
 
 writeFileSync(outputFile, source);
 console.log('Wrote ' + outputFile + ' · ' + (Buffer.byteLength(source) / 1048576).toFixed(1) + ' MiB');
