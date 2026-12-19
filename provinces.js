@@ -5,6 +5,26 @@
 const provinces = (() => {
   const free = -2,
     ours = -1;
+  // Longmen uses the Gate's industrial terrain. Keep the crossroads open,
+  // with rival camps on the north and south yards and groves on the medians.
+  const opposite = (x, y) => [
+    [x, y],
+    [1536 - x, 992 - y],
+  ];
+  const longmen = {
+    version: 1,
+    name: 'Longmen',
+    map: 'junction',
+    starts: opposite(982, 797),
+    deposits: [...opposite(787, 869), ...opposite(1140, 860), ...opposite(446, 825), ...opposite(1297, 476)],
+    houses: [...opposite(577, 488), ...opposite(1112, 586), ...opposite(1296, 352)],
+    uplinks: opposite(746, 666),
+    pumps: opposite(1177, 445),
+    depots: opposite(568, 725),
+    crates: [...opposite(750, 498), ...opposite(488, 538), ...opposite(847, 728)],
+    rocks: [],
+    groves: [...opposite(1130, 696), ...opposite(1083, 667), ...opposite(445, 692), ...opposite(391, 722)],
+  };
   const powers = [
     {
       name: 'Jade Court',
@@ -106,6 +126,7 @@ const provinces = (() => {
     {
       name: 'Longmen',
       map: 'junction',
+      layout: longmen,
       owner: free,
       captain: 0,
       project: 'Flood gates',
@@ -424,7 +445,7 @@ const provinces = (() => {
     const options = {
       ...gameOptions,
       map: world.map,
-      position: index === 8 ? 1 : 0,
+      ...(world.layout && { layout: world.layout }),
       side,
       commander: war.captain % 3,
       difficulty: war.difficulty,
@@ -547,7 +568,8 @@ const provinces = (() => {
   function settle(g) {
     if (!g.result || !current(g.options)) return '';
     const result = resolve(g);
-    return result.error || result.message;
+    if (result.error) g.provinceError = result.error;
+    return result.message || '';
   }
   function abandon() {
     if (outdated()) return error(changed);
