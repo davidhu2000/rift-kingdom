@@ -302,7 +302,7 @@ const provinces = (() => {
     } else if (!reachable) {
       summary = stats.held
         ? 'Take a neighboring world, ally with a neighbor or reach fleet size 3.'
-        : 'Answer a distress call at Yunxi, Canglan or Longmen first.';
+        : 'Answer a distress call at ' + worlds[war.worlds.findIndex(s => s.owner === free)].name + ' first.';
     } else if (w.owner === free) {
       const task = projectTask(i);
       summary = 'Independent council requesting help.';
@@ -404,7 +404,7 @@ const provinces = (() => {
     const power = powers[enemy],
       side = Math.floor(war.captain / 3);
     const title = (rescue ? 'Relief of ' : assault ? 'Battle of ' : 'Siege of ') + world.name;
-    const waves = rescue ? 3 : waveCount();
+    const waves = assault ? 0 : rescue ? 3 : waveCount();
     const support = pick(war.worlds.flatMap((s, i) => (s.built && i !== index ? [i] : []))) ?? null;
     const task = assault
       ? 'Destroy all enemy headquarters. Protect your own.'
@@ -441,6 +441,7 @@ const provinces = (() => {
         title,
         task,
         hint,
+        project: rescue ? projectTask(index).slice(0, -1) : null,
         need: rescue ? world.need : null,
         waves,
         boost,
@@ -499,6 +500,7 @@ const provinces = (() => {
     return commit(message);
   }
   function current(options) {
+    if (outdated()) return false;
     const p = options?.province,
       battle = war?.pending;
     return (
@@ -543,7 +545,7 @@ const provinces = (() => {
     return commit(message);
   }
   function settle(g) {
-    if (outdated() || !g.result || !current(g.options)) return '';
+    if (!g.result || !current(g.options)) return '';
     const result = resolve(g);
     return result.error || result.message;
   }
@@ -568,3 +570,34 @@ const provinces = (() => {
     abandon,
   };
 })();
+
+function deployProvince(g) {
+  const p = g.options.province,
+    t = g.teams[0];
+  t.credits += p.boost;
+  if (p.waves) Object.assign(g.story, { kind: 'siege', nextWave: 35, maxWaves: p.waves });
+  if (p.kind === 'defend') {
+    // A different field commander may change the footprint of the initial base.
+    for (const old of p.defenses) {
+      const pos = openSpot(g, old.type, old, 650);
+      if (pos) g.create(0, old.type, pos.x, pos.y).hp = old.hp;
+    }
+  }
+  if (p.waves && g.arena.islands && !g.list(0, 'antiair').length) siteAt(g, t, 'antiair', 175, 156);
+  const escorts = ['fighter', 'fighter', 'bomber'].slice(0, p.fleet - 1);
+  reinforce(g, 0, escorts, t.home);
+}
+
+function provinceRelief(g) {
+  const p = g.options.province,
+    s = g.story,
+    t = g.teams[0];
+  if (p.support == null || s.relieved || t.out) return;
+  const base = g.list(0).find(isHeadquarters);
+  if (!base || (g.time < 42 && base.hp > base.max * 0.55)) return;
+  s.relieved = true;
+  const world = provinces.worlds[p.support];
+  const wing = reinforce(g, 0, ['fighter', 'fighter', p.support === 4 ? 'wisp' : 'bomber'], base);
+  for (const ship of wing) g.effect('warp', ship);
+  g.message(0, 'objective', world.name + ' answered · Relief wing deployed', wing[0]);
+}

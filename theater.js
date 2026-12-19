@@ -100,7 +100,7 @@ function deployBase(g, t) {
     harvester.deposit = seam.id;
     if (dawn) return;
     siteAt(g, t, 'factory', 55, 138);
-    siteAt(g, t, 'tower', 265, 39);
+    if (o.province?.kind !== 'defend') siteAt(g, t, 'tower', 265, 39);
     if (t.side === 2) siteAt(g, t, 'market', -132, -198);
     if (large) {
       siteAt(g, t, powerBuilding(t.side), -180, 68);
@@ -151,7 +151,7 @@ function seedTheater(g) {
       o.sides?.[id] ??
       (o.rulesVersion >= 7 && id === 1 && g.mission?.enemy === 'Nine Banners' ? 2 : defaultSide(o, id));
     const t = newTeam(id, side, alliance, humans.includes(id), home, o);
-    if ((shared || kind === 'defense' || kind === 'dawn') && id === 1) t.raiders = true;
+    if ((shared || kind === 'defense' || kind === 'dawn' || o.province?.waves) && id === 1) t.raiders = true;
     if (o.difficulty === 'story' && t.human) t.credits += 1200;
     g.teams.push(t);
   }
@@ -207,6 +207,7 @@ function seedTheater(g) {
     }
   }
   g.crateSites = g.crates.map(point);
+  if (o.province) deployProvince(g);
   if (o.mode === 'raid') startRaid(g, coop);
   if (o.mode === 'survival') {
     if (o.rulesVersion >= 9) g.story.cleared = 0;
@@ -484,7 +485,8 @@ function convoyTick(g) {
 }
 function waveTick(g) {
   const s = g.story,
-    endless = s.cleared != null;
+    endless = s.cleared != null,
+    province = g.options.province;
   const living = g.list(1).filter(isFighter);
   // Waves overlap. Score each one only after its last attacker goes down.
   if (endless) {
@@ -500,6 +502,11 @@ function waveTick(g) {
   }
   if (!endless && s.wave >= s.maxWaves && !living.length) {
     if (s.thaw < 45) return;
+    if (province) {
+      if (province.need && (!g.teams[0].online || (g.teams[0].ready[province.need] || 0) < 2)) return;
+      g.finish(0, provinces.worlds[province.index].name + ' is safe.');
+      return;
+    }
     g.finish(0, s.kind === 'defense' ? 'Every flight cleared the ice.' : 'All ten waves repelled.');
     return;
   }
@@ -509,7 +516,8 @@ function waveTick(g) {
       home = g.teams[1].home;
     const wave = s.wave;
     // A destroyed crossing or an isolated custom start must not stall a run.
-    const air = g.arena.islands || (s.kind === 'defense' && wave === 4) || (endless && !g.nav.path(home, t).length);
+    const air =
+      g.arena.islands || (s.kind === 'defense' && wave === 4) || ((endless || province) && !g.nav.path(home, t).length);
     const roster = [];
     // Limit bodies per wave. After ten, armor and weapon damage keep climbing.
     const count = Math.floor(
@@ -519,7 +527,8 @@ function waveTick(g) {
     const walkers = heavy ? Math.min(4, Math.floor(wave / 5)) : wave === s.maxWaves ? 2 : 0;
     for (let i = 0; i < count; i++) {
       if (air) roster.push((i + wave) % (wave > 10 ? 3 : 4) ? 'fighter' : 'bomber');
-      else if (i < walkers) roster.push('titan');
+      else if (province && i === 0 && wave > 1) roster.push(['qilin', 'siege', 'chimera'][g.teams[1].side]);
+      else if (i < walkers && province?.kind !== 'rescue') roster.push('titan');
       else if (wave > 3 && i % 7 === 0) roster.push('siege');
       else if (wave > 10 && i % 8 === 4) roster.push('bomber');
       else if (wave >= 3 && i % 4 === 0) roster.push('fighter');
@@ -543,9 +552,9 @@ function waveTick(g) {
   }
   for (const u of living) {
     const target = g.get(u.destination);
-    if (!u.order || u.stuck > 2 || (endless && (!target || !near(u.order, target, 128)))) {
+    if (!u.order || u.stuck > 2 || ((endless || province) && (!target || !near(u.order, target, 128)))) {
       const goal = target || targets[0];
-      if (endless) u.destination = goal.id;
+      if (endless || province) u.destination = goal.id;
       giveOrder(g, [u], 'attackMove', goal);
     }
   }
@@ -628,6 +637,10 @@ function tickObjective(g) {
     if (t.out) continue;
     const wipedOut = s.coop && !t.raiders && !g.actors.some(u => u.team === t.id);
     if (t.withdrew || wipedOut) defeatArmy(g, t);
+  }
+  if (g.options.province) {
+    provinceRelief(g);
+    if (s.kind === 'siege') return waveTick(g);
   }
   if (s.kind === 'training') {
     teach(g);
@@ -819,7 +832,9 @@ function objective(g, team = 0) {
   const centers = g.actors.filter(u => u.type === 'uplink');
   const focus = goal || enemy || t.home;
   const name =
-    s.cleared != null ? 'Last stand · ' + s.cleared + ' cleared' : g.mission?.name || rulesets[g.options.mode][0];
+    s.cleared != null
+      ? 'Last stand · ' + s.cleared + ' cleared'
+      : g.options.province?.title || g.mission?.name || rulesets[g.options.mode][0];
   const summary = (label, target = focus, marks = [target]) => ({ name, label, target, marks: marks.filter(Boolean) });
   switch (s.kind) {
     case 'dawn':
@@ -849,6 +864,19 @@ function objective(g, team = 0) {
       return s.theft
         ? summary('Return courier to HQ', g.get(s.courier), [g.get(s.courier), g.list(team, 'hq')[0]])
         : summary('Infiltrate the records lab');
+    case 'siege':
+      if (s.wave === s.maxWaves) {
+        const last = g.list(1).filter(isFighter);
+        if (last.length) return summary('Final wave · ' + last.length + ' left', last[0]);
+        return summary(
+          g.result?.reason || (t.online ? g.options.province.project : 'Restore grid power') || 'Hold your HQ',
+          t.home
+        );
+      }
+      return summary(
+        'Wave ' + (s.wave + 1) + ' / ' + s.maxWaves + ' in ' + timing(Math.ceil(s.nextWave - g.time)),
+        g.teams[1].home
+      );
     case 'defense':
     case 'survival': {
       if (s.cleared != null)
