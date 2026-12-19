@@ -4,11 +4,12 @@
 // vehicle turns. Both use the same orthographic projection as the air wing.
 const roverMeshes = new Map(),
   onRoad = new WeakMap();
-const treadSizes = { vanguard: [24, 72], siege: [26, 82] };
+const treadSizes = { vanguard: [24, 72], siege: [26, 82], caravan: [25, 82], chimera: [24, 74] };
 function roverModel(type, side, part) {
   const key = type + part + side;
   if (roverMeshes.has(key)) return roverMeshes.get(key);
-  const { parts, pod, deck, turn, strut } = modelParts();
+  const mesh = modelParts();
+  const { parts, pod, deck, turn, strut } = mesh;
   const { skin: white, metal: skin, paint, trim, brass, glow, glass } = hullFinishes[side];
   const metal = side ? 0x64585a : 0x577784,
     dark = 0x202832,
@@ -101,7 +102,10 @@ function roverModel(type, side, part) {
       pod(x - 15 * size, y + size * 10 * s, 6 * size, 2 * size, z - 3 * size, 5 * size, amber, gold);
     flare.push([x + 29 * size, y, z]);
   }
-  if (part === 'upper') {
+  const privateer = privateerTypes.includes(type);
+  if (privateer) {
+    privateerHull(type, part, mesh, wheel, disc, flare, lamps);
+  } else if (part === 'upper') {
     disc(0, 0, 23, 16, 3.6, dark, metal);
     disc(0, 0, 26.6, 13, 3, metal, trim);
     pod(-2, 0, 28, 26, 29.2, 6, paint, skin, 0.82);
@@ -561,15 +565,30 @@ function roverModel(type, side, part) {
       }
     }
   }
+  if (side === 2 && !privateer) {
+    if (part === 'upper') warPennant(mesh, -12, 0, 42);
+    else if (type !== 'vanguard' && type !== 'siege') warPennant(mesh, -19, 7, truck ? 32 : 16);
+  }
   const model = { parts, vents: flare, lamps, axles };
   roverMeshes.set(key, model);
   return model;
 }
 
-const rotatingCab = u => u.type === 'vanguard' || u.type === 'siege';
-const modeledRover = u =>
-  settings.quality === 'high' &&
-  (rotatingCab(u) || ['harvester', 'builder', 'rig', 'carrier', 'prism', 'skimmer', 'ox', 'qilin'].includes(u.type));
+const roverTypes = new Set([
+  ...privateerTypes,
+  'vanguard',
+  'siege',
+  'harvester',
+  'builder',
+  'rig',
+  'carrier',
+  'prism',
+  'skimmer',
+  'ox',
+  'qilin',
+]);
+const rotatingCab = u => u.type === 'vanguard' || u.type === 'siege' || u.type === 'chimera' || u.type === 'barrage';
+const modeledRover = u => settings.quality === 'high' && roverTypes.has(u.type);
 function followHeading(a, b, limit) {
   const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
   return a + clamp(delta, -limit, limit);
@@ -582,8 +601,9 @@ function prepareRover(u, dt, g) {
   const f = onRoad.get(u) || { yaw: target, look: target, x: u.x, y: u.y, travel: 0, spring: 0 };
   const goal = !rotatingCab(u) && !u.moving && g.get(u.target);
   f.yaw = followHeading(f.yaw, goal ? roverAngle(goal.x - u.x, goal.y - u.y) : target, dt * 5.2);
-  const load = u.type === 'harvester' ? (u.scripted || u.cargo >= 170 ? 'loaded' : u.cargo ? 'loading' : '') : '';
-  const part = u.type === 'ox' ? hingePose(f, !u.moving, dt) : load;
+  let part = '';
+  if (u.type === 'harvester') part = u.scripted || u.cargo >= 170 ? 'loaded' : u.cargo ? 'loading' : '';
+  if (u.type === 'ox' || u.type === 'caravan') part = hingePose(f, u.type === 'ox' ? !u.moving : u.moving, dt);
   f.base = vehicleFrame(u, f.yaw, 0, part);
   f.axles ||= roverModel(u.type, u.side, part).axles;
   if (f.axles.length) {
@@ -668,26 +688,42 @@ function drawRover(ctx, u, t, g, scale, bob) {
   const bounce =
     settings.motion && f.spring ? f.spring * (Math.sin(f.travel * 0.19 + u.id) + 0.5 * Math.sin(f.travel * 0.32)) : 0;
   ctx.translate(u.x, u.y + bob + bounce * 0.42);
-  if (u.veiled > g.time && u.reveal <= g.time) ctx.globalAlpha = g.allied(seat, u.team) ? 0.61 : 0.84;
+  if ((types[u.type].stealth || u.veiled > g.time) && u.reveal <= g.time)
+    ctx.globalAlpha = g.allied(seat, u.team) ? 0.61 : 0.84;
   if (u.domain === 'hover' && u.moving) {
-    for (const [px, py] of f.base.tails)
-      light(
-        ctx,
-        (px / tileSize - 0.5) * w,
-        (py / tileSize - 0.5) * w,
-        9 + Math.cos(t * 15 + u.id) * 1.4,
-        pulseColors[u.side],
-        0.64
-      );
+    const thrust = settings.motion ? Math.cos(t * 15 + u.id) : 0;
+    for (const [px, py] of f.base.tails) {
+      const x = (px / tileSize - 0.5) * w,
+        y = (py / tileSize - 0.5) * w;
+      if (u.side === 2 && settings.motion) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, 0.7);
+        ctx.rotate(f.yaw);
+        ctx.scale(w * (0.21 + 0.04 * thrust), w * 0.08);
+        light(ctx, -0.46, 0, 1, '#34ffcc', 0.92);
+        shape(
+          ctx,
+          [
+            [0, -0.52],
+            [-1.18, 0],
+            [0, 0.52],
+          ],
+          '#dbfff6c0'
+        );
+        ctx.restore();
+      }
+      light(ctx, x, y, 9 + thrust * 1.4, pulseColors[u.side], 0.64);
+    }
   }
   layer(f.base);
   if (settings.motion && f.axles.length && w * scale > 34) runningGear(ctx, f, w, treadSizes[u.type]);
-  if ((u.type === 'ox' && !u.moving && u.disabled <= g.time) || (u.type === 'qilin' && u.energized)) {
+  if (f.base.lamps.length && u.disabled <= g.time && (u.side === 2 || (u.type === 'ox' ? !u.moving : u.energized))) {
     const bright = settings.motion ? Math.cos(t * 5 + u.id) : 0;
     for (const [a, b] of f.base.lamps) {
       const x = (a / tileSize - 0.5) * w,
         y = (b / tileSize - 0.5) * w;
-      light(ctx, x, y, w * (u.type === 'ox' ? 0.09 : 0.12), '#42ffbb', 0.76 + bright * 0.16);
+      light(ctx, x, y, w * (u.type === 'qilin' ? 0.12 : 0.09), '#42ffbb', 0.76 + bright * 0.16);
     }
   }
   if (f.upper) {
