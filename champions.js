@@ -3,6 +3,7 @@
 // Shared dimensions are in hundredths of the portrait's field width. Clothing,
 // exposed skin and hair retain their own colors when a team changes its livery.
 const heroWidth = 79;
+const heroMuzzle = [34, 55, 40, 55, 42, 34, 42, 45, 34];
 // Distance covered in one full stride, and space above the feet for the nameplate.
 const heroGaits = [
   [72, 0.88],

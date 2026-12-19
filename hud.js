@@ -195,7 +195,7 @@ function onGameEvent(e) {
   if (e.kind === 'fire' || e.kind === 'explode') audio.combat = 9;
   if (view.onScreen(e, 170) || ['surge', 'ping', 'strike'].includes(e.kind)) {
     const pan = clamp(((e.x - view.x) * view.scale * 1.5) / view.w, -1, 1);
-    audio.play(e.kind === 'fire' && e.heavy ? 'heavy' : e.kind, pan, 0.93 - Math.abs(pan) * 0.38);
+    audio.play(e.sound || (e.kind === 'fire' && e.heavy ? 'heavy' : e.kind), pan, 0.93 - Math.abs(pan) * 0.38);
   }
   view.effect(e);
 }

@@ -238,6 +238,58 @@ const audio = {
       this.note(shape, f, f, duration, level * intensity, offset, 2750, 0.004, false, pan);
     };
     switch (key) {
+      case 'tesla':
+        tone(180, 1800, 0.19, 0.115, 0, 'sawtooth', 2100);
+        for (const offset of [0.2, 0.245, 0.29]) {
+          noise(3800, 0.088, 0.18, offset);
+          tone(1400, 175, 0.12, 0.08, offset, 'triangle');
+        }
+        break;
+      case 'blossom':
+        for (const [i, n] of [74, 81, 86, 90].entries()) chime(n, 1.1, 0.069, i * 0.12);
+        noise(5500, 0.48, 0.085, 0.48);
+        break;
+      case 'broadside':
+        for (let i = 0; i < 6; i++) {
+          noise(2000 + (i % 2) * 1200, 0.1, 0.17, i * 0.061);
+          tone(420, 60, 0.082, 0.13, i * 0.061, 'triangle');
+        }
+        break;
+      case 'crescent':
+        noise(1350, 0.33, 0.32);
+        tone(740, 92, 0.29, 0.105, 0, 'triangle');
+        chime(86, 0.78, 0.071, 0.32);
+        tone(157, 39, 0.36, 0.24, 0.32);
+        break;
+      case 'tribute':
+        for (const [i, n] of [90, 86, 81, 78, 74].entries()) chime(n, 0.57, 0.059, i * 0.07, 'qin');
+        noise(2250, 0.23, 0.085, 0.25);
+        break;
+      case 'sunbird':
+        tone(590, 1200, 0.155, 0.094);
+        tone(1200, 350, 0.39, 0.093, 0.14, 'triangle');
+        noise(880, 0.73, 0.31, 0.48);
+        tone(162, 40, 0.54, 0.21, 0.52);
+        break;
+      case 'hammer':
+        noise(980, 0.28, 0.18);
+        tone(105, 250, 0.32, 0.11, 0, 'triangle');
+        tone(228, 36, 0.5, 0.32, 0.35);
+        noise(460, 0.47, 0.36, 0.36);
+        break;
+      case 'hunt':
+        for (const [i, n] of [62, 69, 74].entries()) {
+          tone(295 + i * 84, 710 + i * 90, 0.24, 0.051, i * 0.1);
+          chime(n, 0.62, 0.075, 0.35 + i * 0.053, 'qin');
+        }
+        noise(2900, 0.25, 0.17, 0.46);
+        break;
+      case 'lance':
+        tone(120, 880, 0.23, 0.097, 0, 'triangle');
+        tone(2140, 64, 0.25, 0.142, 0.23, 'sawtooth', 2400);
+        noise(660, 0.7, 0.36, 0.28);
+        tone(99, 35, 0.63, 0.24, 0.28);
+        break;
       case 'hover':
         chime(81, 0.105, 0.028);
         noise(3100, 0.041, 0.038);

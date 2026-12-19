@@ -134,6 +134,19 @@ function prepareWalker(u, gait, g, clock, scale) {
   f.y = u.y;
   f.clock = clock;
   if (u.type === 'hero') {
+    f.water = u.domain === 'hover' && g.nav.terrain[indexAt(u.x, u.y)] === 2;
+    if (f.water && u.legend === 5) {
+      f.weight = 1;
+      if (!moving && settings.motion) f.phase = (f.phase + dt * 0.68) % 1;
+    }
+    if (
+      moving &&
+      settings.motion &&
+      settings.quality !== 'low' &&
+      f.frame?.feet.length === 0 &&
+      clock - (f.marks.at(-1)?.clock ?? -1) > 0.063
+    )
+      f.marks.push({ x: u.x, y: u.y, yaw: f.yaw, clock, water: f.water });
     if (u.fireAt > clock && u.fireAt !== f.fireAt) f.fired = clock;
     f.fireAt = u.fireAt;
     const since = clock - Math.max(f.fired ?? -1, u.strikeAt ?? -1);
@@ -162,6 +175,13 @@ function walkerShadow(ctx, u, f, map) {
   const w = u.width,
     k = w / 100;
   contact(ctx, u.x, u.y + w * 0.02, w * 0.48, w * 0.23, 0.61);
+  if (f.water) {
+    const phase = settings.motion ? (f.clock * 0.95) % 1 : 0.4;
+    for (const t of [phase, (phase + 0.5) % 1]) {
+      const r = w * (0.24 + 0.38 * t);
+      oval(ctx, u.x, u.y, r, r * 0.51, null, `rgba(183,248,255,${0.5 * (1 - t)})`, 1.4);
+    }
+  }
   for (const [x, y, lift] of f.frame.feet)
     contact(ctx, u.x + x * k, u.y + y * k, w * 0.16, w * 0.092, 0.94 / (1 + 0.2 * lift));
   for (const mark of f.marks) {
@@ -186,6 +206,17 @@ function walkerShadow(ctx, u, f, map) {
       continue;
     }
     const p = (f.clock - mark.clock) / 0.48;
+    if (mark.yaw != null && u.legend !== 6) {
+      const x = mark.x - w * 0.27 * Math.cos(mark.yaw),
+        y = mark.y - w * 0.15 * Math.sin(mark.yaw);
+      if (mark.water) stamp(ctx, 'foam', x, y, 28 + 18 * p, 10 + 11 * p, 0.68 * (1 - p));
+      else light(ctx, x, y - (u.legend === 5 ? 24 : 7), w * 0.21 * (1 - p), fieldKits[u.legend].color, 0.6 * (1 - p));
+      continue;
+    }
+    if (u.legend === 7) {
+      light(ctx, mark.x, mark.y, 14 * (1 - p), '#5cfed8', 0.82 * (1 - p));
+      continue;
+    }
     const size = w * (0.26 + p * 0.28);
     stamp(ctx, map === 'frost' ? 'steam' : 'dust', mark.x, mark.y - p * w * 0.065, size, size * 0.49, 0.7 * (1 - p));
   }

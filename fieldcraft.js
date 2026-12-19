@@ -1,7 +1,7 @@
 'use strict';
 
-// A commander's signature fits the same damage budget as a line tank.
-// The two aimed skills remain under the player's control.
+// Basic weapons stay near a line tank's sustained damage. Specialties trigger
+// automatically and never spend any of the three aimed skills.
 const fieldKits = [
   {
     name: 'Forge Hands',

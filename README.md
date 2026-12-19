@@ -60,7 +60,23 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 
 ### Field commanders
 
-Choose a commander in Skirmish or the multiplayer lobby. Campaign missions assign one for you. Each brings a passive bonus, an exclusive unit and two skills. Press **0** or tap the portrait under Objectives to select and center your commander. Aim either skill while keeping another squad selected. The dashed circle marks your reach. The target must be visible.
+Choose a commander in Skirmish or the multiplayer lobby. Campaign missions assign one for you. Press **0** or tap the portrait under Objectives to select and center them. Each brings an army bonus, an exclusive unit, an automatic specialty and three aimed abilities. The commander speaks for the squad when selected with other troops.
+
+**Press Shift + R or tap the gold button** to aim a special attack from any selection. The dashed circle marks your reach. Move the pointer to see which visible enemies will be hit, then click to fire. A shot needs a valid target. Each ability recharges separately. Check **Field manual → Commanders** for exact stats.
+
+| Commander | Movement | Automatic specialty | Special attack · Shift + R |
+| --- | --- | --- | --- |
+| Shen Zhao | Power boots | Repairs a machine or structure | Forked Arc shuts down machines and hits up to three enemies |
+| Lin Yue | Lotus glider | Heals up to three allies and douses fires | Ice Lotus deals extra damage to chilled enemies |
+| Shen Bo | Dragon skiff, crosses water | Pistol shots ricochet | Crossfire divides six rounds among marked enemies |
+| Wei Lan | Ivory warhorse | Guards a wounded ally under fire | Moon Cleave sweeps a lane with her dao |
+| Guo Min | Floating coin disk | Collects credits for nearby kills | Gilded Fan strips shields in a cone |
+| Lu Yan | Phoenix wings, crosses water | Her scout reveals stealth and fires alongside her | Sunbird dives and sets targets alight |
+| Meng Qi | Crawler treads | Pulls in distant scrap and repairs himself | Iron Fist hits machines harder |
+| Bai Ning | Three-tailed moon fox | Fox Bite slows movement and fire | Moon Hunt sends three spirits after one target |
+| Du Heng | Siege greaves | Fires an incendiary shell into groups | Sky Lance pierces a narrow line |
+
+Try **Cold Current** followed by **Ice Lotus** as Lin Yue, or wait for Bai Ning's fox to chill a target before using **Moon Hunt**. With Shen Bo, center **Crossfire** on an isolated enemy to land all six rounds on it.
 
 | Faction | Commander | Shift + Q | Shift + E | Exclusive unit |
 | --- | --- | --- | --- | --- |
@@ -112,7 +128,7 @@ A powered **Sunwell** starts a line. **Lanterns** and stationary **Sun Kites** p
 | --- | --- |
 | Select, add, select same type | Click or box drag, Shift, double-click |
 | Select and center commander | 0 or commander portrait |
-| Aim a commander skill | Shift + Q or Shift + E, then click the target |
+| Aim a commander skill or special attack | Shift + Q, Shift + E or Shift + R, then click the target |
 | Move a building | Select it, press M, then click a green site |
 | Issue a contextual order, queue a waypoint | Click or right-click a target, hold Shift to queue |
 | Move, attack move, change formation | M, Shift + A, Q. After M or Shift + A, drag to set facing and match the slowest unit's pace. |
@@ -171,16 +187,16 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.7 supports 0.5 and 0.6 saves and replays. Start a new battle to use field commanders and Nine Banners. All multiplayer participants need the same version. Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
+Version 0.8 supports 0.5, 0.6 and 0.7 saves and replays. Older battles keep their original combat rules. Start a new battle to use the new weapons, movement, specialties and special attacks. All multiplayer participants need the same version. Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
 Three manual slots, a quick save and an optional once-a-minute autosave live in browser storage. Changing browser, profile, address or local file location may separate your saves. Replays record orders, including multiplayer host changes. Scrub the timeline, switch viewpoints or toggle the eye to reveal the entire map. The battle report lets you compare units, credits mined and losses inflicted over time.
 
 ## Source and packaging
 
-The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 264 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
+The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for commanders, mounts, vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 273 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
-- [legends.js](legends.js) handles commander skills and ranks. [banners.js](banners.js) handles raiding, stolen plans, salvage and the mobile HQ.
+- [legends.js](legends.js) handles commander skills and ranks. [fieldcraft.js](fieldcraft.js) defines weapons and automatic specialties, and [strikes.js](strikes.js) handles aimed attacks. [banners.js](banners.js) handles raiding, stolen plans, salvage and the mobile HQ.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.
 - [view.js](view.js) renders the battlefield with [3D models](models.js) for [walkers and infantry](walkers.js), [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.
 - [link.js](link.js) handles multiplayer. [online.js](online.js) connects to the [Cloudflare room server](worker/index.js), and [protocol.js](protocol.js) checks incoming game data. [server.mjs](server.mjs) serves the LAN edition.

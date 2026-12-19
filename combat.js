@@ -663,7 +663,14 @@ function fire(g, u, v) {
   };
   g.shots.push(shot);
   if (u.specialReady != null) commanderShot(g, u, v, shot);
-  g.effect('fire', u, { heavy: firepower >= 49, side: u.side, air: u.domain === 'air', tx: v.x, ty: v.y });
+  g.effect('fire', u, {
+    heavy: firepower >= 49,
+    side: u.side,
+    legend: u.legend,
+    air: u.domain === 'air',
+    tx: v.x,
+    ty: v.y,
+  });
 }
 
 function hurt(g, v, amount, team, source) {

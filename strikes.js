@@ -148,7 +148,14 @@ function launchStrike(g, hero, area, party) {
   area.hits = party.map(u => ({ ...point(u), id: u.id, air: u.domain === 'air' }));
   area.until = g.time + 1.25;
   hero.strikeAt = g.time;
-  g.effect('fire', hero, { heavy: true, side: hero.side, tx: area.x, ty: area.y });
+  g.effect('fire', hero, {
+    heavy: true,
+    side: hero.side,
+    legend: hero.legend,
+    sound: area.kind,
+    tx: area.x,
+    ty: area.y,
+  });
 }
 // Targets lock on click. Killed, friendly and embarked targets are skipped
 // at impact, and shots assigned to them cannot be redirected or refunded.
