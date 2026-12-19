@@ -11,6 +11,7 @@ const catalogTabs = Object.entries(categories);
 const hotkeys = {
   base: 'B',
   works: 'Shift + B',
+  market: 'Shift + B',
   infantry: 'T',
   tech: 'Y',
   scan: 'Z',
@@ -20,6 +21,7 @@ const hotkeys = {
 };
 const commands = {
   works: ['network', 'Sky Loom', '⇧B', 'Open research and production at this Sky Loom.'],
+  market: ['cash', 'Black Market', '⇧B', 'Hire mercenaries and spend scrap.'],
   move: [
     'move',
     'Move',
@@ -65,11 +67,12 @@ function tipFor(type) {
     side = game.teams[seat].side;
   const stats = [
     d.cost && currency(d.cost) + ' credits',
+    d.scrap && scrapCost(game.teams[seat], d) + ' scrap',
     d.time && d.time + ' s',
     d.power && (d.power > 0 ? '+' : '') + d.power + ' power',
     d.cap && '+' + d.cap + ' slots',
   ];
-  return [displayName(d, side), d.role + ' · ' + stats.filter(Boolean).join(' · '), d.desc].join('|');
+  return [displayName(d, side), d.role + ' · ' + stats.filter(Boolean).join(' · '), unitDescription(d, side)].join('|');
 }
 function hideTip() {
   clearTimeout(tipTimer);
@@ -198,7 +201,7 @@ function onGameEvent(e) {
 }
 function tab(key, open = true) {
   const side = game.teams[seat].side;
-  if (!categories[key] || (key === 'works' && side)) return;
+  if (!categories[key] || (key === 'works' && side) || (key === 'market' && side !== 2)) return;
   ui.tab = key;
   if (open && compact()) aside.classList.add('open');
   else if (!open) aside.classList.remove('open');
@@ -237,7 +240,10 @@ function tab(key, open = true) {
   }
   for (const btn of bar.children) {
     btn.setAttribute('aria-pressed', btn.dataset.tab === key);
-    btn.hidden = (btn.dataset.tab === 'works' && side !== 0) || (btn.dataset.tab === 'fleet' && !maps[game.map].naval);
+    btn.hidden =
+      (btn.dataset.tab === 'works' && side !== 0) ||
+      (btn.dataset.tab === 'market' && side !== 2) ||
+      (btn.dataset.tab === 'fleet' && !maps[game.map].naval);
   }
   $('category-title').firstElementChild.textContent = title;
   $('category-title').querySelector('small').textContent = key === 'works' ? 'Research + build' : factions[side].short;
@@ -267,6 +273,8 @@ function tab(key, open = true) {
         '</b><span>' +
         icon('cash') +
         currency(d.cost) +
+        (d.scrap ? ' + ' + scrapCost(game.teams[seat], d) + ' scrap' : '') +
+        (key === 'market' ? '</span><span class="contract">' + d.role : '') +
         '</span></div><em></em></button>'
       );
     })
@@ -424,7 +432,7 @@ function updatePowers(force) {
       .map(id => {
         const p = powers[id],
           name = displayName(p, t.side),
-          desc = (t.side && p.emberDesc) || p.desc;
+          desc = unitDescription(p, t.side);
         return (
           '<button class="plate" aria-label="' +
           name +
@@ -489,6 +497,8 @@ function selectionActions(units) {
     const buttons = movableBuilding(u) && units.length === 1 ? ['relocate'] : [];
     if (!active(u)) return [...buttons, 'cancel'];
     if (u.type === 'loom' && !game.teams[seat].side) buttons.push('works');
+    if (u.type === 'market' && u.side === 2) buttons.push('market');
+    if (u.type === 'hq' && u.side === 2) buttons.push('deploy');
     if (troops.some(k => types[k].source === u.type)) buttons.push('rally', 'primary');
     if (carrying(u)) buttons.push('unload');
     if (u.queue.length) buttons.push('pause');
@@ -501,15 +511,20 @@ function selectionActions(units) {
   if (units.some(v => v.type === 'engineer')) buttons.push('capture', 'repair');
   if (units.some(v => v.type === 'spy')) buttons.push('infiltrate');
   if (units.some(v => v.type === 'harvester')) buttons.push('mine');
-  if (units.some(v => v.type === 'siege' || v.type === 'builder')) buttons.push('deploy');
+  if (units.some(v => ['siege', 'builder', 'caravan'].includes(v.type))) buttons.push('deploy');
   if (units.some(v => types[v.type].infantry) && !units.some(v => v.building)) buttons.push('enter');
   if (units.some(v => v.passengers)) buttons.push('unload');
   if (units.length > 1) buttons.push('formation');
   if (units.some(isFighter)) buttons.push('hold', 'seek');
+  if (u.type === 'hero' && units.length === 1) buttons.push('intel');
   buttons.push('stop');
   return buttons;
 }
 function actionButton(key, u) {
+  if (key === 'deploy' && isHeadquarters(u)) {
+    const label = u.building ? 'Pack' : 'Deploy';
+    return `<button class="caravan" data-order="deploy" data-label="${label}" aria-label="${label} HQ" data-tip="${label} HQ · V|Keep your HQ health and army capacity. Deploy on open ground for income, construction and commander recovery.">${icon('deploy')}<span>V</span></button>`;
+  }
   const [symbol, label, shortcut, desc] = commands[key];
   const confirmed = key === 'sell' && confirmSell === u.id;
   const name = confirmed
@@ -651,7 +666,10 @@ function drawSelection(force = false) {
   $('health').firstChild.style.background =
     hp / max > 0.55 ? 'var(--green)' : hp / max > 0.28 ? 'var(--gold)' : 'var(--red)';
   let detail = currency(Math.ceil(hp)) + ' / ' + currency(max);
-  if (u.type === 'harvester' && units.length === 1) detail += '  ·  ' + Math.floor(u.cargo);
+  if (u.expires && units.length === 1) detail += '  ·  ' + Math.ceil(u.expires - game.time) + 's left';
+  else if (u.team === seat && d.raidFreight && units.length === 1)
+    detail += ' · Loot ' + currency(game.teams[seat].plundered);
+  else if (u.type === 'harvester' && units.length === 1) detail += '  ·  ' + Math.floor(u.cargo);
   else if (u.type === 'gate') detail += pairedGate(game, u) ? '  ·  Linked' : '  ·  Offline';
   else if (u.type === 'forge') detail += '  ·  +' + currency(game.teams[u.team].salvaged);
   else if (u.passengers && units.length === 1) detail += '  ·  ' + carrying(u) + ' / ' + d.seats;
@@ -660,7 +678,7 @@ function drawSelection(force = false) {
 }
 $('actions').onclick = e => {
   const key = e.target.closest('button')?.dataset.order;
-  if (key === 'works') {
+  if (key === 'works' || key === 'market') {
     cancelMode();
     tab(key);
     return;
@@ -1016,6 +1034,7 @@ function updateHud(force = false) {
     : task.label;
   if (game.story.kind === 'dawn') updateDawn(task);
   updateObjectives();
+  updateCommandCard(t);
   if (game.story.kind === 'convoy') {
     const current = game.story.hold ? 'Resume convoy' : 'Hold convoy';
     if ($('convoy').textContent !== current) $('convoy').textContent = current;

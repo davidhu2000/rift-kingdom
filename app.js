@@ -327,7 +327,8 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
     view.scale = clamp(saved.camera.scale * view.normal, view.fit, view.normal * 2.65);
     view.center(saved.camera.x, saved.camera.y);
   }
-  ui.selected = new Set(saved?.selection || game.list(seat, 'vanguard').map(u => u.id));
+  const leader = leaderOf(game, seat);
+  ui.selected = new Set(saved?.selection || (leader ? [leader.id] : game.list(seat, 'vanguard').map(u => u.id)));
   $('map-name').textContent = game.arena.name;
   expandObjectives(true);
   initFieldReport();

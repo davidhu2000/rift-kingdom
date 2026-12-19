@@ -265,7 +265,7 @@ class Battlefield {
   }
   home() {
     this.scale = this.normal;
-    const base = this.game.teams[this.local].home;
+    const base = this.game.list(this.local, 'caravan')[0] || this.game.teams[this.local].home;
     if (this.dawn) {
       // Frame the clinic and gardens beside the objective and selection panels.
       const portrait = this.w < this.h * 0.84;
@@ -578,6 +578,27 @@ class Battlefield {
         contact(ctx, c.x, c.y, 29, 15, 0.68);
         ctx.drawImage(scaled(art[0].crate, 42 * this.scale), c.x - 19, c.y - 29, 38, 38);
         light(ctx, c.x, c.y - 27, 12, '#ffbd37', 0.72 + Math.sin(4 * t) * 0.25);
+      }
+    if (g.teams[this.local].side === 2)
+      for (const w of g.story.wrecks || []) {
+        if (!this.onScreen(w, 48) || (g.options.fog && !replay?.reveal && !g.vision[this.local].lit[fogIndex(w)]))
+          continue;
+        oval(ctx, w.x, w.y, 27, 17, '#edac251f', '#ffdf7b', 1.5 / this.scale);
+        stamp(ctx, 'scrap', w.x, w.y - 3, 42, 27);
+        const r = 5 / this.scale,
+          y = w.y - 19 - r;
+        shape(
+          ctx,
+          [
+            [w.x, y - r],
+            [w.x + r, y],
+            [w.x, y + r],
+            [w.x - r, y],
+          ],
+          '#ffd356',
+          '#362412',
+          1.5 / this.scale
+        );
       }
     if (g.options.fog && !replay?.reveal && !this.scene) {
       for (const c of Object.values(g.vision[this.local].contacts)) {
@@ -892,7 +913,7 @@ class Battlefield {
     const show =
       forced ||
       settings.bars === 'always' ||
-      (settings.bars === 'adaptive' && (ratio < 0.997 || enemy || u.queue?.length));
+      (settings.bars === 'adaptive' && (u.type === 'hero' || ratio < 0.997 || enemy || u.queue?.length));
     const scale = Math.max(0.56, this.scale);
     const gait = walkerGaits[u.type],
       top = gait ? u.y - u.width * gait.height : b.y,
@@ -901,6 +922,29 @@ class Battlefield {
       x = u.x - w / 2,
       y = top - (u.type === 'uplink' || u.type === 'pump' || u.type === 'depot' ? 37 : 9) / scale;
     if (types[u.type].raid && !u.building && !selected && !hover) return;
+    if (u.type === 'hero') {
+      ctx.save();
+      ctx.translate(u.x, y - (show ? 10 : 1) / scale);
+      ctx.scale(1 / scale, 1 / scale);
+      shape(
+        ctx,
+        [
+          [-9, -4],
+          [-4, 0],
+          [0, -6],
+          [4, 0],
+          [9, -4],
+          [6, 4],
+          [-6, 4],
+        ],
+        teamColor,
+        '#0b1420',
+        2
+      );
+      line(ctx, -5, 3, 5, 3, '#fff0b6', 1.5);
+      ctx.restore();
+      if (!show) return;
+    }
     if (!show) {
       if (u.team >= 0 && (g.options.colors || u.team !== this.local || g.teams.length > 2) && u.type !== 'wall')
         oval(ctx, u.x, top - 4 / scale, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
@@ -1293,6 +1337,7 @@ class Battlefield {
     const p = ui.pointer,
       team = this.local,
       s = 1 / this.scale;
+    if (ui.power?.slot != null) return previewSkill(ctx, g, ui.power.slot, p);
     if (ui.power) {
       const r = powers[ui.power].radius;
       const valid =
@@ -1393,15 +1438,29 @@ class Battlefield {
     for (const u of g.actors) {
       if (u.type === 'bridge' || !this.sees(g, u)) continue;
       const c = armyColor(g, u.team, this.local);
-      if (u.building) {
+      if (u.building || u.type === 'caravan') {
         if (u.team === -1 && !types[u.type].strategic) continue;
-        const r = u.type === 'hq' ? 36 : u.type === 'wall' ? 10 : 22;
+        const r = isHeadquarters(u) ? 36 : u.type === 'wall' ? 10 : 22;
         ctx.fillStyle = c;
         ctx.strokeStyle = '#071725';
         ctx.lineWidth = 5;
         ctx.fillRect(u.x - r, u.y - r, 2 * r, 2 * r);
         ctx.strokeRect(u.x - r, u.y - r, 2 * r, 2 * r);
-        if (u.type === 'hq') ((ctx.fillStyle = '#fff'), ctx.fillRect(u.x - 13, u.y - 13, 26, 26));
+        if (isHeadquarters(u)) ((ctx.fillStyle = '#fff'), ctx.fillRect(u.x - 13, u.y - 13, 26, 26));
+      } else if (u.type === 'hero') {
+        shape(
+          ctx,
+          [
+            [u.x, u.y - 52],
+            [u.x + 42, u.y],
+            [u.x, u.y + 52],
+            [u.x - 42, u.y],
+          ],
+          c,
+          '#06121d',
+          7
+        );
+        oval(ctx, u.x, u.y, 16, 16, '#ffffff');
       } else if (types[u.type].raid) oval(ctx, u.x, u.y, 55, 55, g.story.water ? '#57ffff' : '#ea9aff', '#160f20', 8);
       else oval(ctx, u.x, u.y, 13, 13, ui.selected.has(u.id) ? '#fff' : c, '#092533', 3);
     }
@@ -1680,7 +1739,7 @@ class Battlefield {
       for (const u of actors) this.health(ctx, u, ui.selected.has(u.id), ui.hover === u.id, g);
       this.markers(ctx, g);
     }
-    if (ui.pointer && (ui.build || ui.power)) this.preview(ctx, g, ui);
+    if ((ui.pointer && (ui.build || ui.power)) || ui.power?.slot != null) this.preview(ctx, g, ui);
     if (ui.previewOrder) this.previewOrder(ctx, g, ui);
     ctx.restore();
     this.weather(ctx, t);
