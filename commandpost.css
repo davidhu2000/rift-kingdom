@@ -1,0 +1,66 @@
+#command-card{
+  --face:64px;display:grid;grid-template-columns:var(--face) repeat(2,minmax(0,1fr));gap:2px 4px;
+  padding:4px;background:linear-gradient(118deg,#142734f5,#08141ef5);border-color:#8ca4b35c;
+}
+#command-card button{position:relative;min-width:0;overflow:hidden}
+#command-face{grid-row:span 2;align-self:stretch;border:1px solid #697780;background:#08141e}
+#command-face canvas{width:100%;height:100%;aspect-ratio:1;object-fit:cover;position:absolute}
+#command-card kbd{position:absolute;font:700 10px/1.25 Chakra;color:#f8feff;background:#06131cde;padding:0 3px}
+#command-face kbd{top:0;left:0}
+#command-face em,.technique:after{
+  content:"";position:absolute;left:0;bottom:0;width:var(--hp);height:3px;background:var(--green);
+}
+#command-face.down canvas{filter:grayscale(1);opacity:.46}
+.command-name{grid-column:span 2;display:flex;align-items:center;gap:6px;min-height:21px;padding-left:2px;line-height:1}
+.command-name b{color:var(--team);font-size:15px;white-space:nowrap}
+.command-name small{font:600 12px/1 Barlow;text-transform:none;letter-spacing:0;white-space:nowrap;color:#b9cad7}
+#scrap{margin-left:auto;gap:2px;font:700 12px/1 Barlow;color:var(--gold);white-space:nowrap;align-self:stretch;padding-inline:3px}
+#scrap:hover{background:#90652d50}
+#command-card .technique{
+  position:relative;background:linear-gradient(160deg,#2a3e4c,#182836);border:1px solid #718ba555;
+  flex-direction:column;padding:4px 1px 5px;gap:3px;min-height:42px;
+}
+.technique i{font-size:19px;color:var(--team)}
+.technique b{font:600 12px/1 Barlow;white-space:nowrap}
+.technique kbd{top:1px;right:1px}
+#command-card .technique kbd{background:none;color:#adbecd}
+#command-card .technique:after{background:var(--team);width:var(--charge);height:2px}
+#command-card .technique.cooling{background:#101e29;color:var(--dim)}
+.technique.cooling i{opacity:.2}
+.technique em{position:absolute;top:3px;font:700 15px Chakra;color:#f0fbff}
+#command-card :is(#command-face,.technique):is(:hover,[aria-pressed=true]){border-color:var(--team)}
+#command-card .technique[aria-pressed=true]{background:color-mix(in srgb,var(--team) 26%,#091822)}
+#actions button[data-order=deploy]{color:var(--team)}
+#actions button[data-order=deploy].caravan{flex-direction:column;gap:0;font-size:16px}
+#actions button.caravan:after{content:attr(data-label);font:700 11px/1 Condensed;text-transform:uppercase}
+#actions button.caravan span{top:2px;bottom:auto}
+#tabbar button[data-tab=market]{color:var(--gold)}
+#tray #catalog[data-category=market]{grid-template-columns:minmax(0,1fr)}
+#catalog .card:has(.contract){
+  height:clamp(74px,10.8vh,112px);flex-direction:row;align-items:center;gap:8px;padding:6px 10px;
+  background:radial-gradient(ellipse at 16% 35%,#3c4b56,#223443 50%,#142330 95%);border-left:2px solid var(--gold);
+}
+#catalog .card:has(.contract):hover{border-color:var(--team)}
+#catalog .card:has(.contract) canvas{height:100%;width:35%;flex:none}
+#catalog .card:has(.contract)>div{display:grid;width:auto;gap:4px;justify-items:start}
+#catalog .card .contract{font:500 13px/1.1 Barlow;color:#bed2e0;text-align:left;white-space:normal}
+#catalog .locked .contract{color:#93a8b5}
+@media(max-width:1230px),(max-height:720px){
+  #command-card{--face:57px;padding:3px;gap:2px 3px}
+  .command-name{gap:4px;min-height:18px}.command-name b{font-size:13px}.command-name small,#scrap{font-size:11px}
+  #command-card .technique{min-height:38px;gap:2px;padding:2px 0 4px}.technique i{font-size:17px}
+  .technique b{font-size:11px}
+}
+@media(max-width:1000px),(max-height:640px){
+  #command-card{--face:51px}.command-name b{font-size:12px}.command-name{gap:3px;padding:0}
+  #scrap{padding:0 2px}.technique b{font-size:11px}#command-card .technique kbd{display:none}
+}
+@media(max-height:540px){
+  #command-card{--face:38px;padding:2px;gap:2px;grid-template-rows:15px 27px}
+  .command-name{min-height:0}
+  #command-card .technique{flex-direction:row;min-height:0;padding:1px 2px;gap:2px}
+  .technique i{font-size:14px}.technique b{font:700 12px/1 Condensed}
+  .technique.cooling b{opacity:.2}
+  #orders:has(#command-card:not([hidden])) #objective-list{max-height:clamp(24px,calc(100vh - 334px),115px)}
+  #orders:has(#command-card:not([hidden])):has(#powers:not(:empty)) #objective-list{max-height:clamp(24px,calc(100vh - 370px),90px)}
+}

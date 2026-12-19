@@ -39,7 +39,7 @@ const titleFor = g =>
 
 const retiredMission = meta => meta?.name === 'A Borrowed Grid';
 // 0.6 adds a command. Older peers cannot receive it, but 0.5 recordings still play.
-const currentReplay = item => [5, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
+const currentReplay = item => [5, 6, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
 function latestSave() {
   const slot = recall('resume', null);
   const meta = slot && recall('slot-' + slot + '-meta', null);
@@ -259,7 +259,7 @@ function resumeGame() {
 function beginGame(options, saved = null, playback = null, networkSeat = 0) {
   const settingsForBattle = {
     ...options,
-    rulesVersion: gameOptions.rulesVersion,
+    rulesVersion: playback ? options.rulesVersion : gameOptions.rulesVersion,
     seed: options.seed ?? Math.floor(Math.random() * 2 ** 31) + 1,
   };
   // Keep the current battle intact if a save or custom deployment cannot load.
@@ -327,7 +327,8 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
     view.scale = clamp(saved.camera.scale * view.normal, view.fit, view.normal * 2.65);
     view.center(saved.camera.x, saved.camera.y);
   }
-  ui.selected = new Set(saved?.selection || game.list(seat, 'vanguard').map(u => u.id));
+  const leader = leaderOf(game, seat);
+  ui.selected = new Set(saved?.selection || (leader ? [leader.id] : game.list(seat, 'vanguard').map(u => u.id)));
   $('map-name').textContent = game.arena.name;
   expandObjectives(true);
   initFieldReport();

@@ -20,6 +20,15 @@ const hullFinishes = [
     glass: 0xc96314,
     glow: 0xffaf45,
   },
+  {
+    skin: 0x263248,
+    paint: 0xe6342d,
+    trim: 0x891a38,
+    metal: 0x71808e,
+    brass: 0xe5a14d,
+    glass: 0x127c77,
+    glow: 0x63ffdf,
+  },
 ];
 
 // Shared solar collectors. Shanhe's hinged panels curl up at the corners.

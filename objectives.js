@@ -19,7 +19,7 @@ function objectiveSteps(g, team = 0) {
   const defend = () =>
     step(
       'Keep an allied HQ',
-      g.actors.some(u => u.type === 'hq' && u.team !== 1 && active(u))
+      g.actors.some(u => isHeadquarters(u) && u.team !== 1 && active(u))
     );
   const waves = () => {
     const last = s.wave === s.maxWaves;

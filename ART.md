@@ -4,6 +4,23 @@ The illustrations below were made for this game with OpenAI’s built-in image g
 
 The eight painted terrain maps still determine the coastline, roads and passable ground. [The renderer](view.js) layers each world’s landmarks, settlements, lanterns, machinery and vegetation over that terrain. The PNG sections below give the generation prompts where available.
 
+## Nine Banners
+
+[Captain portraits](assets/captains.png) for Meng Qi, Bai Ning and Du Heng were made with the built-in image generator. The game crops each panel separately in menus, the lobby and the commander controls.
+
+<details>
+<summary>Portrait prompt</summary>
+
+Create a single 3:1 ultra-wide horizontal character-select portrait atlas for the original science-fiction strategy game Rift Kingdom. This is ONE ROW of THREE exactly equal square portrait panels touching edge-to-edge. Hard cuts at 1/3 and 2/3 width. Three different portraits, no gaps or borders, NO text, logos, markings, letters, or UI. A different original adult Chinese space pirate captain in each square, each a separate scene. Head and upper shoulders close-up photographic cinematic character concept art, realistic rich skin texture, warm sun grazing cheekbones, back-lit hair, restrained jade glows, detailed 70mm sci-fi still, shallow depth of field, full-bleed. In each third center the face at the midpoint of that third, both eyes visible and in focus, chins visible, full face easy to read when cropped square. Matching focal length, consistent scale across three. Distinctive hard sci-fi looking gear with historic Chinese metalwork, common palette of midnight iron, aged bronze, ochre yellow silk and luminous jade.
+LEFT third only: Meng Qi, a broad stocky charismatic Chinese man, 39, shaved sides and swept back short black hair, stubble and crooked grin, bulky brass goggle lenses pushed onto forehead, cheek stained with a streak of oil. Worn yellow and gunmetal welder exosuit. Behind him blurry showers of sparks in a shipbreaking yard.
+MIDDLE third only: Bai Ning, fiercely intelligent Chinese woman, 34, angular cheekbones, short asymmetrical white bob with black roots, chin raised and eyes glancing left, thin gold chain earring with a jade pendant, black high-collared embroidered flight coat, thin jade cybernetic tracing at the temple. Behind her a moody teal starship corridor and an out-of-focus crescent planet.
+RIGHT third only: Du Heng, 61-year-old Chinese man, stern grizzled pirate admiral with striking weathered features and strong brow, black and grey beard with two short bronze-beaded braids, hair drawn into a tidy high topknot, one dark mechanical eyepatch over his right eye and his other eye looks directly at the viewer. Heavy ornate dark lamellar armor, golden mantle and brass neck plates, a blurred amber junk sail and firelight behind him.
+Full-width panorama of THREE independent closeup portraits edge to edge. Avoid modern eyewear on middle or right, fantasy cartoon styles, western tricorn hats, flat backgrounds, clutter crossing between frames, tiny or extra people.
+
+</details>
+
+[Field commanders](champions.js), [the caravan and Black Market vehicles](privateers.js), [the shipyard architecture](wharf.js) and [commander skill effects](legendfx.js) are drawn in code.
+
 ## Vehicle models
 
 [models.js](models.js) lights and projects original 3D geometry into 32 headings as needed. The browser reuses each rendered view across a squad. [Ground vehicles](rovers.js) can turn their upper assemblies independently. [Fixed-wing aircraft](flight.js) bank into turns, [rotorcraft](rotorcraft.js) have spinning lift fans, and [ships](fleet.js) leave curved wakes. Unit cards use the illustrated portraits from the atlases.

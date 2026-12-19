@@ -141,7 +141,7 @@ export class RiftKingdomRoom extends DurableObject {
           type: 'hello',
           from: msg.id,
           name: typeof msg.name === 'string' ? msg.name.slice(0, 20) : '',
-          side: msg.side === 1 ? 1 : 0,
+          side: [1, 2].includes(msg.side) ? msg.side : 0,
           commander: [0, 1, 2].includes(msg.commander) ? msg.commander : 0,
         });
       if (!host) this.ctx.storage.setAlarm(Date.now() + 300000);

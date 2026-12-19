@@ -91,12 +91,8 @@ const deployments = {
         ${segments('captain', portraits, captain, 'ai-picks')}
         <p class="special">${
           captain == null
-            ? 'Random commander from the ' + factions[seat % 2 ? 1 - o.side : o.side].name + '.'
-            : factions[Math.floor(captain / 3)].name +
-              ' · ' +
-              types[commanders[captain][0]].name +
-              ' · ' +
-              commanders[captain][1]
+            ? 'Random commander from ' + factions[defaultSide(o, seat)].name + '.'
+            : `<b>${factions[Math.floor(captain / 3)].name}</b> · ${types[commanders[captain][0]].name} · ${commanders[captain][1]}<br>${skillNames(captain)}`
         }</p>
         <div><small>Difficulty</small>${choose('difficulty', { auto: 'Match', ...diffOptions }, army.difficulty || 'auto')}</div>
         <div><small>Strategy</small>${choose('style', plans, style)}</div>

@@ -3,8 +3,8 @@
 function setupOperation(opts, mission) {
   const fleet = opts.mission >= 4;
   Object.assign(opts, {
-    commander: fleet ? mission.voice % 3 : 0,
-    names: [cast[0][0], mission.enemy, cast[fleet ? 3 : 2][0], mission.enemy],
+    commander: fleet || opts.rulesVersion >= 7 ? mission.voice % 3 : 0,
+    names: [cast[opts.rulesVersion >= 7 ? mission.voice : 0][0], mission.enemy, cast[fleet ? 3 : 2][0], mission.enemy],
     leaders: { 2: fleet ? 0 : 2 },
     map: mission.map,
     side: fleet ? 1 : 0,
@@ -16,6 +16,12 @@ function setupOperation(opts, mission) {
     crates: mission.kind !== 'dawn',
     superpowers: true,
   });
+  if (opts.rulesVersion >= 7 && mission.kind === 'collapse') {
+    // Shen commands Shanhe at Kunlun. Wei holds the southern flank and lends Sunfall.
+    opts.side = 0;
+    opts.sides = [0, 1, 1, 1];
+    opts.leaders = [0, 1, 0, 2];
+  }
 }
 function openSpot(g, type, goal, radius = 420, domain = 'land') {
   const d = types[type],
@@ -95,6 +101,7 @@ function deployBase(g, t) {
     if (dawn) return;
     siteAt(g, t, 'factory', 55, 138);
     siteAt(g, t, 'tower', 265, 39);
+    if (t.side === 2) siteAt(g, t, 'market', -132, -198);
     if (large) {
       siteAt(g, t, powerBuilding(t.side), -180, 68);
       siteAt(g, t, 'relay', -28, -140);
@@ -123,7 +130,7 @@ function deployBase(g, t) {
     ['vanguard', 294, -43],
     ['vanguard', 361, -12],
   ])
-    if (!bare || kind !== 'vanguard') siteAt(g, t, kind, x, y);
+    if (!bare || kind !== 'vanguard') siteAt(g, t, t.side === 2 && kind === 'skimmer' ? 'corsair' : kind, x, y);
   if (large) {
     siteAt(g, t, 'strider', 228, 142);
     siteAt(g, t, 'fighter', 70, -210);
@@ -140,13 +147,27 @@ function seedTheater(g) {
   for (const [id, home] of spawns.entries()) {
     if (shared && id === 3) continue;
     const alliance = o.format === 'teams' ? id % 2 : id;
-    const side = o.sides?.[id] ?? (id % 2 ? 1 - o.side : o.side);
+    const side =
+      o.sides?.[id] ??
+      (o.rulesVersion >= 7 && id === 1 && g.mission?.enemy === 'Nine Banners' ? 2 : defaultSide(o, id));
     const t = newTeam(id, side, alliance, humans.includes(id), home, o);
     if ((shared || kind === 'defense' || kind === 'dawn') && id === 1) t.raiders = true;
     if (o.difficulty === 'story' && t.human) t.credits += 1200;
     g.teams.push(t);
   }
   g.story = { kind: kind || o.mode, targets: [], wave: 0, nextWave: 45, updated: false };
+  if (g.teams.some(t => t.side === 2)) {
+    g.story.wrecks = [];
+    if (!o.colors) {
+      const available = new Set([0, 1, 3, 4, 2, 5, 6, 7]);
+      o.colors = g.teams.map(t => {
+        const preferred = [0, 1, 3][t.side];
+        const color = available.has(preferred) ? preferred : available.values().next().value;
+        available.delete(color);
+        return color;
+      });
+    }
+  }
   g.ore = arena.deposits.map((p, i) => ({ id: -1 - i, ...worldPoint(p), radius: 47, stock: 22400, total: 22400 }));
   if (o.crates) g.crates = arena.crates.map((p, i) => ({ ...worldPoint(p), perk: i % 3 }));
   for (const [index, p] of (arena.bridges || []).entries()) {
@@ -192,6 +213,13 @@ function seedTheater(g) {
     g.story.coop = coop;
     g.story.nextWave = 46;
     if (g.arena.islands) for (const t of g.teams) if (!t.raiders) siteAt(g, t, 'antiair', 175, 156);
+  }
+  if (o.rulesVersion >= 7 && !o.training) {
+    for (const t of g.teams) {
+      if (t.raiders) continue;
+      const home = kind === 'convoy' ? g.get(g.story.targets[0]) : t.home;
+      deployCommander(g, t, home);
+    }
   }
 }
 
@@ -263,7 +291,7 @@ function prepareMission(g) {
         [773, 196],
         [1140, 360],
       ]) {
-        reinforce(g, 1, ['vanguard', 'ranger', 'ranger', 'strider'], worldPoint([x, y]));
+        reinforce(g, 1, [enemy.side === 2 ? 'corsair' : 'vanguard', 'ranger', 'ranger', 'strider'], worldPoint([x, y]));
       }
       enemy.raiders = true;
       break;
@@ -455,7 +483,8 @@ function convoyTick(g) {
 }
 function waveTick(g) {
   const s = g.story;
-  const targets = s.kind === 'defense' ? [g.get(s.targets[0])] : g.actors.filter(u => u.type === 'hq' && u.team !== 1);
+  const targets =
+    s.kind === 'defense' ? [g.get(s.targets[0])] : g.actors.filter(u => isHeadquarters(u) && u.team !== 1);
   if (!targets[0]) {
     g.finish(1, s.kind === 'defense' ? 'Evacuation hangar lost.' : 'The last headquarters fell.');
     return;
@@ -652,8 +681,8 @@ function tickObjective(g) {
         u.team === t.id &&
         u.hp > 0 &&
         (g.options.mode === 'elimination'
-          ? u.type === 'builder' || u.type === 'hq' || (u.building && types[u.type].cost && !types[u.type].defense)
-          : u.type === 'hq')
+          ? u.type === 'builder' || isHeadquarters(u) || (u.building && types[u.type].cost && !types[u.type].defense)
+          : isHeadquarters(u))
     );
     if (!alive) defeatArmy(g, t);
   }

@@ -3,8 +3,14 @@
 // Co-operative raids share the simulation, commands and win state in both
 // solo and network matches. A shield phase precedes the moving encounter.
 const raidComms = {
-  tideStart: [5, 'Xuanwu once kept these channels clear. Now it floods the villages. Disable both pylons to break its shield.'],
-  crownStart: [4, 'Meridian left Taotie running when they stripped this mine. Cut the two crystal pylons before it eats the valley.'],
+  tideStart: [
+    5,
+    'Xuanwu once kept these channels clear. Now it floods the villages. Disable both pylons to break its shield.',
+  ],
+  crownStart: [
+    4,
+    'Meridian left Taotie running when they stripped this mine. Cut the two crystal pylons before it eats the valley.',
+  ],
   raidFirst: [2, 'One pylon down. I can see straight through to the second one.'],
   tideOpen: [5, 'The shield is gone. Xuanwu is on the move. Keep clear of those blue wakes.'],
   crownOpen: [4, 'There it goes. Taotie is awake. Move your squads out of the marked zones.'],
@@ -82,7 +88,7 @@ function bossPulse(g, boss) {
     .nearby(boss, 800)
     .filter(u => active(u) && u.team >= 0 && u.team !== 1 && g.visible(u, 1) && !u.building);
   const target =
-    closest(boss, enemies) || closest(boss, g.actors, u => u.type === 'hq' && active(u) && near(u, boss, 590));
+    closest(boss, enemies) || closest(boss, g.actors, u => isHeadquarters(u) && active(u) && near(u, boss, 590));
   if (!target) return;
   const emit = (p, r, delay = 0) => {
     g.hazards.push({
@@ -113,7 +119,7 @@ function bossPulse(g, boss) {
 function raidTick(g) {
   const s = g.story,
     boss = g.get(s.boss);
-  const bases = g.actors.filter(u => u.type === 'hq' && u.team !== 1 && active(u));
+  const bases = g.actors.filter(u => isHeadquarters(u) && u.team !== 1 && active(u));
   if (!boss) {
     g.finish(0, raidName(g.arena) + ' defeated. The network is safe.');
     return;

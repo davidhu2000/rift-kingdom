@@ -44,7 +44,7 @@ function surface(w, h) {
   c.height = h;
   return c;
 }
-const art = [{}, {}];
+const art = [{}, {}, {}];
 const armyHues = armyPalette.map(([, hex]) => {
   const rgb = hex
     .slice(1)
@@ -104,7 +104,9 @@ function scaled(image, pixels) {
   return sizes.get(width);
 }
 function portrait(canvas, type, side = 0, owner) {
-  const image = owner == null ? art[side][type] : view.paint(art[side][type], side, owner),
+  if (type === 'hero') return castPortrait(canvas, game.teams[owner].commander);
+  const image =
+      owner == null ? (side === 2 ? bannerPortrait(type) : art[side][type]) : view.paint(art[side][type], side, owner),
     ctx = canvas.getContext('2d');
   const w = canvas.width,
     h = canvas.height;
@@ -174,6 +176,7 @@ const assetFiles = {
   medals: 'assets/medals.png',
   frontier: 'assets/frontier.png',
   cast: 'assets/cast.png',
+  captains: 'assets/captains.png',
   dawn: 'assets/dawn.png',
   union: 'assets/union.png',
   directorate: 'assets/directorate.png',
@@ -459,7 +462,7 @@ async function loadArt() {
       'ash',
       'cabin',
       'terrace',
-      'market',
+      'bazaar',
       'lift',
       'lamp',
       'tanks',
@@ -533,6 +536,17 @@ async function loadArt() {
       [1094, 727, 346, 347],
     ]
   );
+  art[2] = { ...art[1], ...bannerBuildings() };
+  art[0].market = art[1].market = art[2].market;
+  for (const type of privateerTypes) {
+    const u = { type, side: 2, team: -1 },
+      photo = surface(tileSize, tileSize),
+      ctx = photo.getContext('2d');
+    ctx.drawImage(vehicleFrame(u, 0.62).tile, 0, 0);
+    if (rotatingCab(u)) ctx.drawImage(vehicleFrame(u, 0.62, 0, 'upper').tile, 0, 0);
+    art[2][type] = photo;
+  }
+  for (const bank of art) bank.redoubt = bank.tower;
   delete pictures.raid;
   delete pictures.props;
   delete pictures.landmarks;
@@ -556,10 +570,19 @@ function frameImage(canvas, source, index = 0, columns = 1, rows = 1) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(image, sx, sy, sw, sh, 0, 0, w, h);
 }
+const bannerPortraits = new Map();
+function bannerPortrait(type) {
+  if (!bannerPortraits.has(type)) bannerPortraits.set(type, paintedSprite(art[2][type], 2, 3));
+  return bannerPortraits.get(type);
+}
+function castPortrait(canvas, index) {
+  if (index < 6) frameImage(canvas, 'cast', index, 3, 2);
+  else frameImage(canvas, 'captains', index - 6, 3, 1);
+}
 function drawAssets(root = document) {
   for (const c of root.querySelectorAll('canvas[data-picture]')) {
     const [name, index = 0] = c.dataset.picture.split(' ');
-    if (name === 'cast') frameImage(c, name, +index, 3, 2);
+    if (name === 'cast') castPortrait(c, +index);
     else if (name === 'medals') frameImage(c, name, +index, 4, 3);
     else if (name === 'mission' && +index === 0) frameImage(c, 'dawn');
     else if (name === 'mission') frameImage(c, +index < 4 ? 'union' : 'directorate', +index % 4, 2, 2);

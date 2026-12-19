@@ -49,6 +49,7 @@ function select(objects, append = false, toggle = false) {
         hq: 'base',
         lab: 'tech',
         loom: 'works',
+        market: 'market',
       }[units[0].type];
       if (category && !compact()) tab(category, false);
     }
@@ -138,7 +139,7 @@ function action(key) {
   }
   if (!u) return;
   if (key === 'intel') {
-    manualTab = 'roster';
+    manualTab = u.type === 'hero' ? 'commanders' : 'roster';
     bookSide = u.side;
     bookEntry = u.type;
     renderScreen('manual');
@@ -198,7 +199,12 @@ function issue(p, v, shift = false, bearing = null) {
 }
 function place(p, shift) {
   if (ui.power) {
-    if (dispatch({ act: 'power', type: ui.power, ...point(p) })) cancelMode();
+    const slot = ui.power.slot;
+    if (slot != null) {
+      const { error } = aimSkill(game, game.teams[seat], slot, p);
+      if (error) return failure(error);
+      if (dispatch({ act: 'skill', slot, ...point(p) })) cancelMode();
+    } else if (dispatch({ act: 'power', type: ui.power, ...point(p) })) cancelMode();
     return;
   }
   if (ui.relocate) {
@@ -587,11 +593,13 @@ window.addEventListener('keydown', e => {
   else if (key === '?' || key === '/') menuAction('manual');
   else if (key === 'tab') view.overview();
   else if (key === 'h') view.home();
+  else if (key === '0') focusCommander();
+  else if (e.shiftKey && (key === 'q' || key === 'e')) armSkill(key === 'q' ? 0 : 1);
   else if (key === 'f') action('army');
   else if (key === 'i') nextIdle();
   else if (key === 'j') nextIdle('harvester');
   else if (key === 'o') nextIdle('production');
-  else if (key === 'b') tab(e.shiftKey && !game.teams[seat].side ? 'works' : 'base');
+  else if (key === 'b') tab(e.shiftKey ? ['works', 'base', 'market'][game.teams[seat].side] : 'base');
   else if (key === 't') tab('infantry');
   else if (key === 'y') tab('tech');
   else if (key === '+' || key === '=') view.zoom(1.23);

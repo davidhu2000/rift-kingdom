@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 6,
+  rulesVersion: 7,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -96,6 +96,7 @@ function newTeam(id, side, alliance, human, home, opts) {
     trained: 0,
     captured: 0,
     salvaged: 0,
+    ...(side === 2 && { scrap: 0, plundered: 0 }),
     upgrades: [],
     count: 0,
     cap: 0,
@@ -219,7 +220,7 @@ class Match {
     return this.list(team, type).filter(active);
   }
   nearestEnemy(team, from) {
-    return closest(from, this.actors, u => this.hostile(team, u.team) && u.type === 'hq' && active(u));
+    return closest(from, this.actors, u => this.hostile(team, u.team) && isHeadquarters(u) && active(u));
   }
   message(team, key, text, u = null, interval = 0) {
     const t = this.teams[team];
@@ -300,7 +301,7 @@ class Match {
       side = t?.side || 0;
     const building = !!d.building;
     const radius = type === 'wall' ? 23 : building ? d.width * 0.41 : Math.max(9, d.width * 0.3);
-    const max = Math.round(d.hp * (side && !building ? 1.15 : 1));
+    const max = Math.round(d.hp * (side === 1 && !building ? 1.15 : 1));
     const barrier = !side && !building ? Math.round(max * 0.12) : 0;
     const rank = !building && d.damage && t?.tech.mastery ? 1 : 0;
     const u = {
@@ -419,8 +420,13 @@ class Match {
     for (const u of this.actors) {
       const t = this.teams[u.team];
       if (!t || u.hp <= 0) continue;
+      if (u.type === 'caravan') {
+        t.cap += types.caravan.cap;
+        t.supply += types.hq.power;
+        continue;
+      }
       if (!u.building) {
-        t.count++;
+        if (u.type !== 'hero' && !u.expires) t.count++;
         continue;
       }
       t.queued += u.queue.filter(j => !types[j.type].research).length;
@@ -471,6 +477,8 @@ class Match {
     )
       return d.research ? 'Research in progress' : 'Limit of one';
     if (!d.research && !d.building && t.count + t.queued >= t.cap) return 'Unit capacity reached';
+    if (d.scrap && t.scrap < scrapCost(t, d))
+      return 'Recover ' + (scrapCost(t, d) - t.scrap) + ' more scrap from wrecks';
     if (!ignoreCost && t.credits < d.cost) return 'Insufficient credits';
     return '';
   }
@@ -495,6 +503,7 @@ class Match {
     const source = this.source(team, type, id);
     if (!source) return 'All production queues full';
     this.spend(team, d.cost);
+    if (d.scrap) this.teams[team].scrap -= scrapCost(this.teams[team], d);
     source.queue.push({ type, progress: 0 });
     if (!d.research) this.teams[team].queued++;
     this.message(team, 'queue', displayName(d, source.side) + ' queued', source, 4);
@@ -504,6 +513,7 @@ class Match {
     const job = u.queue?.[index];
     if (!job) return 'Job unavailable';
     this.spend(u.team, -types[job.type].cost);
+    if (types[job.type].scrap) this.teams[u.team].scrap += scrapCost(this.teams[u.team], types[job.type]);
     u.queue.splice(index, 1);
     this.recount();
     this.message(u.team, 'cancel', 'Order refunded', u, 2);
@@ -566,7 +576,12 @@ class Match {
     const job = u.queue[0];
     if (!job || u.paused) return;
     const spec = types[job.type];
-    const boost = spec.research && t.commander === 4 ? 1.4 : u.type === 'hangar' && t.commander === 5 ? 1.3 : 1;
+    const boost =
+      spec.research && t.commander === 4
+        ? 1.4
+        : (u.type === 'hangar' && t.commander === 5) || (u.type === 'market' && t.commander === 8)
+          ? 1.3
+          : 1;
     job.progress += (dt * speed * boost) / spec.time;
     if (job.progress < 1) return;
     if (spec.research) {
@@ -676,6 +691,8 @@ class Match {
       d.cost * (u.progress < 1 ? 1 : 0.55) + u.queue.reduce((n, j) => n + types[j.type].cost, 0)
     );
     this.spend(u.team, -refund);
+    if (u.type === 'market' && u.side === 2)
+      for (const job of u.queue) this.teams[u.team].scrap += scrapCost(this.teams[u.team], types[job.type]);
     this.message(u.team, 'sold', 'Reclaimed +' + refund, u);
     u.sold = true;
     u.hp = 0;
@@ -683,6 +700,9 @@ class Match {
     return '';
   }
 
+  powerSide(t, key) {
+    return key === 'strike' && this.story.kind === 'collapse' && t.id === 0 ? 1 : t.side;
+  }
   powerOnline(t, key) {
     const p = powers[key];
     return !!t.online && !!(t.ready[p.source] || (key === 'scan' && t.ready.uplink));
@@ -696,11 +716,12 @@ class Match {
       const charge = t.powers[key] ?? (key === 'scan' ? p.cooldown : 0);
       t.powers[key] = Math.min(p.cooldown, charge + dt * (key === 'scan' && t.commander === 1 ? 1.5 : 1));
       if (key === 'strike' && charge < p.cooldown && t.powers[key] >= p.cooldown)
-        this.message(t.id, 'charged', displayName(p, t.side) + ' ready', t.home);
+        this.message(t.id, 'charged', displayName(p, this.powerSide(t, key)) + ' ready', t.home);
     }
   }
   cast(team, key, pos) {
     const t = this.teams[team],
+      side = this.powerSide(t, key),
       p = powers[key];
     if (!p || !this.powerOnline(t, key) || t.powers[key] == null || t.powers[key] < p.cooldown)
       return 'Power unavailable';
@@ -727,8 +748,13 @@ class Match {
       this.recount();
       voice = 'reinforce';
     } else if (key === 'field') {
-      for (const u of this.nearby(pos, p.radius))
-        if (this.allied(team, u.team) && !u.building) u[t.side ? 'overdrive' : 'aegis'] = this.time + 18;
+      for (const u of this.nearby(pos, p.radius)) {
+        if (!this.allied(team, u.team) || u.building) continue;
+        if (t.side === 2) {
+          u.veiled = Math.max(u.veiled || 0, this.time + 12);
+          u.overdrive = Math.max(u.overdrive || 0, this.time + 12);
+        } else u[t.side ? 'overdrive' : 'aegis'] = this.time + 18;
+      }
       voice = t.side ? 'rage' : 'shield';
     } else {
       if (team === 0 && this.story.kind === 'collapse' && near(pos, this.story.vent, 180)) {
@@ -737,14 +763,14 @@ class Match {
         // The uplinks transmit the order at cast time, before the strike arrives.
         a.linked = true;
       }
-      voice = t.side ? 'sun' : 'ion';
-      this.hazards.push({ ...a, side: t.side, until: this.time + 4.25 });
+      voice = side ? 'sun' : 'ion';
+      this.hazards.push({ ...a, side, until: this.time + 4.25 });
       for (const other of this.teams)
         if (this.hostile(team, other.id)) this.message(other.id, 'incoming', 'Incoming energy surge', pos);
     }
     t.powers[key] = 0;
-    this.message(team, voice, displayName(p, t.side) + ' deployed', pos);
-    this.effect(key, a, { radius: p.radius, side: t.side });
+    this.message(team, voice, displayName(p, side) + ' deployed', pos);
+    this.effect(key, a, { radius: p.radius, side });
     return '';
   }
   command(team, cmd) {
@@ -779,6 +805,7 @@ class Match {
       return this.build(team, type, pos);
     }
     if (act === 'power' && pos && Object.hasOwn(powers, type)) return this.cast(team, type, pos);
+    if (act === 'skill' && pos && (cmd.slot === 0 || cmd.slot === 1)) return castSkill(this, t, cmd.slot, pos);
     if (act === 'ping' && pos) {
       this.effect('ping', { team, ...pos });
       for (const ally of this.teams) {
@@ -827,8 +854,21 @@ class Match {
       if (u.hp > 0) continue;
       if (u.building) dirty = true;
       if (u.passengers?.length) unload(this, u, true);
+      if (u.type === 'hero') {
+        const t = this.teams[u.team];
+        t.heroRank = u.rank;
+        t.heroReturn = this.time + 45;
+        if (!t.out)
+          this.message(
+            t.id,
+            'lost',
+            u.title + (this.story.kind === 'convoy' ? ' evacuated' : ' · Regrouping at HQ in 45s'),
+            u
+          );
+      }
       if (!u.sold && !u.removed) {
-        if (!u.building && !types[u.type].infantry && types[u.type].cost) {
+        if (!u.building && !u.expires && !types[u.type].infantry && types[u.type].cost) {
+          if (this.story.wrecks) this.story.wrecks.push({ ...point(u), until: this.time + 45 });
           const forge = closest(
             u,
             this.nearby(u, types.forge.aura),
@@ -887,14 +927,22 @@ class Match {
     this.time = ++this.frame * dt;
     if (this.frame % 4 === 1) {
       this.scans = this.scans.filter(s => s.until > this.time);
+      rallyCommanders(this);
       this.recount();
       this.updateVision();
     }
+    tickFields(this);
     for (const t of this.teams) {
       this.charge(t, dt);
       if (!t.human && !t.out && this.time >= t.ai.think) think(this, t);
     }
     for (const u of this.actors) {
+      if (u.expires && u.expires <= this.time) {
+        u.removed = true;
+        u.hp = 0;
+        this.effect('warp', u);
+        continue;
+      }
       if (u.hp <= 0 || u.inside || u.broken) continue;
       if (u.building && u.team >= 0) this.production(u, dt);
       if (active(u)) operate(this, u, dt);
@@ -904,6 +952,7 @@ class Match {
     if (this.actors.some(u => u.hp <= 0)) this.cleanUp();
     if (this.frame % 10 === 0) {
       if (this.options.crates) collectCrates(this);
+      recoverWrecks(this);
       tickObjective(this);
       if (this.frame % 200 === 0) this.record();
     }
