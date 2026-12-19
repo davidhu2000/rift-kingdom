@@ -16,6 +16,12 @@ function setupOperation(opts, mission) {
     crates: mission.kind !== 'dawn',
     superpowers: true,
   });
+  if (opts.rulesVersion >= 7 && mission.kind === 'collapse') {
+    // Shen commands Shanhe at Kunlun. Wei holds the southern flank and lends Sunfall.
+    opts.side = 0;
+    opts.sides = [0, 1, 1, 1];
+    opts.leaders = [0, 1, 0, 2];
+  }
 }
 function openSpot(g, type, goal, radius = 420, domain = 'land') {
   const d = types[type],

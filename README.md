@@ -56,7 +56,34 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 - **Move a building** by selecting it and choosing **Move** or pressing **M**. Click a green site within another structure’s or builder’s construction range. Right-click or press **Esc** to cancel. Relocation is free and keeps health, construction progress, garrisons, production queues and rally points. Mission landmarks and neutral sites stay fixed.
 - **Assign group** saves the selected units under a number from **1–9**. You can also use **Ctrl + 1** to save Group 1. Press **1** or click its numbered portrait to recall it. Press the number twice to jump to the group. With nothing selected, **Ctrl + 1** clears that slot. Your groups stay private in multiplayer and are included in local saves.
 
-**Shanhe Works** can move its power network across the battlefield. **Meridian Combine** favors armor, damage and recycling wrecks at a Scrapworks. Each faction has three commanders with a passive advantage and an exclusive unit. Shen Zhao builds structures 25% faster and can deploy **Lifeline**, a mobile workshop that repairs nearby vehicles and buildings. The **Field manual** covers 27 unit types, 18 constructible structures and nine research projects.
+**Shanhe Works** moves its power network across the battlefield. **Meridian Combine** favors heavy armor and recycles wrecks at a Scrapworks. **Nine Banners** can drive its headquarters to a new frontier and finance the next attack by raiding supply lines. The **Field manual** covers 32 trainable units, 19 constructible structures and nine research projects.
+
+### Field commanders
+
+Choose a commander in Skirmish or the multiplayer lobby. Campaign missions assign one for you. Each brings a passive bonus, an exclusive unit and two skills. Press **0** or tap the portrait under Objectives to select and center your commander. Aim either skill while keeping another squad selected. The dashed circle marks your reach. The target must be visible.
+
+| Faction | Commander | Shift + Q | Shift + E | Exclusive unit |
+| --- | --- | --- | --- | --- |
+| Shanhe | Shen Zhao | Build a temporary fort | Send repair drones | Lifeline |
+| Shanhe | Lin Yue | Restore health and shields | Slow enemy movement and fire | Prism |
+| Shanhe | Shen Bo | Cloak troops | Drop veteran Rangers | Mirage |
+| Meridian | Wei Lan | Lead a charge | Raise a shield dome | Aegir |
+| Meridian | Guo Min | Disable facilities and seize credits | Heal attackers as they deal damage | Siphon |
+| Meridian | Lu Yan | Mark an orbital strike | Call in two fighters | Stormray |
+| Nine Banners | Meng Qi | Repair and accelerate vehicles | Blast enemies and strip scrap | Iron Ram |
+| Nine Banners | Bai Ning | Steal enemy technology and credits | Hide and accelerate a squad | Mist Fox |
+| Nine Banners | Du Heng | Pin enemy troops | Fire an incendiary salvo | Fire Arrow |
+
+Direct kills earn two points. Nearby kills by your army earn one. Promotions at 3, 8 and 15 points each add 8% to skill radius and cut 10% from recharge time. A fallen commander keeps their rank and returns after 45 seconds at a deployed HQ. The Salt Road convoy has no HQ, so protect Lin Yue. Training keeps its original squad.
+
+### Playing Nine Banners
+
+Start a **Skirmish → Nine Banners → Meng Qi** match. Hit an enemy vehicle with **Shift + E**, then open the **Black Market** with **Shift + B**. A Chimera combines an arc cannon and anti-air missiles for 460 credits and one scrap with Meng Qi, or two scrap with the other captains.
+
+- **Pack and move.** Select the Banner Citadel and press **V**. Drive to open ground and press **V** again. The caravan keeps its health, power and unit capacity and counts as an HQ for victory. Deploy to restore HQ income, construction and commander recovery.
+- **Salvage.** Drive a surface vehicle, your commander or the caravan close to a gold-marked wreck within 45 seconds. The first crew to reach it takes the scrap.
+- **Raid.** Corsairs steal cargo from loaded harvesters and credits from refineries. Bai Ning doubles their haul. Hire each captain’s exclusive unit at the Black Market.
+- **Steal plans.** Infiltrate with a spy or use Bai Ning’s Inside Job. Crews copy a researched upgrade first, then try to reverse-engineer the facility. Duplicate plans yield scrap.
 
 Zoom in to see the Manticore and Atlas shift their weight as they walk. Walkers and infantry keep their strides in both detail modes. **High** adds moving wheels, treads and suspension to ground vehicles. Turn off **Camera shake and motion** in Settings to disable the new movement cycles.
 
@@ -84,6 +111,8 @@ A powered **Sunwell** starts a line. **Lanterns** and stationary **Sun Kites** p
 | Action | Input |
 | --- | --- |
 | Select, add, select same type | Click or box drag, Shift, double-click |
+| Select and center commander | 0 or commander portrait |
+| Aim a commander skill | Shift + Q or Shift + E, then click the target |
 | Move a building | Select it, press M, then click a green site |
 | Issue a contextual order, queue a waypoint | Click or right-click a target, hold Shift to queue |
 | Move, attack move, change formation | M, Shift + A, Q. After M or Shift + A, drag to set facing and match the slowest unit's pace. |
@@ -98,7 +127,8 @@ A powered **Sunwell** starts a line. **Lanterns** and stationary **Sun Kites** p
 | Command from the minimap | Right-click a target, or press Shift + A then click for attack move |
 | Zoom, overview, focus selection, home | Wheel or + / −, Tab, Space, H |
 | Construction, personnel, research | B, T, Y |
-| Sky Loom research and production (Shanhe) | Shift + B |
+| Sky Loom (Shanhe) or Black Market (Nine Banners) | Shift + B |
+| Pack or deploy the Banner Citadel | Select the HQ or caravan and press V |
 | Recon, squad drop, field, strategic power | Z, X, C, N |
 | Ping or request allied computer support | Alt + click the map |
 | Tactical pause, undo, execute | K, Ctrl or ⌘ + Z, Enter |
@@ -141,7 +171,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.6 supports 0.5 saves and replays. All multiplayer participants need the same version. Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
+Version 0.7 supports 0.5 and 0.6 saves and replays. Start a new battle to use field commanders and Nine Banners. All multiplayer participants need the same version. Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
 Three manual slots, a quick save and an optional once-a-minute autosave live in browser storage. Changing browser, profile, address or local file location may separate your saves. Replays record orders, including multiplayer host changes. Scrub the timeline, switch viewpoints or toggle the eye to reveal the entire map. The battle report lets you compare units, credits mined and losses inflicted over time.
 
@@ -150,6 +180,7 @@ Three manual slots, a quick save and an optional once-a-minute autosave live in 
 The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 177 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
+- [legends.js](legends.js) handles commander skills and ranks. [banners.js](banners.js) handles raiding, stolen plans, salvage and the mobile HQ.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.
 - [view.js](view.js) renders the battlefield with [3D models](models.js) for [walkers and infantry](walkers.js), [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.
 - [link.js](link.js) handles multiplayer. [online.js](online.js) connects to the [Cloudflare room server](worker/index.js), and [protocol.js](protocol.js) checks incoming game data. [server.mjs](server.mjs) serves the LAN edition.

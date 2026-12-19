@@ -35,7 +35,7 @@
 #actions button.caravan:after{content:attr(data-label);font:700 11px/1 Condensed;text-transform:uppercase}
 #actions button.caravan span{top:2px;bottom:auto}
 #tabbar button[data-tab=market]{color:var(--gold)}
-#catalog[data-category=market]{grid-template-columns:1fr}
+#tray #catalog[data-category=market]{grid-template-columns:minmax(0,1fr)}
 #catalog .card:has(.contract){
   height:clamp(74px,10.8vh,112px);flex-direction:row;align-items:center;gap:8px;padding:6px 10px;
   background:radial-gradient(ellipse at 16% 35%,#3c4b56,#223443 50%,#142330 95%);border-left:2px solid var(--gold);
@@ -61,6 +61,6 @@
   #command-card .technique{flex-direction:row;min-height:0;padding:1px 2px;gap:2px}
   .technique i{font-size:14px}.technique b{font:700 12px/1 Condensed}
   .technique.cooling b{opacity:.2}
-  #orders:has(#command-card:not([hidden])) #objective-list{max-height:clamp(30px,calc(100vh - 374px),115px)}
-  #orders:has(#command-card:not([hidden])):has(#powers:not(:empty)) #objective-list{max-height:clamp(28px,calc(100vh - 410px),90px)}
+  #orders:has(#command-card:not([hidden])) #objective-list{max-height:clamp(24px,calc(100vh - 334px),115px)}
+  #orders:has(#command-card:not([hidden])):has(#powers:not(:empty)) #objective-list{max-height:clamp(24px,calc(100vh - 370px),90px)}
 }

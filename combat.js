@@ -976,6 +976,7 @@ function collectCrates(g) {
       text = 'Field repairs';
     } else {
       u.rank = Math.min(3, u.rank + 1);
+      if (u.type === 'hero') g.teams[u.team].valor = Math.max(g.teams[u.team].valor, rankTargets[u.rank - 1]);
       u.hp = u.max;
       text = 'Field promotion';
     }

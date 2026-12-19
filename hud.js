@@ -431,8 +431,9 @@ function updatePowers(force) {
     $('powers').innerHTML = available
       .map(id => {
         const p = powers[id],
-          name = displayName(p, t.side),
-          desc = unitDescription(p, t.side);
+          side = game.powerSide(t, id),
+          name = displayName(p, side),
+          desc = unitDescription(p, side);
         return (
           '<button class="plate" aria-label="' +
           name +
@@ -478,7 +479,7 @@ function armPower(key) {
   cancelMode();
   if (old === key) return;
   ui.power = key;
-  showMode(displayName(p, t.side) + ' · Choose target');
+  showMode(displayName(p, game.powerSide(t, key)) + ' · Choose target');
   aside.classList.remove('open');
   audio.speak('target');
   updatePowers(true);

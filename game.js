@@ -96,8 +96,7 @@ function newTeam(id, side, alliance, human, home, opts) {
     trained: 0,
     captured: 0,
     salvaged: 0,
-    scrap: 0,
-    plundered: 0,
+    ...(side === 2 && { scrap: 0, plundered: 0 }),
     upgrades: [],
     count: 0,
     cap: 0,
@@ -692,7 +691,8 @@ class Match {
       d.cost * (u.progress < 1 ? 1 : 0.55) + u.queue.reduce((n, j) => n + types[j.type].cost, 0)
     );
     this.spend(u.team, -refund);
-    for (const job of u.queue) this.teams[u.team].scrap += scrapCost(this.teams[u.team], types[job.type]);
+    if (u.type === 'market' && u.side === 2)
+      for (const job of u.queue) this.teams[u.team].scrap += scrapCost(this.teams[u.team], types[job.type]);
     this.message(u.team, 'sold', 'Reclaimed +' + refund, u);
     u.sold = true;
     u.hp = 0;
@@ -700,6 +700,9 @@ class Match {
     return '';
   }
 
+  powerSide(t, key) {
+    return key === 'strike' && this.story.kind === 'collapse' && t.id === 0 ? 1 : t.side;
+  }
   powerOnline(t, key) {
     const p = powers[key];
     return !!t.online && !!(t.ready[p.source] || (key === 'scan' && t.ready.uplink));
@@ -713,11 +716,12 @@ class Match {
       const charge = t.powers[key] ?? (key === 'scan' ? p.cooldown : 0);
       t.powers[key] = Math.min(p.cooldown, charge + dt * (key === 'scan' && t.commander === 1 ? 1.5 : 1));
       if (key === 'strike' && charge < p.cooldown && t.powers[key] >= p.cooldown)
-        this.message(t.id, 'charged', displayName(p, t.side) + ' ready', t.home);
+        this.message(t.id, 'charged', displayName(p, this.powerSide(t, key)) + ' ready', t.home);
     }
   }
   cast(team, key, pos) {
     const t = this.teams[team],
+      side = this.powerSide(t, key),
       p = powers[key];
     if (!p || !this.powerOnline(t, key) || t.powers[key] == null || t.powers[key] < p.cooldown)
       return 'Power unavailable';
@@ -759,14 +763,14 @@ class Match {
         // The uplinks transmit the order at cast time, before the strike arrives.
         a.linked = true;
       }
-      voice = t.side ? 'sun' : 'ion';
-      this.hazards.push({ ...a, side: t.side, until: this.time + 4.25 });
+      voice = side ? 'sun' : 'ion';
+      this.hazards.push({ ...a, side, until: this.time + 4.25 });
       for (const other of this.teams)
         if (this.hostile(team, other.id)) this.message(other.id, 'incoming', 'Incoming energy surge', pos);
     }
     t.powers[key] = 0;
-    this.message(team, voice, displayName(p, t.side) + ' deployed', pos);
-    this.effect(key, a, { radius: p.radius, side: t.side });
+    this.message(team, voice, displayName(p, side) + ' deployed', pos);
+    this.effect(key, a, { radius: p.radius, side });
     return '';
   }
   command(team, cmd) {
