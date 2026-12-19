@@ -32,7 +32,7 @@ const roomProtocol = (() => {
       (cooperative(o.mode) && o.format !== 'teams') ||
       !['outpost', 'base', 'fortress'].includes(o.start) ||
       ![2000, 4200, 8000, 16000].includes(o.credits) ||
-      !integer(o.side, 0, 1) ||
+      !integer(o.side, 0, factions.length - 1) ||
       !integer(o.commander, 0, 2) ||
       ![o.fog, o.crates, o.superpowers].every(v => typeof v === 'boolean') ||
       (o.position !== undefined && !integer(o.position, 0, 3)) ||
@@ -74,7 +74,7 @@ const roomProtocol = (() => {
         typeof p.ready !== 'boolean' ||
         !integer(p.color, 0, armyPalette.length - 1) ||
         colors.has(p.color) ||
-        !integer(p.side, 0, 1) ||
+        !integer(p.side, 0, factions.length - 1) ||
         !integer(p.commander, 0, 2)
       )
         return false;
@@ -132,6 +132,8 @@ const roomProtocol = (() => {
         return fields(c, ['act', 'id', 'x', 'y']) && actor(c.id) && point(c.x, c.y);
       case 'power':
         return fields(c, ['act', 'type', 'x', 'y']) && known(powers, c.type) && point(c.x, c.y);
+      case 'skill':
+        return fields(c, ['act', 'slot', 'x', 'y']) && integer(c.slot, 0, 1) && point(c.x, c.y);
       case 'build':
         return (
           fields(c, ['act', 'type', 'x', 'y', 'ex', 'ey']) &&

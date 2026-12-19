@@ -19,6 +19,15 @@ const factions = [
       'Heavily armored divisions and sustained damage. Siege crawlers ignite their targets. Trigger Overdrive to accelerate attacks.',
     bonus: '15% tougher units · 10% more damage',
   },
+  {
+    name: 'Nine Banners',
+    short: 'Banners',
+    color: '#ffcd59',
+    motto: 'No charter. No chains.',
+    detail:
+      'Pack your headquarters and follow the fighting. Raid freight, steal research and turn battlefield wrecks into Chimeras at the Black Market.',
+    bonus: 'Mobile HQ · Raids · Black Market',
+  },
 ];
 
 const armyPalette = [
@@ -61,6 +70,8 @@ const GRID_REACH = 440,
   GRID_RADIUS = 210,
   OX_RADIUS = 225;
 const powerBuilding = side => (side ? 'plant' : 'sunwell');
+const defaultSide = (o, seat) => (seat % 2 ? (o.side === 2 ? 0 : 1 - o.side) : o.side);
+const isHeadquarters = u => u.type === 'hq' || u.type === 'caravan';
 const worksResearch = ['mirrors', 'joinery', 'resonance'];
 const worksUnits = ['kite', 'ox', 'qilin'];
 const categories = {
@@ -72,6 +83,7 @@ const categories = {
       'loom',
       'lantern',
       'plant',
+      'market',
       'barracks',
       'refinery',
       'factory',
@@ -83,6 +95,7 @@ const categories = {
     ],
   ],
   works: ['Sky Loom', 'network', [...worksResearch, ...worksUnits]],
+  market: ['Black Market', 'cash', ['corsair', 'chimera', 'ram', 'fox', 'barrage']],
   defense: ['Fortifications', 'hold', ['wall', 'tower', 'antiair', 'bunker', 'gate', 'forge']],
   infantry: ['Personnel', 'army', ['ranger', 'engineer', 'spy', 'strider']],
   motor: [
@@ -110,6 +123,7 @@ const categories = {
 const structures = [...categories.base[2], ...categories.defense[2]];
 const troops = [
   ...worksUnits,
+  ...categories.market[2],
   ...categories.infantry[2],
   ...categories.motor[2],
   ...categories.air[2],
@@ -146,6 +160,43 @@ const troop = (name, ember, source, width, hp, cost, time, speed, role, desc, sp
   ...spec,
 });
 const types = {
+  redoubt: structure(
+    'Pocket Fort',
+    64,
+    785,
+    0,
+    0,
+    0,
+    'Temporary gun tower',
+    'Shen Zhao’s self-powered turret. Retracts after 30 seconds.',
+    { defense: true, damage: 43, range: 192, delay: 0.94, faction: 0 }
+  ),
+  hero: troop(
+    'Commander',
+    null,
+    null,
+    49,
+    720,
+    0,
+    0,
+    78,
+    'Field commander',
+    'Leads from the front. Earns ranks from kills and nearby victories. Returns at a standing HQ after 45 seconds.',
+    { sight: 355, range: 173, damage: 35, delay: 0.94, targets: 'any', unique: true }
+  ),
+  caravan: troop(
+    'Banner Caravan',
+    null,
+    null,
+    135,
+    3650,
+    0,
+    0,
+    42,
+    'Mobile headquarters',
+    'Your HQ is on the move. It still counts toward victory. Deploy on open land to build, collect income and bring fallen captains back.',
+    { faction: 2, cap: 20, sight: 350 }
+  ),
   hq: structure(
     'Command HQ',
     152,
@@ -155,7 +206,13 @@ const types = {
     45,
     'Headquarters',
     'Builds your base, generates 6 credits per second and provides 20 unit slots.',
-    { cap: 20, sight: 410 }
+    {
+      cap: 20,
+      sight: 410,
+      banner: 'Banner Citadel',
+      bannerDesc:
+        'Builds your base and earns 6 credits a second. Press V to pack into a mobile Caravan. Deploy again on clear ground.',
+    }
   ),
   sunwell: structure(
     'Sunwell',
@@ -211,6 +268,17 @@ const types = {
     'Energy',
     'Generates 125 power. An overloaded grid slows production and disables powered defenses.',
     { faction: 1 }
+  ),
+  market: structure(
+    'Black Market',
+    133,
+    1180,
+    550,
+    10,
+    -15,
+    'Nine Banners · Mercenaries',
+    'Hire Corsairs and your captain’s specialist. Collect scrap from wrecked vehicles to assemble Chimeras. Adds 8 unit slots.',
+    { faction: 2, requires: 'plant', cap: 8 }
   ),
   barracks: structure(
     'Barracks',
@@ -507,6 +575,71 @@ const types = {
     'Shanhe · Grid guardian',
     'Crosses water. On a live line its arc reaches a second target and gains 50 range. Defends against both ground and air.',
     { faction: 0, requiresTech: ['resonance'], domain: 'hover', damage: 64, range: 167, delay: 1.25, targets: 'any' }
+  ),
+  corsair: troop(
+    'Corsair',
+    null,
+    'market',
+    50,
+    265,
+    325,
+    7,
+    115,
+    'Raiding skiff',
+    'Strips cargo from enemy harvesters and steals credits from refineries on hit. Crosses water and collects wrecks.',
+    { faction: 2, domain: 'hover', range: 119, damage: 20, delay: 0.68, raidFreight: true }
+  ),
+  chimera: troop(
+    'Chimera',
+    null,
+    'market',
+    86,
+    1040,
+    460,
+    13,
+    54,
+    'Salvaged heavy tank',
+    'A Shanhe arc cannon and Meridian missile rack share one salvaged chassis. Chains shots to a second target. Engages aircraft.',
+    { faction: 2, scrap: 2, range: 182, damage: 57, delay: 1.18, targets: 'any', chain: 1, antiAir: 1.45 }
+  ),
+  ram: troop(
+    'Iron Ram',
+    null,
+    'market',
+    74,
+    1380,
+    870,
+    14,
+    70,
+    'Meng Qi · Breacher',
+    'Crushes defenses at close range. Deals triple damage to buildings.',
+    { range: 76, damage: 70, delay: 1.15, demolition: 3, splash: 44 }
+  ),
+  fox: troop(
+    'Mist Fox',
+    null,
+    'market',
+    53,
+    500,
+    820,
+    13,
+    121,
+    'Bai Ning · Infiltrator',
+    'A cloaked raider that plunders freight and spots stealth units. Firing breaks cover.',
+    { domain: 'hover', range: 154, damage: 36, delay: 0.81, stealth: true, raidFreight: true, detect: 260, sight: 370 }
+  ),
+  barrage: troop(
+    'Fire Arrow',
+    null,
+    'market',
+    78,
+    620,
+    910,
+    15,
+    52,
+    'Du Heng · Rocket artillery',
+    'Launches incendiary rockets over defenses. Explosions ignite the primary target.',
+    { range: 283, damage: 90, delay: 2.35, splash: 96, arc: true }
   ),
   ranger: troop(
     'Ranger',
@@ -829,9 +962,13 @@ const commanders = [
   ['aegir', 'Buildings take 15% less damage.'],
   ['leech', 'Labs research upgrades 40% faster.'],
   ['manta', 'Hangars produce aircraft 30% faster.'],
+  ['ram', 'Chimeras cost one scrap instead of two.'],
+  ['fox', 'Freight raids steal twice as much.'],
+  ['barrage', 'Black Market crews train 30% faster.'],
 ];
 commanders.forEach(([id], i) => Object.assign(types[id], { faction: Math.floor(i / 3), commander: i, unique: true }));
 function inRoster(type, side, commander) {
+  if (type === 'plant') return side !== 0;
   const d = types[type];
   return (
     (d.faction == null || d.faction === side) && (commander == null || d.commander == null || d.commander === commander)
@@ -884,6 +1021,9 @@ const powers = {
   },
   field: {
     name: 'Aegis',
+    banner: 'Black Flag',
+    bannerDesc:
+      'Conceal allied units and boost their speed and attack rate for 12 seconds. Firing reveals them briefly.',
     ember: 'Overdrive',
     source: 'lab',
     cooldown: 75,
@@ -894,14 +1034,17 @@ const powers = {
   strike: {
     name: 'Ion tempest',
     ember: 'Sunfall',
+    banner: 'Sunfall',
     source: 'nexus',
     cooldown: 120,
     radius: 194,
     desc: 'Call a storm that disables enemy systems and damages an area.',
     emberDesc: 'Release a surge of heat with lingering burn damage.',
+    bannerDesc: 'Release a surge of heat with lingering burn damage.',
   },
 };
-const displayName = (def, side) => (side && def.ember) || def.name;
+const displayName = (def, side) => (side === 2 && def.banner) || (side === 1 && def.ember) || def.name;
+const unitDescription = (def, side) => (side === 2 && def.bannerDesc) || (side === 1 && def.emberDesc) || def.desc;
 const active = u => u && u.hp > 0 && u.progress >= 1 && !u.inside;
 const movableBuilding = u =>
   u?.building && !u.protected && !u.scripted && (u.type === 'hq' || structures.includes(u.type));

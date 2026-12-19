@@ -18,7 +18,12 @@ const fieldOrders = [
 const rankName = ['Recruit', 'Veteran', 'Elite', 'Ace'];
 const carrying = u => u.passengers?.length || 0;
 const canTransit = (u, v) =>
-  v?.type === 'gate' && u.team === v.team && !u.building && !u.scripted && ['land', 'hover'].includes(u.domain);
+  v?.type === 'gate' &&
+  u.team === v.team &&
+  !u.building &&
+  u.type !== 'caravan' &&
+  !u.scripted &&
+  ['land', 'hover'].includes(u.domain);
 function pairedGate(g, gate) {
   const ready = u => active(u) && u.disabled <= g.time;
   if (!ready(gate) || !g.teams[gate.team].online) return null;
@@ -31,7 +36,8 @@ const canCarry = (u, v) =>
   !u.building &&
   u.domain !== 'air' &&
   u.domain !== 'sea' &&
-  !['titan', 'builder', 'carrier', 'harvester'].includes(u.type) &&
+  !['titan', 'builder', 'carrier', 'harvester', 'caravan'].includes(u.type) &&
+  !u.expires &&
   !u.scripted &&
   (!v.building || types[u.type].infantry);
 
@@ -150,6 +156,12 @@ function giveOrder(g, units, action, p = null, target = null, shift = false, bea
     const u = units[i];
     if (u.hp <= 0 || u.inside || u.scripted) continue;
     let mode = action === 'context' ? contextOrder(g, u, target) : action;
+    if (mode === 'deploy' && u.side === 2 && isHeadquarters(u)) {
+      const error = toggleCaravan(g, u);
+      if (error) reason = error;
+      else count++;
+      continue;
+    }
     if (mode === 'unload' && u.passengers) {
       if (unload(g, u)) count++;
       else reason = 'Move closer to clear land';
@@ -285,6 +297,7 @@ const driveSpeed = (g, u, pace = Infinity) => {
     (t.side === 0 ? 1.12 : 1) *
     (t.tech.servos ? 1.2 : 1) *
     (u.overdrive > g.time ? 1.3 : 1) *
+    (u.chilled > g.time ? 0.5 : 1) *
     (1 + u.rank * 0.035)
   );
 };
@@ -550,6 +563,7 @@ function interact(g, u, o, dt) {
       missionUpdate(g);
     }
     const amount = Math.min(1400, Math.floor(enemy.credits * 0.4));
+    if (own.side === 2) stealTech(g, own, v);
     enemy.credits -= amount;
     own.credits += amount;
     enemy.blackout = g.time + 24;
@@ -602,7 +616,7 @@ function fire(g, u, v) {
   if (u.fireAt > g.time) return;
   const d = types[u.type],
     t = g.teams[u.team];
-  const delay = d.delay / (1 + u.rank * 0.09) / (u.overdrive > g.time ? 1.8 : 1);
+  const delay = (d.delay * (u.chilled > g.time ? 2 : 1)) / (1 + u.rank * 0.09) / (u.overdrive > g.time ? 1.8 : 1);
   const firepower = d.damage || (u.passengers || []).reduce((s, id) => s + (g.get(id)?.type === 'ranger' ? 17 : 0), 0);
   u.fireAt = g.time + delay;
   if (!u.building && !fixedWing(u)) face(u, v, true);
@@ -613,7 +627,7 @@ function fire(g, u, v) {
   }
   if (!firepower) return;
   const spec = types[v.type];
-  let damage = firepower * (t.side ? 1.1 : 1) * (t.tech.flux ? 1.2 : 1) * (1 + u.rank * 0.15);
+  let damage = firepower * (t.side === 1 ? 1.1 : 1) * (t.tech.flux ? 1.2 : 1) * (1 + u.rank * 0.15);
   if (v.building) damage *= d.demolition || 1;
   else if (spec.infantry) damage *= d.antiInfantry || 1;
   else if (v.domain === 'air') damage *= d.antiAir || 1;
@@ -637,9 +651,9 @@ function fire(g, u, v) {
     damage,
     splash: d.splash || 0,
     arc: d.arc,
-    burn: (u.type === 'siege' && u.side === 1) || u.type === 'manta',
+    burn: (u.type === 'siege' && u.side === 1) || u.type === 'manta' || u.type === 'barrage',
     chain: u.type === 'qilin' && u.energized ? 1 : d.chain,
-    drain: u.type === 'leech',
+    drain: u.type === 'leech' || u.siphon > g.time,
     heavy: firepower >= 49,
   });
   g.effect('fire', u, { heavy: firepower >= 49, side: u.side, air: u.domain === 'air', tx: v.x, ty: v.y });
@@ -694,10 +708,11 @@ function hurt(g, v, amount, team, source) {
   }
   if (v.type === 'wall') return;
   g.teams[team].kills++;
+  awardValor(g, team, v, source);
   const a = g.get(source);
   if (a && !a.building && !types[a.type].raid) {
     a.kills++;
-    if ([2, 5, 9].includes(a.kills) && a.rank < 3) {
+    if (a.type !== 'hero' && [2, 5, 9].includes(a.kills) && a.rank < 3) {
       a.rank++;
       a.hp = Math.min(a.max, a.hp + a.max * 0.28);
       g.message(team, 'promote', g.label(a) + ' · ' + rankName[a.rank], a, 6);
@@ -717,6 +732,8 @@ function updateShots(g, dt) {
     const p = { x: s.tx, y: s.ty, team: s.team };
     if (v) {
       const before = v.hp;
+      const attacker = g.get(s.source);
+      if (attacker?.hp > 0 && types[attacker.type].raidFreight && v.hp > 0) plunder(g, attacker, v);
       hurt(g, v, s.damage, s.team, s.source);
       if (s.burn && v.hp > 0) {
         v.burning = g.time + 4;
@@ -792,7 +809,10 @@ function specialistAura(g, u, d) {
       if (a.hp >= a.max || types[a.type].infantry) continue;
       a.hp = Math.min(a.max, a.hp + d.heal);
       g.effect('heal', u, { to: point(a), target: a.id });
-    } else if (!a.building) a[u.type === 'aegir' ? 'guarded' : 'veiled'] = g.time + 0.27;
+    } else if (!a.building) {
+      const field = u.type === 'aegir' ? 'guarded' : 'veiled';
+      a[field] = Math.max(a[field] || 0, g.time + 0.27);
+    }
   }
 }
 function operate(g, u, dt) {

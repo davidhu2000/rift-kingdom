@@ -10,7 +10,7 @@ function armyColor(g, id, local) {
   if (order === 1) return '#df9aff';
   if (order === 2) return '#fbc45c';
   if (g.teams[id].side === g.teams[local].side) return g.teams[local].side ? '#59dcff' : '#ff647e';
-  return g.teams[id].side ? '#ff6e57' : '#68b7ff';
+  return factions[g.teams[id].side].color;
 }
 const colorLights = new Map();
 // A shared falloff keeps contact shadows soft at every camera scale.
@@ -53,7 +53,7 @@ function light(ctx, x, y, r, color, alpha = 1) {
   ctx.drawImage(colorLights.get(color), x - r, y - r, r * 2, r * 2);
   ctx.restore();
 }
-const pulseColors = ['#40d6ff', '#ff5929'];
+const pulseColors = ['#40d6ff', '#ff5929', '#ffd355'];
 const heightOf = (u, t) => (u.domain === 'air' ? (u.type === 'wisp' ? 20 : 48) + 3 * Math.sin(t * 3 + u.id) : 0);
 function frozenDistrict(key) {
   const img = art[0][key],
@@ -422,6 +422,7 @@ class Battlefield {
     return paint ? this.paint(image, u.side, u.team) : image;
   }
   bounds(u) {
+    if (u.type === 'hero') return { x: u.x - u.width / 2, y: u.y - u.width * 0.98, w: u.width, h: u.width * 1.1 };
     if (u.type === 'bridge') return { x: u.x - 152, y: u.y - 40, w: 304, h: 80 };
     if (u.domain === 'sea') return { x: u.x - u.width / 2, y: u.y - u.width * 0.46, w: u.width, h: u.width * 0.77 };
     if (fixedWing(u) || rotorcraft(u))
@@ -1634,6 +1635,7 @@ class Battlefield {
     if (g.options.fog && !replay?.reveal && !this.scene) this.fogLayer(g);
     this.drawTerrain(ctx, t);
     this.drawZones(ctx, g);
+    drawLegendEffects(ctx, g, this.local, false);
     const visible = this.scene
       ? g.actors.filter(u => active(u) && !types[u.type].stealth).concat(this.scene)
       : g.actors.filter(u => this.sees(g, u));
@@ -1663,6 +1665,7 @@ class Battlefield {
       if (selected || ui.planned?.has(u.id)) this.orderPath(ctx, u, ui);
     }
     for (const u of actors) if (u.type !== 'bridge') this.drawUnit(ctx, u, t);
+    drawLegendEffects(ctx, g, this.local, true);
     this.illuminate(ctx, g, actors, t);
     for (const shot of g.shots) this.drawShot(ctx, shot, alpha);
     for (const e of this.effects) {
@@ -1756,12 +1759,12 @@ function dressTerrain(ctx, g) {
     basin: [
       [276, 175, 236, 'tanks'],
       [749, 241, 150],
-      [1420, 164, 208, 'market'],
+      [1420, 164, 208, 'bazaar'],
       [755, 784, 211, 'conduit'],
     ],
     sound: [
       [91, 112, 183],
-      [1419, 118, 203, 'market'],
+      [1419, 118, 203, 'bazaar'],
       [97, 896, 202, 'tanks'],
       [1423, 926, 184],
     ],
@@ -1775,7 +1778,7 @@ function dressTerrain(ctx, g) {
       [49, 448, 170, 'conduit'],
       [1388, 129, 214],
       [1490, 573, 166, 'lamp'],
-      [103, 882, 233, 'market'],
+      [103, 882, 233, 'bazaar'],
     ],
     caldera: [
       [175, 141, 198],
@@ -1784,7 +1787,7 @@ function dressTerrain(ctx, g) {
       [1403, 939, 184],
     ],
     atoll: [
-      [113, 112, 186, 'market'],
+      [113, 112, 186, 'bazaar'],
       [1305, 95, 163],
       [292, 973, 178],
       [1312, 970, 204, 'tanks'],
@@ -1831,7 +1834,7 @@ function dressTerrain(ctx, g) {
       [-56, -111, 'lamp', 32],
       [108, 105, 'boxes', 38],
       [-13, 154, 'conduit', 53],
-      [48, -97, 'market', 58],
+      [48, -97, 'bazaar', 58],
       [227, 56, 'lamp', 27],
       [232, 75, 'conduit', 43],
     ]) {
@@ -1848,7 +1851,7 @@ function dressTerrain(ctx, g) {
             [-80, 6, city ? 'lamp' : 'cabin', city ? 36 : 86],
             [-139, 28, foliage, 67],
             [67, -8, foliage, 69],
-            [42, 44, 'market', 48],
+            [42, 44, 'bazaar', 48],
             [-85, 38, 'bush', 27],
           ]
         : u.type === 'pump'

@@ -9,7 +9,11 @@ const commendations = [
   ['First Light', 'Win a battle outside training.', () => !game.options.training],
   ['Conduit', 'Win a Grid control match.', () => game.story.kind === 'control'],
   ['Unbroken', 'Repel all ten Last stand waves.', () => game.story.kind === 'survival'],
-  ['Six Voices', 'Win with each of the six commanders.', () => cast.every((c, id) => profile.leaders[id])],
+  [
+    'Six Voices',
+    'Win with all six Shanhe and Meridian commanders.',
+    () => cast.slice(0, 6).every((c, id) => profile.leaders[id]),
+  ],
   ['Broken Appetite', 'Defeat Taotie.', () => game.story.kind === 'raid' && !game.story.water],
   ['Still Waters', 'Defeat Xuanwu.', () => game.story.kind === 'raid' && game.story.water],
   [
@@ -67,7 +71,7 @@ function honorRoll() {
           : i === 2
             ? Object.values(profile.completed).filter(w => w.bonus).length + ' / 8'
             : i === 7
-              ? Object.keys(profile.leaders).length + ' / 6'
+              ? cast.slice(0, 6).filter((_, id) => profile.leaders[id]).length + ' / 6'
               : '';
       const status = when ? new Date(when).toLocaleDateString() : progress || 'Locked';
       return (

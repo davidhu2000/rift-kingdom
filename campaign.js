@@ -7,6 +7,9 @@ const cast = [
   ['Wei Lan', 'Meridian marshal'],
   ['Guo Min', 'Provincial auditor'],
   ['Lu Yan', 'Orbital pilot'],
+  ['Meng Qi', 'Breakyard chief'],
+  ['Bai Ning', 'Smuggler queen'],
+  ['Du Heng', 'Admiral of the Nine'],
 ];
 
 const campaigns = [
