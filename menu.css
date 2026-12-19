@@ -209,6 +209,9 @@
 .outcome{container-type:inline-size}
 .outcome h2{font-size:min(21cqi,clamp(68px,12vh,162px))!important;margin:10px 0}
 .outcome.win h2{color:#81defb}.outcome.loss h2{color:#ff875c}
+.outcome.stand h2{font-size:min(12cqi,clamp(42px,8vh,98px))!important;color:var(--gold)}
+.stand-stats{display:grid;gap:5px;margin-bottom:14px}
+.stand-stats span{display:flex;align-items:center;gap:6px}
 .last-word{margin:22px 0;border-top:1px solid var(--line);padding-top:22px}
 .end-actions button{font-size:19px;padding:0 20px}
 .totals{grid-template-columns:repeat(3,1fr);margin:25px 0}

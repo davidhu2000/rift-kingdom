@@ -31,15 +31,17 @@ const wonBattle = () => !game.teams[seat].withdrew && game.result.alliance === g
 const playing = () => !!game && !intro && shell.hidden;
 const selected = () => [...ui.selected].map(id => game.get(id)).filter(u => u && u.hp > 0 && !u.inside);
 const compact = () => matchMedia('(max-width:800px),(max-height:540px)').matches;
-const titleFor = g =>
-  g.options.training
-    ? 'Training'
-    : g.mission?.name ||
-      g.arena.name + ' · ' + (g.story.kind === 'raid' ? raidName(g.arena) : rulesets[g.options.mode][0]);
+const titleFor = g => {
+  if (g.options.training) return 'Training';
+  if (g.mission) return g.mission.name;
+  const mode = g.story.kind === 'raid' ? raidName(g.arena) : rulesets[g.options.mode][0];
+  const group = g.story.kind === 'survival' && g.story.cleared != null ? (g.story.coop ? ' · Co-op' : ' · Solo') : '';
+  return g.arena.name + ' · ' + mode + group;
+};
 
 const retiredMission = meta => meta?.name === 'A Borrowed Grid';
-// 0.6 adds a command. Older peers cannot receive it, but 0.5 recordings still play.
-const currentReplay = item => [5, 6, 7, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
+// Replays run with their original rules, including ten-wave Last Stand.
+const currentReplay = item => [5, 6, 7, 8, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
 function latestSave() {
   const slot = recall('resume', null);
   const meta = slot && recall('slot-' + slot + '-meta', null);
@@ -63,7 +65,7 @@ function saveSlot(slot, quiet = false) {
     seed: game.options.seed,
     at: Date.now(),
     when: new Date().toLocaleString(),
-    time: game.time,
+    ...(standScore() || { time: game.time }),
   };
   if (!remember('slot-' + slot, data) || !remember('slot-' + slot + '-meta', meta)) {
     if (!quiet) toast('Storage full or disabled. This save was not written.');
@@ -97,7 +99,15 @@ function storeDebrief() {
   }
   const t = game.teams[seat],
     win = wonBattle();
-  const meta = { name: titleFor(game), map: game.map, time: game.time, when: new Date().toLocaleString(), win };
+  const score = standScore();
+  const meta = {
+    name: titleFor(game),
+    map: game.map,
+    when: new Date().toLocaleString(),
+    win,
+    ...(score || { time: game.time }),
+  };
+  if (score) recordStand(score);
   profile.matches++;
   profile.victories += Number(win);
   profile.kills += t.kills;
@@ -122,7 +132,7 @@ function storeDebrief() {
       remember('mission', selectedMission);
     }
   }
-  if (win) awardHonors();
+  if (win || score) awardHonors();
   remember('profile', profile);
   if (!net.active && recall('slot-' + latestSave() + '-meta', null)?.seed === game.options.seed)
     remember('resume', null);
@@ -130,6 +140,7 @@ function storeDebrief() {
   if (!currentReplay(game)) return;
   const item = {
     ...meta,
+    time: game.time,
     seat,
     options: game.options,
     log: groupLog,
@@ -155,7 +166,7 @@ function replayEntries() {
           '<article class="slot">' +
           figure(v.map, 240, 145) +
           '<section><small>' +
-          (v.win ? 'Victory' : 'Defeat') +
+          recordLabel(v) +
           '</small><b>' +
           escapeText(v.name) +
           '</b><p>' +
