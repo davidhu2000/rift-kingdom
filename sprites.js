@@ -183,6 +183,8 @@ const assetFiles = {
   raid: 'assets/raid.png',
   atoll: 'assets/atoll.png',
   hollow: 'assets/hollow.png',
+  jianmen: 'assets/jianmen.png',
+  embervein: 'assets/embervein.png',
   valley: 'assets/valley.png',
   basin: 'assets/basin.png',
   junction: 'assets/junction.png',

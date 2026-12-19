@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.12.0';
+const gameVersion = '0.13.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -208,7 +208,7 @@ function campaignScreen() {
 }
 function mapTile(key, m, active) {
   return `<button data-choose="map" data-value="${key}" class="map-tile" aria-pressed="${active}">
-    ${figure(key, 365, 218)}<span>${m.name}</span><i>${glyph('check')}</i></button>`;
+    ${figure(key, 365, 243)}<span>${m.name}</span>${m.tunnel ? '<small>Tunnel</small>' : ''}<i>${glyph('check')}</i></button>`;
 }
 const skillNames = (index, count = 3) =>
   legends[index]

@@ -90,6 +90,8 @@ function landscape(image, game) {
     caldera: '#610f1421',
     atoll: '#e0851312',
     hollow: '#220e4633',
+    jianmen: '#12395620',
+    embervein: '#41182928',
   }[game.map];
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   let seed = 337;
@@ -535,9 +537,41 @@ class Battlefield {
     }
     ctx.drawImage(buffer, x - pad / k, y - pad / k, buffer.width / k, buffer.height / k);
   }
+  drawTunnel(ctx, t) {
+    if (!settings.motion) t = 0;
+    if (this.terrain === 'jianmen') {
+      // A traveling glint follows the gold veins down both carved blades.
+      for (const side of [-1, 1]) {
+        const y = 1010 + side * 440;
+        if (!this.onScreen({ x: 1536, y }, 390)) continue;
+        const q = (t * 0.25) % 1;
+        light(ctx, 1536, y, 295, '#09e7b9', 0.18 + 0.05 * Math.sin(t * 1.5));
+        light(ctx, 1536, y + side * (200 - 402 * q), 92, '#91fff6', 0.47 * Math.sin(Math.PI * q));
+        for (const x of [980, 2096]) light(ctx, x, y, 62, '#ffbd50', 0.48);
+      }
+      return;
+    }
+    for (const [x, y] of [
+      [1510, 312],
+      [1548, 1738],
+      [1000, 347],
+      [2038, 162],
+      [1057, 1870],
+      [2049, 1792],
+    ]) {
+      if (!this.onScreen({ x, y }, 235)) continue;
+      light(ctx, x, y, 195, '#ff5a18', 0.24 + 0.08 * Math.cos(x + t * 3));
+      if (!settings.weather) continue;
+      for (let i = 0; i < 8; i++) {
+        const p = (t * (0.4 + i * 0.022) + i * 0.39 + x * 0.003) % 1;
+        light(ctx, x + Math.sin(x + i * 63 + p * 4) * 38, y - 162 * p, 4 + (i % 4), '#ffb431', 0.95 * (1 - p));
+      }
+    }
+  }
   drawTerrain(ctx, t) {
     const g = this.game;
     this.ground(ctx);
+    if (g.arena.tunnel && settings.quality !== 'low') this.drawTunnel(ctx, t);
     if (g.map === 'caldera') {
       light(ctx, 1537, 966, 200 + Math.sin(t * 3) * 14, '#ff5218', 0.32);
       for (let i = 0; i < 28; i++) {
@@ -1634,6 +1668,8 @@ class Battlefield {
       caldera: 0.56,
       atoll: 0.08,
       hollow: 0.39,
+      jianmen: 0.29,
+      embervein: 0.23,
     };
     const night =
       mode === 'theater'
@@ -1742,7 +1778,7 @@ class Battlefield {
     if (!settings.weather || settings.quality === 'low') return;
     const cold = this.terrain === 'frost' || (this.dawn && settings.motion),
       rain = this.terrain === 'junction',
-      hot = this.terrain === 'caldera',
+      hot = this.terrain === 'caldera' || this.terrain === 'embervein',
       dust = this.terrain === 'basin';
     if (rain) {
       ctx.fillStyle = '#14263b17';
@@ -1937,6 +1973,8 @@ function dressTerrain(ctx, g) {
     frost: 'icepine',
     atoll: 'palm',
     hollow: 'rock',
+    jianmen: 'conduit',
+    embervein: 'rock',
   }[g.map];
   const clear = (x, y, r) =>
     !g.actors.some(u => near({ x, y }, u, r + u.radius)) && !g.ore.some(o => near({ x, y }, o, r + o.radius));
@@ -1991,7 +2029,7 @@ function dressTerrain(ctx, g) {
       [1412, 884, 236, 'conduit'],
     ],
   }[g.map];
-  for (const [x, y, w, annex] of settlements) {
+  for (const [x, y, w, annex] of settlements || []) {
     props.push([x * 2, y * 2, annex ? g.map : 'lift', w]);
     if (annex) props.push([x * 2 + (x < 768 ? 1 : -1) * w * 0.54, y * 2 + 12, annex, w * 0.49]);
   }
@@ -2000,7 +2038,7 @@ function dressTerrain(ctx, g) {
       const pier = x * 2 + side * (y < 512 ? 140 : 148);
       props.push([pier, y * 2 - (y < 512 ? 54 : 63), 'lamp', 35], [pier, y * 2 + 42, 'lamp', 35]);
     }
-  for (let i = 0; i < 1700; i++) {
+  for (let i = 0; !g.arena.tunnel && i < 1700; i++) {
     const x = rand() * WIDTH,
       y = rand() * HEIGHT;
     if (g.nav.terrain[indexAt(x, y)] !== 0) continue;
@@ -2051,7 +2089,7 @@ function dressTerrain(ctx, g) {
               [58, 4, 'tanks', 48],
               [-55, 24, 'boxes', 41],
               [62, -43, 'lamp', 31],
-              [-58, -41, forest ? 'terrace' : g.map, 66],
+              [-58, -41, forest ? 'terrace' : g.arena.tunnel ? 'conduit' : g.map, 66],
             ]
           : [
               [52, 23, 'conduit', 40],
@@ -2104,7 +2142,7 @@ function dressTerrain(ctx, g) {
       [1334, 256, 'bush', 56],
     ])
       if (clear(a * 2, b * 2, w * 0.27)) props.push([a * 2, b * 2, key, w]);
-  } else {
+  } else if (!g.arena.tunnel) {
     for (let i = 0; i < 130; i++) {
       const x = rand() * WIDTH,
         y = rand() * HEIGHT,

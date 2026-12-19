@@ -118,6 +118,7 @@ const skillKeys = ['Q', 'E', 'R'];
 
 // The aiming overlay, AI and simulation share the same lane, cone or circle.
 function aimStrike(g, hero, spec, p, radius) {
+  if (!g.nav.clearShot(hero, p)) return { error: 'Tunnel wall blocks the shot' };
   const { shape, kind } = spec;
   const round = shape === 'circle';
   const dx = p.x - hero.x,
@@ -128,6 +129,7 @@ function aimStrike(g, hero, spec, p, radius) {
     .nearby(round ? p : hero, round ? radius : len + radius)
     .filter(u => {
       if (!active(u) || !g.hostile(hero.team, u.team) || u.immune || !g.visible(u, hero.team)) return false;
+      if (!g.nav.clearShot(round ? p : hero, u)) return false;
       if (u.domain === 'air' && (kind === 'crescent' || kind === 'hammer')) return false;
       if (round) return true;
       const x = u.x - hero.x,

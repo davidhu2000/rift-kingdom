@@ -2,7 +2,7 @@
 
 The illustrations below were made for this game with OpenAI’s built-in image generator. The file names are stable so that older maps and the build tools keep working. The Dying Sun uses `dawn.png`. The remaining Act I illustrations are in `union.png` and Act II is in `directorate.png`. [The sprite loader](sprites.js) cuts the atlases into individual pieces. It recolors the blue panels of Shanhe Works and the red panels of the Meridian Combine when a player chooses a different color.
 
-The eight painted terrain maps still determine the coastline, roads and passable ground. [The renderer](view.js) layers each world’s landmarks, settlements, lanterns, machinery and vegetation over that terrain. The PNG sections below give the generation prompts where available.
+The ten painted terrain maps determine the coastline, roads and passable ground. [The renderer](view.js) layers each world’s landmarks, settlements, lanterns, machinery and vegetation over that terrain. The PNG sections below give the generation prompts where available.
 
 ## War Council
 
@@ -265,6 +265,13 @@ CRUCIAL LAYOUT: this is a large open and fairly flat volcanic plateau, the size 
 Use case: stylized-concept. An original game asset. Huge brightly sunlit isometric real-time strategy game terrain map, fixed orthographic camera looking down from a height at 45 degrees, no horizon, no sky. Widescreen 3:2 landscape (1536 x 1024), complete edge-to-edge detailed terrain. NO units, NO characters, NO buildings, NO writing, NO UI, NO resource crystals, NO bridges. A stunning tropical volcanic archipelago in glowing honey sunset light with beautiful luminous Caribbean teal reefs. Detailed hand-painted high-end game environment art with sharp rocky ledges, tiny scale windswept fronds of palms, low green jungle, white sand crescents, aquamarine foamy scalloped waves over coral, translucent deep Prussian blue sea and tiny whitecaps. Sea reflects a golden sunset in a path along the lower right of the water, rocks in warm sunlight, purple shadows.
 CRITICAL gameplay layout, geography read as horizontal STRIPES. Two enormous broad separate flat grassland coastlines facing each other, one along TOP and one along BOTTOM, divided only by a wide horizontal body of open sea going left-right across CENTER of image. Upper green grassy land mass cropped by LEFT, RIGHT AND TOP edges fills ENTIRE top 33 percent of image, the white sand coastline runs from left edge (y=34%) across to right edge at 34%, lower green land mass fills ENTIRE bottom 33% of image with white sand coast going left to right at y=66%. Broad gently undulating silvery beach lines. CENTRAL horizontal blue sea band fills y=34% to y=66%, with one, only ONE, modest oval low flat ISLAND of sand and grass at exact middle of image x50% y50% measuring 17% image width, 15% image height with water all around it. No other islands. Two or three tiny palm trees on this island.
 BOTH upper and lower grassy land masses are 90% flat sunlit meadows in pale lime grass and ochre soil with looping tire ruts, faded dirt trails, grass tufts, about to be used for placing full strategy game bases. Keep whole width of both masses flat, unoccupied areas blank between scattered small clumps of low bushes, natural worn tracks crossing each. Palm trees no taller than 2% of image height. Only around the far top and far bottom edges and corner tips have scenic clusters of lush palms and tumbled black basalt rock ridges, never in the center of the meadows. Flat orthographic map surface and even scale. No frame, vignette or text.
+
+## Single-tunnel battlefields
+
+Both paintings use a 1536 × 1024 overhead view. The floor outlines in [map.js](map.js) follow the edges of the painted stone. The game doubles those coordinates for movement, sight and combat. The renderer adds lighting and moving details in [view.js](view.js).
+
+- [Sword Gate](assets/jianmen.png) connects two jade-tiled chambers with a straight causeway. Two ceremonial blades point toward the central uplink. Lanterns and light moving along the blades mark the crossing.
+- [Ember Vein](assets/embervein.png) runs through a bronze foundry. A narrow track curves around the furnace between two staging chambers. Sparks rise from the vents along the rock walls.
 
 ## [assets/hollow.png](assets/hollow.png)
 

@@ -542,9 +542,11 @@ function waveTick(g) {
     const t = targets[(s.wave - 1) % targets.length],
       home = g.teams[1].home;
     const wave = s.wave;
-    // A destroyed crossing or an isolated custom start must not stall a run.
+    // Airlift over destroyed crossings. In tunnels the assault can breach the barricade.
     const air =
-      g.arena.islands || (s.kind === 'defense' && wave === 4) || ((endless || province) && !g.nav.path(home, t).length);
+      g.arena.islands ||
+      (s.kind === 'defense' && wave === 4) ||
+      (!g.arena.tunnel && (endless || province) && !g.nav.path(home, t).length);
     const roster = [];
     // Limit bodies per wave. After ten, armor and weapon damage keep climbing.
     const count = Math.floor(

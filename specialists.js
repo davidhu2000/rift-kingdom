@@ -285,7 +285,7 @@ function specialistImpact(g, s, v) {
         return false;
       const x = w.x - p.x,
         y = w.y - p.y;
-      return dx * x + dy * y > 0 && Math.abs(dx * y - dy * x) <= (w.radius + 8) * length;
+      return dx * x + dy * y > 0 && Math.abs(dx * y - dy * x) <= (w.radius + 8) * length && g.nav.clearShot(p, w);
     });
     line.sort((a, b) => dist2(a, p) - dist2(b, p));
     for (const w of line.slice(0, 2)) {
@@ -340,7 +340,8 @@ function interceptShot(g, s) {
       w.fireAt <= g.time &&
       w.disabled <= g.time &&
       g.hostile(s.team, w.team) &&
-      g.teams[w.team].online
+      g.teams[w.team].online &&
+      g.nav.clearShot(w, p)
   );
   if (!u) return false;
   u.fireAt = g.time + types.interdictor.delay;

@@ -66,7 +66,7 @@ function requestHelp(g, player, ally, pos) {
         !u.deployed &&
         !u.service &&
         (!u.order || u.order.mode === 'attackMove') &&
-        canReachFront(g, u, pos)
+        canAssault(g, u, pos)
     )
     .sort((a, b) => dist2(a, pos) - dist2(b, pos))
     .slice(0, 7);
@@ -83,6 +83,10 @@ function canReachFront(g, u, p) {
   if (u.domain === 'sea' && g.nav.nearest(p.x, p.y, 'sea', Math.floor(reach(u) / CELL)) < 0) return false;
   return !!g.nav.path(u, p, u.domain).length;
 }
+// A barricade in a tunnel is the first objective. Attack-move routes up
+// to it, while miners, transports and repair crews still need an open path.
+const canAssault = (g, u, p) => g.arena.tunnel || canReachFront(g, u, p);
+
 function scoutReport(g, t) {
   const { ai, id } = t;
   if (t.difficulty === 'story' || (g.mission && t.difficulty === 'standard' && g.time < 110)) return;
@@ -722,7 +726,7 @@ function reinforceAlly(g, t, army) {
   if (!base) return;
   t.ai.assist = g.time + 16;
   const relief = army
-    .filter(u => !u.target && !u.order && !u.deployed && canReachFront(g, u, base))
+    .filter(u => !u.target && !u.order && !u.deployed && canAssault(g, u, base))
     .sort((a, b) => dist2(a, base) - dist2(b, base))
     .slice(0, 5);
   if (!relief.length) return;
@@ -851,7 +855,7 @@ function think(g, t) {
   if (g.arena.islands && g.time > 32) navalOrders(g, t, units, target);
   if (g.story.kind === 'survival' || g.time < ai.attack) return;
   const island = g.arena.islands && !g.nav.path(t.home, target).length;
-  const available = army.filter(u => !u.order && !u.target && canReachFront(g, u, target));
+  const available = army.filter(u => !u.order && !u.target && canAssault(g, u, target));
   const desperate = g.time > 280 && t.credits < 500 && !t.ready.refinery;
   const reserve =
     island || t.style === 'rush' || ai.breach > g.time || target === ai.search || desperate
