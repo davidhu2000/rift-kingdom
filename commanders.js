@@ -1,13 +1,29 @@
 'use strict';
 
 const doctrines = {
-  balanced: ['Adaptive', 'Scans ahead and adjusts production to the armor, aircraft and defenses it finds.'],
+  balanced: [
+    'Adaptive',
+    'Opens with a rush, expansion, air raid or infiltration in Skirmish. Scouts and changes production to counter you.',
+  ],
   rush: ['Vanguard', 'Launches fast, frequent attacks and sends a second group after exposed refineries.'],
   fortify: ['Stronghold', 'Garrisons the front, then advances in formation with heavy walkers and siege crawlers.'],
   air: ['Sky wing', 'Expands flight production and sends escorts with bombers to attack exposed facilities.'],
   spy: ['Blackout', 'Uses infiltrators to shut down the grid and advances during the blackout.'],
 };
 const tacticalAI = (g, t) => !g.mission && t.difficulty !== 'story';
+const airDoctrine = (g, t) => t.style === 'air' || (!t.ai.opening && factionPlay(g) && t.path === 'air');
+
+// Vary the first investment without drawing from the simulation's random stream.
+// The lobby choice stays public. Only this army knows which opening it picked.
+const openingIndex = seed => Math.imul(seed, 0x9e3779b1) >>> 30;
+function chooseOpening(g, t) {
+  const index = openingIndex(g.options.seed ?? g.seed) + t.id;
+  const opening = ['rush', 'expand', 'air', 'spy'][index % 4];
+  t.ai.opening = opening;
+  if (opening !== 'expand') t.style = opening;
+  const timing = { rush: 0.6, expand: 1.15, air: 0.8, spy: 0.95 };
+  t.ai.attack = modes[t.difficulty].first * timing[opening] + t.id * 2;
+}
 
 // Starting zones are public. New bases, docks and production sites must be
 // spotted, and disappear from the contact list after the next clear sweep.
@@ -92,12 +108,22 @@ function scoutReport(g, t) {
   if (t.difficulty === 'story' || (g.mission && t.difficulty === 'standard' && g.time < 110)) return;
   let air = 0,
     armor = 0,
+    tanks = 0,
+    infantry = 0,
+    flak = 0,
+    walkers = 0,
     towers = 0,
     ships = 0;
   for (const u of g.actors) {
     if (!active(u) || !g.hostile(id, u.team) || !g.visible(u, id)) continue;
     if (fixedWing(u) || u.type === 'silencer' || u.type === 'magpie') air++;
     if (u.domain === 'sea') ships++;
+    if (g.skirmish) {
+      if (u.type === 'flak' || u.type === 'antiair') flak++;
+      if (types[u.type].infantry && types[u.type].damage) infantry++;
+      if (u.type === 'strider') walkers++;
+      if (['vanguard', 'breaker', 'chimera'].includes(u.type)) tanks++;
+    }
     if (['vanguard', 'strider', 'titan', 'chimera', 'ram', 'barrage', 'breaker', 'kiln'].includes(u.type)) armor++;
     if (u.type === 'tower' || u.type === 'bunker' || u.type === 'antiair' || specialistDefenses.includes(u.type))
       towers++;
@@ -110,9 +136,29 @@ function scoutReport(g, t) {
   if (armor >= 4) ai.armorUntil = g.time + 52;
   if (towers >= 3) ai.fortsUntil = g.time + 71;
   if (ships >= 2 && tacticalAI(g, t)) ai.fleetUntil = g.time + 55;
+  if (!g.skirmish) return;
+  const counter =
+    air >= 2
+      ? 'flak'
+      : tanks >= 3
+        ? 'strider'
+        : walkers >= 3
+          ? 'ranger'
+          : infantry >= 6
+            ? 'grenadier'
+            : towers >= 3 || flak >= 2
+              ? 'siege'
+              : null;
+  if (counter) {
+    ai.counter = counter;
+    ai.respondUntil = g.time + 38;
+    // A costly air opening loses its edge once the enemy fields air defense.
+    if (ai.opening && flak >= 2 && t.style === 'air') t.style = 'balanced';
+  }
 }
 function covertOrders(g, t, units, target) {
   const { id, ai } = t;
+  if (g.skirmish && !ai.wave && t.style !== 'spy') return;
   if ((t.style !== 'spy' && (t.side !== 2 || g.mission)) || !t.ready.relay || cooperative(g.story.kind)) return;
   if (ai.infiltrating && !g.get(ai.infiltrating)) {
     // Own infiltration grants a temporary sweep over the other base.
@@ -194,6 +240,53 @@ function gridPost(g, t, target) {
   const type = g.options.mode === 'control' ? 'uplink' : 'pump';
   return closest(t.home, g.actors, u => u.type === type && g.visible(u, t.id)) || target;
 }
+// Use the same construction range, scouting and engineer placement rules as a player.
+function expandMine(g, t, units) {
+  const { ai, id } = t;
+  const mines = units.filter(u => u.type === 'refinery');
+  if (!t.ready.refinery || mines.length > 1 || (ai.opening !== 'expand' && g.time < 52)) return false;
+  const contacts = Object.values(g.vision[id].contacts);
+  const ore = closest(
+    t.home,
+    g.ore,
+    o =>
+      o.rich &&
+      o.stock > 1000 &&
+      !g.actors.some(u => u.type === 'refinery' && g.allied(id, u.team) && near(o, u, 260)) &&
+      !contacts.some(b => near(b, o, 350) && (types[b.type].defense || isHeadquarters(b) || b.type === 'refinery')) &&
+      !g.actors.some(u => g.hostile(id, u.team) && isFighter(u) && near(o, u, 280) && g.visible(u, id)) &&
+      g.nav.path(t.home, o).length
+  );
+  if (!ore) return false;
+  const hub = closest(ore, units, u => g.buildReach(u, 'refinery'));
+  if (!hub) return false;
+  const bearing = simAngle(hub.y - ore.y, hub.x - ore.x);
+  for (let i = 0; i < 24; i++) {
+    const a = bearing + (i * Math.PI) / 6,
+      r = i < 12 ? 125 : 196;
+    const p = { x: ore.x + r * simCos(a), y: ore.y + r * simSin(a) };
+    if (!g.nav.clear(p, ore, 'terrain') || g.placement(id, 'refinery', p)) continue;
+    if (t.credits < types.refinery.cost) ai.saving = types.refinery.cost;
+    else if (g.build(id, 'refinery', p)) return false;
+    else ai.expanded = true;
+    return true;
+  }
+  const scout = closest(
+    ore,
+    units,
+    u => u.type === 'engineer' && active(u) && (!u.order || u.order.mode === 'move') && canReachFront(g, u, ore)
+  );
+  if (!scout || near(scout, ore, 100)) return false;
+  if (!scout.order || !near(scout.order, ore, 50)) {
+    giveOrder(g, [scout], 'move', ore);
+    const guards = units
+      .filter(u => isFighter(u) && active(u) && !u.order && !u.target && u.type !== 'hero' && canReachFront(g, u, ore))
+      .slice(0, 2);
+    if (guards.length) giveOrder(g, guards, 'attackMove', ore);
+  }
+  ai.saving = types.refinery.cost;
+  return true;
+}
 // Computer players use the same economy, visibility, build ranges and orders
 // as people. Their starting intelligence includes the other landing zones.
 function computerBuild(g, t, type, focus) {
@@ -256,6 +349,10 @@ function planBase(g, t, target, units) {
   const mode = modes[t.difficulty];
   if (g.time < ai.plan) return;
   ai.plan = g.time + mode.plan;
+  if (g.skirmish) {
+    ai.saving = 0;
+    if (g.time < 90) ai.plan = g.time + Math.min(6, mode.plan);
+  }
   const power = powerBuilding(t.side);
   const modern = factionPlay(g);
   const motor = modern && t.side === 2 ? 'market' : 'factory';
@@ -263,7 +360,7 @@ function planBase(g, t, target, units) {
   if (t.side === 2 && !modern) program.splice(3, 0, 'market');
   if (!t.side && !g.mission) program.splice(modern ? 3 : 4, 0, 'loom', 'lantern');
   program.push('relay', 'tower');
-  if (t.style === 'air' || (modern && t.path === 'air')) program.push('hangar', power, 'lab', 'hangar');
+  if (airDoctrine(g, t)) program.push('hangar', power, 'lab', 'hangar');
   if (t.style === 'fortify') program.push('tower', 'antiair', power, 'tower');
   if (t.style === 'fortify' && tacticalAI(g, t)) program.push('bunker');
   if (naval) program.push('dock', 'hangar', 'antiair');
@@ -280,12 +377,9 @@ function planBase(g, t, target, units) {
     if (!units.some(u => u.type === power && !active(u))) computerBuild(g, t, power, t.home);
     return;
   }
-  if (
-    tacticalAI(g, t) &&
-    !count('refinery') &&
-    computerBuild(g, t, 'refinery', closest(t.home, g.ore, o => o.stock > 0) || t.home)
-  )
-    return;
+  if ((g.skirmish || tacticalAI(g, t)) && !count('refinery')) {
+    if (computerBuild(g, t, 'refinery', closest(t.home, g.ore, o => o.stock > 0) || t.home) || g.skirmish) return;
+  }
   if (
     ai.airUntil > g.time &&
     count('antiair') < (t.difficulty === 'standard' ? 2 : 3) &&
@@ -293,7 +387,24 @@ function planBase(g, t, target, units) {
   )
     return;
   if (ai.armorUntil > g.time && count('tower') < 2 && computerBuild(g, t, 'tower', target)) return;
-  if (tacticalAI(g, t) && count('ox') && count('refinery') === 1 && computerBuild(g, t, 'refinery', target)) return;
+  // Let the first sortie launch before another building takes its budget.
+  if (g.skirmish && !ai.wave && t.ready.plant && g.time < mode.first + 20) {
+    const priority =
+      t.style === 'spy' ? ['barracks', 'relay'] : t.style === 'air' && !t.ready.hangar ? ['relay', 'hangar'] : [];
+    const next = priority.find(type => !t.ready[type]);
+    if (next && (count(next) || t.credits < types[next].cost || computerBuild(g, t, next, target))) return;
+    if (t.style === 'air' && count('fighter') < 2 && t.credits < types.fighter.cost * 2) return;
+    if (t.style === 'spy' && !ai.spyAt && t.credits < 900) return;
+  }
+  if (g.skirmish && expandMine(g, t, units)) return;
+  if (
+    !g.skirmish &&
+    tacticalAI(g, t) &&
+    count('ox') &&
+    count('refinery') === 1 &&
+    computerBuild(g, t, 'refinery', target)
+  )
+    return;
   const requests = {};
   for (const type of program) {
     requests[type] = (requests[type] || 0) + 1;
@@ -302,7 +413,10 @@ function planBase(g, t, target, units) {
     if (type === 'nexus' && (!g.options.superpowers || g.mission || t.difficulty === 'story')) continue;
     if (type === 'dock' && g.story.kind === 'landing') continue;
     if (type === 'refinery' && count(type) && t.credits < 1500) continue;
-    if (t.credits < types[type].cost) break;
+    if (t.credits < types[type].cost) {
+      if (g.skirmish && t.ready.refinery && !g.requirement(id, type, true)) ai.saving = types[type].cost;
+      break;
+    }
     if (computerBuild(g, t, type, target)) return;
   }
   if (t.cap - t.count < 7 && t.cap < MAX_CAP) computerBuild(g, t, 'barracks', target);
@@ -338,9 +452,25 @@ function aiProduce(g, t, units, target) {
   const count = type =>
     units.filter(u => u.type === type).length +
     units.reduce((n, u) => n + (u.queue?.filter(j => j.type === type).length || 0), 0);
+  if (g.skirmish) {
+    if (!t.ready.refinery) return;
+    if (count('harvester') < t.ready.refinery && t.ready.factory && !g.train(id, 'harvester')) return;
+    const response = ai.respondUntil > g.time && ai.counter;
+    if (response && count(response) < (response === 'ranger' ? 7 : 3) && !g.train(id, response)) return;
+    if (!ai.wave && !response) {
+      if (t.style === 'air' && count('fighter') < 2) {
+        if (t.ready.hangar) g.train(id, 'fighter');
+        return;
+      }
+      if (t.style === 'spy' && !ai.spyAt) return;
+      if (t.style === 'rush' && !g.train(id, t.side === 2 ? 'corsair' : 'skimmer')) return;
+    }
+    if (t.credits < (ai.saving || 0) + 150) return;
+  }
   // Do not spend the last working capital on infantry while rebuilding income.
   if (tacticalAI(g, t) && !count('refinery') && t.credits < types.refinery.cost + 400) return;
-  if (count('harvester') < Math.max(1, Math.min(4, (t.ready.refinery || 0) + 1))) g.train(id, 'harvester');
+  if (!g.skirmish && count('harvester') < Math.max(1, Math.min(4, (t.ready.refinery || 0) + 1)))
+    g.train(id, 'harvester');
   const technicians = g.options.mode === 'control' && g.arena.islands ? 2 : 1;
   if (
     count('engineer') < technicians &&
@@ -352,7 +482,7 @@ function aiProduce(g, t, units, target) {
   if (!g.mission && !t.side && ready.loom) {
     runLoom(g, t, units, target, count);
     // Leave enough for the Ox's expansion and first guardian once a defense is in place.
-    const expanding = tacticalAI(g, t) && count('ox') && count('refinery') === 1;
+    const expanding = !g.skirmish && tacticalAI(g, t) && count('ox') && count('refinery') === 1;
     const guarding = t.tech.resonance && !count('qilin');
     if (t.count >= 12 && t.credits < 1300 && (expanding || guarding)) return;
   }
@@ -408,16 +538,15 @@ function aiProduce(g, t, units, target) {
     'wisp',
     'vanguard',
   ];
-  const roster =
-    t.style === 'air' || (factionPlay(g) && t.path === 'air')
-      ? ['fighter', 'ranger', 'fighter', 'bomber', 'wisp', 'fighter', 'vanguard', 'bomber']
-      : island
-        ? fleet
-        : t.style === 'rush'
-          ? ['skimmer', 'vanguard', 'ranger', 'vanguard', 'strider', 'fighter', 'wisp']
-          : t.style === 'fortify'
-            ? ['strider', 'siege', 'vanguard', 'wisp', 'ranger', 'fighter', 'siege']
-            : ground;
+  const roster = airDoctrine(g, t)
+    ? ['fighter', 'ranger', 'fighter', 'bomber', 'wisp', 'fighter', 'vanguard', 'bomber']
+    : island
+      ? fleet
+      : t.style === 'rush'
+        ? ['skimmer', 'vanguard', 'ranger', 'vanguard', 'strider', 'fighter', 'wisp']
+        : t.style === 'fortify'
+          ? ['strider', 'siege', 'vanguard', 'wisp', 'ranger', 'fighter', 'siege']
+          : ground;
   const specialists = g.options.rulesVersion >= 10 && !g.mission;
   if (factionPlay(g) && !island) {
     if (!t.side) roster.splice(1, 0, 'skimmer', 'strider');
@@ -763,7 +892,7 @@ function fieldOrdersAI(g, t, units) {
 function advanceSquad(g, t, squad, objective) {
   const { id, style, ai } = t;
   const contacts = Object.values(g.vision[id].contacts);
-  const air = style === 'air' || (factionPlay(g) && t.path === 'air'),
+  const air = airDoctrine(g, t),
     rush = style === 'rush' || (factionPlay(g) && t.path === 'guerrilla');
   if (air || rush || (squad.length >= 9 && ai.wave % 2)) {
     const priority = air ? ['nexus', 'hangar', 'factory', 'refinery'] : ['refinery', 'plant', 'sunwell'];
@@ -781,7 +910,10 @@ function advanceSquad(g, t, squad, objective) {
         .filter(u => (air ? fixedWing(u) : u.type !== 'hero' && types[u.type].speed >= 60 && types[u.type].damage))
         .slice(0, Math.ceil(squad.length * 0.45));
       if (wing.length >= 2) {
-        giveOrder(g, wing, 'attackMove', secondary);
+        const quarry = g.get(secondary.id);
+        if (g.skirmish && g.visible(quarry, id) && g.hostile(id, quarry.team))
+          giveOrder(g, wing, 'attack', quarry, quarry);
+        else giveOrder(g, wing, 'attackMove', secondary);
         squad = squad.filter(u => !wing.includes(u));
       }
     }
@@ -803,6 +935,7 @@ function think(g, t) {
   if (t.raiders || t.out) return;
   const units = g.list(id),
     settings = modes[t.difficulty];
+  if (g.skirmish && t.style === 'balanced' && !ai.opening) chooseOpening(g, t);
   // A disconnected captain can leave the only headquarters packed. Finish
   // its move and find a larger clearing if it stopped against a building.
   if (t.side === 2) {
@@ -853,9 +986,26 @@ function think(g, t) {
         giveOrder(g, [a], 'attackMove', threat);
   } else if (!g.mission && g.options.format === 'teams') reinforceAlly(g, t, army);
   if (g.arena.islands && g.time > 32) navalOrders(g, t, units, target);
-  if (g.story.kind === 'survival' || g.time < ai.attack) return;
-  const island = g.arena.islands && !g.nav.path(t.home, target).length;
-  const available = army.filter(u => !u.order && !u.target && canAssault(g, u, target));
+  if (g.story.kind === 'survival') return;
+  if (g.skirmish && !ai.wave && t.style === 'air' && !army.some(fixedWing) && g.time < settings.first + 20) return;
+  // After the opening, an exposed expansion is a reason to attack early.
+  // A remembered site can draw a probe but never grants sight of its owner.
+  let raid;
+  if (g.skirmish && tactical && ai.wave && !threat && g.time >= ai.attack - settings.period * 0.35) {
+    const contacts = Object.values(g.vision[id].contacts);
+    raid = closest(
+      t.home,
+      contacts,
+      b =>
+        b.type === 'refinery' &&
+        !g.teams[b.team].out &&
+        !contacts.some(w => (types[w.type].defense || isHeadquarters(w)) && near(b, w, 330))
+    );
+  }
+  if (!raid && g.time < ai.attack) return;
+  let objective = raid || target;
+  const island = g.arena.islands && !g.nav.path(t.home, objective).length;
+  const available = army.filter(u => !u.order && !u.target && canAssault(g, u, objective));
   const desperate = g.time > 280 && t.credits < 500 && !t.ready.refinery;
   const reserve =
     island || t.style === 'rush' || ai.breach > g.time || target === ai.search || desperate
@@ -867,13 +1017,17 @@ function think(g, t) {
   }
   const size = Math.min(available.length - reserve, settings.size + Math.floor(ai.wave * 1.6));
   const squad = available
-    .sort((a, b) => Number(b.type === 'hero') - Number(a.type === 'hero') || dist2(a, target) - dist2(b, target))
+    .sort(
+      (a, b) =>
+        (g.skirmish && t.style === 'air' && Number(fixedWing(b)) - Number(fixedWing(a))) ||
+        Number(b.type === 'hero') - Number(a.type === 'hero') ||
+        dist2(a, objective) - dist2(b, objective)
+    )
     .slice(0, size);
-  let objective = target;
   if (g.options.mode === 'control' && ai.wave % 2 === 0) {
     objective = closest(t.home, Object.values(g.vision[id].contacts), u => u.type === 'uplink') || target;
   } else if (g.story.kind === 'capture' && g.get(g.story.targets[0])?.team === 0) objective = g.get(g.story.targets[0]);
-  else if (ai.wave % 3 === 1 && !island) {
+  else if (!raid && ai.wave % 3 === 1 && !island) {
     objective =
       closest(target, g.actors, u => u.type === 'refinery' && g.hostile(id, u.team) && g.visible(u, id)) || target;
   }
