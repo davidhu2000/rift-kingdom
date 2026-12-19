@@ -35,7 +35,9 @@
 #actions button.caravan:after{content:attr(data-label);font:700 11px/1 Condensed;text-transform:uppercase}
 #actions button.caravan span{top:2px;bottom:auto}
 #tabbar button[data-tab=market]{color:var(--gold)}
-#tray #catalog[data-category=market]{grid-template-columns:minmax(0,1fr)}
+#tray #catalog:is([data-category=market],[data-category=specialists]){grid-template-columns:minmax(0,1fr)}
+#tray #catalog[data-category=specialists]{grid-template-rows:repeat(4,minmax(70px,1fr))}
+#tray #catalog[data-category=specialists] .card{height:100%;max-height:120px;border-left-color:var(--team)}
 #catalog .card:has(.contract){
   height:clamp(74px,10.8vh,112px);flex-direction:row;align-items:center;gap:8px;padding:6px 10px;
   background:radial-gradient(ellipse at 16% 35%,#3c4b56,#223443 50%,#142330 95%);border-left:2px solid var(--gold);

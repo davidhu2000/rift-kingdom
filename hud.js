@@ -199,13 +199,15 @@ function onGameEvent(e) {
   }
   view.effect(e);
 }
-function tab(key, open = true) {
+function tab(key, open = true, workshop = false) {
   const side = game.teams[seat].side;
   if (!categories[key] || (key === 'works' && side) || (key === 'market' && side !== 2)) return;
   ui.tab = key;
   if (open && compact()) aside.classList.add('open');
   else if (!open) aside.classList.remove('open');
-  const [title, , cards] = categories[key];
+  const [title, , cards] = workshop
+    ? [types[specialistWorks[side]].name, null, [...specialistLines[side], specialistDefenses[side]]]
+    : categories[key];
   const bar = $('tabbar');
   if (!bar.children.length) {
     bar.innerHTML = catalogTabs
@@ -248,11 +250,12 @@ function tab(key, open = true) {
   $('category-title').firstElementChild.textContent = title;
   $('category-title').querySelector('small').textContent = key === 'works' ? 'Research + build' : factions[side].short;
   const list = $('catalog');
-  list.dataset.category = key;
+  list.dataset.category = workshop ? 'specialists' : key;
   list.innerHTML = cards
     .filter(
       k =>
         inRoster(k, side, game.teams[seat].commander) &&
+        (!types[k].specialist || game.options.rulesVersion >= 10) &&
         !((k === 'dock' && !maps[game.map].naval) || (k === 'nexus' && !game.options.superpowers))
     )
     .map(k => {
@@ -274,7 +277,9 @@ function tab(key, open = true) {
         icon('cash') +
         currency(d.cost) +
         (d.scrap ? ' + ' + scrapCost(game.teams[seat], d) + ' scrap' : '') +
-        (key === 'market' ? '</span><span class="contract">' + d.role : '') +
+        (key === 'market' || workshop
+          ? '</span><span class="contract">' + (workshop ? d.role.split(' · ').pop() : d.role)
+          : '') +
         '</span></div><em></em></button>'
       );
     })

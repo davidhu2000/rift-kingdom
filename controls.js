@@ -51,7 +51,8 @@ function select(objects, append = false, toggle = false) {
         loom: 'works',
         market: 'market',
       }[units[0].type];
-      if (category && !compact()) tab(category, false);
+      if (units[0].type === specialistWorks[units[0].side]) tab('motor', true, true);
+      else if (category && !compact()) tab(category, false);
     }
   }
   drawSelection(true);

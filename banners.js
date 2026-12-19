@@ -23,7 +23,7 @@ function recoverWrecks(g) {
         active(u) &&
         u.disabled <= g.time &&
         (near(w, u, 155) || (u.legend === 6 && u.specialReady <= g.time)) &&
-        (u.type === 'hero' || u.type === 'caravan' || (canSalvage(u) && u.domain !== 'air'))
+        (u.type === 'hero' || u.type === 'caravan' || u.type === 'magpie' || (canSalvage(u) && u.domain !== 'air'))
     );
     if (!crew) return true;
     if (crew.legend === 6 && crew.specialReady <= g.time) {

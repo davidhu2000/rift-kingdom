@@ -4,7 +4,7 @@
 // vehicle turns. Both use the same orthographic projection as the air wing.
 const roverMeshes = new Map(),
   onRoad = new WeakMap();
-const treadSizes = { vanguard: [24, 72], siege: [26, 82], caravan: [25, 82], chimera: [24, 74] };
+const treadSizes = { vanguard: [24, 72], siege: [26, 82], caravan: [25, 82], chimera: [24, 74], ...specialistTracks };
 function roverModel(type, side, part) {
   const key = type + part + side;
   if (roverMeshes.has(key)) return roverMeshes.get(key);
@@ -103,7 +103,8 @@ function roverModel(type, side, part) {
     flare.push([x + 29 * size, y, z]);
   }
   const privateer = privateerTypes.includes(type);
-  if (privateer) {
+  if (specialistVehicles.includes(type)) specialistHull(type, side, part, mesh, wheel, disc, flare, lamps);
+  else if (privateer) {
     privateerHull(type, part, mesh, wheel, disc, flare, lamps);
   } else if (part === 'upper') {
     disc(0, 0, 23, 16, 3.6, dark, metal);
@@ -565,7 +566,7 @@ function roverModel(type, side, part) {
       }
     }
   }
-  if (side === 2 && !privateer) {
+  if (side === 2 && !privateer && !specialistVehicles.includes(type)) {
     if (part === 'upper') warPennant(mesh, -12, 0, 42);
     else if (type !== 'vanguard' && type !== 'siege') warPennant(mesh, -19, 7, truck ? 32 : 16);
   }
@@ -575,6 +576,7 @@ function roverModel(type, side, part) {
 }
 
 const roverTypes = new Set([
+  ...specialistVehicles,
   ...privateerTypes,
   'vanguard',
   'siege',
@@ -587,7 +589,12 @@ const roverTypes = new Set([
   'ox',
   'qilin',
 ]);
-const rotatingCab = u => u.type === 'vanguard' || u.type === 'siege' || u.type === 'chimera' || u.type === 'barrage';
+const rotatingCab = u =>
+  specialistTurrets.includes(u.type) ||
+  u.type === 'vanguard' ||
+  u.type === 'siege' ||
+  u.type === 'chimera' ||
+  u.type === 'barrage';
 const modeledRover = u => settings.quality === 'high' && roverTypes.has(u.type);
 function followHeading(a, b, limit) {
   const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
