@@ -828,7 +828,10 @@ class Navigation {
     }
     return -1;
   }
-  clear(a, b, domain) {
+  clearShot(a, b) {
+    return !this.tunnel || this.clear(a, b, 'air');
+  }
+  clear(a, b, domain, includeFace = false) {
     let i = indexAt(a.x, a.y);
     const end = indexAt(b.x, b.y),
       dx = b.x - a.x,
@@ -848,7 +851,7 @@ class Navigation {
         i += sy;
         y += ty;
       }
-      if (this.blocked[i] & mask) return false;
+      if (this.blocked[i] & mask) return includeFace && i === end;
     }
     return true;
   }

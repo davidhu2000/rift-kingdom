@@ -618,7 +618,7 @@ function canShoot(u) {
 }
 function validTarget(g, u, v, direct = false) {
   if (!v || v === u || v.inside || v.hp <= 0 || v.immune || v.broken || !canShoot(u)) return false;
-  if (!direct && g.nav.tunnel && !g.nav.clear(u, v, 'air')) return false;
+  if (!direct && !g.nav.clearShot(u, v)) return false;
   const d = types[u.type];
   if (u.type === 'medic' && !types[v.type].infantry) return false;
   if (d.heal) return !d.areaRepair && g.allied(u.team, v.team) && !v.building && v.hp < v.max;
@@ -957,7 +957,7 @@ function operate(g, u, dt) {
   if (escort && !near(u, escort, 215)) v = null;
   if (v) {
     const reachDist = range + v.radius;
-    const behindRock = direct && g.nav.tunnel && !g.nav.clear(u, v, 'air');
+    const behindRock = direct && !g.nav.clearShot(u, v);
     if (!behindRock && near(u, v, reachDist)) {
       fire(g, u, v);
       if (chase && fixedWing(u)) circleTarget(g, u, v, dt);

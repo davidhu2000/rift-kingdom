@@ -113,19 +113,28 @@ function newTeam(id, side, alliance, human, home, opts) {
     ai: { attack: attack + id * 2, plan: 6 + id, train: 7, capture: 18, wave: 0, roster: 0, orders: 0, think: 0 },
   };
 }
-function reveal(field, x, y, radius) {
+function reveal(field, x, y, radius, tunnel) {
   const r = radius / FOG,
     cx = x / FOG - 0.5,
     cy = y / FOG - 0.5;
   const top = Math.max(0, Math.ceil(cy - r)),
     bottom = Math.min(FOW_H - 1, Math.floor(cy + r));
+  const eye = tunnel && { x, y };
   for (let j = top; j <= bottom; j++) {
-    const half = Math.sqrt(Math.max(0, r * r - (j - cy) ** 2));
-    field.fill(
-      1,
-      j * FOW_W + Math.max(0, Math.ceil(cx - half)),
-      j * FOW_W + Math.min(FOW_W, Math.floor(cx + half) + 1)
-    );
+    const half = Math.sqrt(Math.max(0, r * r - (j - cy) ** 2)),
+      start = Math.max(0, Math.ceil(cx - half)),
+      end = Math.min(FOW_W, Math.floor(cx + half) + 1),
+      row = j * FOW_W;
+    if (!tunnel) {
+      field.fill(1, row + start, row + end);
+      continue;
+    }
+    // Reveal the rock face itself. A fog cell can span both rock and floor.
+    for (let i = start; i < end; i++) {
+      if (field[row + i]) continue;
+      const p = { x: (i + 0.5) * FOG, y: (j + 0.5) * FOG };
+      if (tunnel.clear(eye, p, 'air', true)) field[row + i] = 1;
+    }
   }
 }
 class Match {
@@ -235,6 +244,7 @@ class Match {
   }
   updateVision() {
     const { teams, vision } = this;
+    const tunnel = this.nav.tunnel && this.nav;
     for (const t of teams) {
       const v = vision[t.id];
       // Preserve allied vision while a teammate is still competing.
@@ -253,9 +263,10 @@ class Match {
         const enabled = u.disabled <= this.time && (u.type !== 'relay' || teams[u.team].online);
         const kit = fieldKit(u);
         const radius = enabled ? kit?.sight || d.sight || (u.building ? 290 : Math.max(248, (d.range || 0) + 60)) : 125;
-        reveal(v.lit, u.x, u.y, radius * (teams[u.team].tech.optics ? 1.25 : 1));
-        if (enabled && d.detect) reveal(v.detected, u.x, u.y, d.detect * (teams[u.team].commander === 2 ? 1.35 : 1));
-        if (enabled && kit && u.legend === 5) reveal(v.detected, u.x, u.y, kit.radius);
+        if (this.options.fog) reveal(v.lit, u.x, u.y, radius * (teams[u.team].tech.optics ? 1.25 : 1), tunnel);
+        if (enabled && d.detect)
+          reveal(v.detected, u.x, u.y, d.detect * (teams[u.team].commander === 2 ? 1.35 : 1), tunnel);
+        if (enabled && kit && u.legend === 5) reveal(v.detected, u.x, u.y, kit.radius, tunnel);
       }
       for (const s of this.scans)
         if (this.allied(t.id, s.team)) {

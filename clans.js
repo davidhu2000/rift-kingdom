@@ -114,7 +114,7 @@ const clans = (() => {
   }
 
   function crew(g, t, v) {
-    return closest(v, g.nearby(v, boardRange(t)), u => canBoardFrom(g, t, u));
+    return closest(v, g.nearby(v, boardRange(t)), u => canBoardFrom(g, t, u) && g.nav.clearShot(u, v));
   }
   function boardError(g, t, v) {
     if (!active(v) || !g.hostile(t.id, v.team) || !g.visible(v, t.id)) return 'Target a visible enemy vehicle';

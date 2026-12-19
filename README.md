@@ -15,11 +15,18 @@ Shen Zhao built orbital colonies for the Meridian Combine until it cut power to 
 - **Training** walks you through eight steps, from moving a scout to funding and commanding a small army.
 - **The Nine Provinces** puts Jiang Heng in command of a construction ship. Answer distress calls, rebuild worlds and negotiate with three rival powers on a persistent star chart.
 - **Story campaign** follows Shen Zhao through eight operations in *The Jade Mandate*. Start with **Act I → The Dying Sun**. Choose which of Yunxi’s three districts to heat first. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
-- **Skirmish** lets you choose one of eight battlefields, starting forces, credits and rules. Try *Yunxi* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
+- **Skirmish** lets you choose one of ten battlefields, starting forces, credits and rules. Try *Yunxi* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
 - **Multiplayer** supports two to four people. Host a 1v1, 2v2, free-for-all or two-player cooperative operation. Computer players fill open army slots.
 - **War room** holds local saves, the last four replays, your service record, twelve commendations and campaign bests.
 
 ![Shen Zhao briefs the crew before the first operation of The River Oath](docs/river-oath.jpg)
+
+### Single-tunnel skirmishes
+
+In **Skirmish**, look for the two maps marked **Tunnel**. All armies share one passage, including aircraft. Flying units can pass over a barricade inside the tunnel. Use **Shift + A** and click beyond it to send ground troops through on attack move.
+
+- **Sword Gate** has one straight corridor. Take the fuel pump at your entrance, then escort an engineer to the central uplink. Long-range units can cover the approach from either end.
+- **Ember Vein** bends twice around a furnace. Rock blocks sight and direct fire. Scout the next turn before moving siege units up, and fall back to a captured depot for repairs.
 
 ### The Nine Provinces
 
@@ -234,7 +241,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.12 supports saves and replays from 0.5 through 0.11. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new battle to use the War Council. All multiplayer participants need the same version.
+Version 0.13 supports saves and replays from 0.5 through 0.12. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new battle to use the War Council. All multiplayer participants need the same version.
 
 Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
