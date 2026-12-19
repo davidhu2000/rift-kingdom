@@ -583,6 +583,7 @@ function drawAssets(root = document) {
   for (const c of root.querySelectorAll('canvas[data-picture]')) {
     const [name, index = 0] = c.dataset.picture.split(' ');
     if (name === 'cast') castPortrait(c, +index);
+    else if (name === 'commander') commanderPortrait(c, +index);
     else if (name === 'medals') frameImage(c, name, +index, 4, 3);
     else if (name === 'mission' && +index === 0) frameImage(c, 'dawn');
     else if (name === 'mission') frameImage(c, +index < 4 ? 'union' : 'directorate', +index % 4, 2, 2);

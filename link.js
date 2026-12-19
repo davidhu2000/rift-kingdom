@@ -609,7 +609,7 @@ function lobbyScreen() {
       ${colorPicker(me)}
       <small>Your faction</small>
       <div style="--team:${factions[me.side].color}">${factionPicker('roomSide', me.side)}</div>
-      ${commanderPicker(me.side, me.commander, 'roomCommander')}</section>
+      ${commanderPicker(me.side, me.commander, 'roomCommander', colors[me.seat])}</section>
   </div>`;
 }
 function lobbyMessages() {

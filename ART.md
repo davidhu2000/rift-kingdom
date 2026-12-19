@@ -19,7 +19,7 @@ Full-width panorama of THREE independent closeup portraits edge to edge. Avoid m
 
 </details>
 
-[Field commanders](champions.js), [the caravan and Black Market vehicles](privateers.js), [the shipyard architecture](wharf.js) and [commander skill effects](legendfx.js) are drawn in code.
+[Field commanders](champions.js), [the caravan and Black Market vehicles](privateers.js), [the shipyard architecture](wharf.js) and [commander skill effects](legendfx.js) are drawn in code. Each commander has a modeled [face and hairstyle](heroheads.js), with clothing and equipment drawn from the [Shanhe](shanheheroes.js), [Meridian](meridianheroes.js) and [Nine Banners](bannerheroes.js) portraits. The [warhorse](warhorse.js), [moon fox](spiritfox.js), [lotus and skiff](flotilla.js) and [phoenix scout](companion.js) use articulated geometry.
 
 ## Vehicle models
 
@@ -33,7 +33,7 @@ Cinzel, Barlow, Barlow Condensed and Chakra Petch are bundled locally via Fontso
 
 ## Radio performances
 
-Campaign briefings, dispatches, alerts and unit responses use original dialogue, synthesized locally with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The game includes [177 cues](cues.js) and [their recordings](assets/radio.mp3). Playback works offline.
+Campaign briefings, dispatches, alerts and unit responses use original dialogue, synthesized locally with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The game includes [273 cues](cues.js) and [their recordings](assets/radio.mp3), including seven responses for each field commander. Playback works offline.
 
 ## [assets/frontier.png](assets/frontier.png)
 

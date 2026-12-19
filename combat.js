@@ -29,7 +29,10 @@ function pairedGate(g, gate) {
   if (!ready(gate) || !g.teams[gate.team].online) return null;
   return g.list(gate.team, 'gate').find(u => u !== gate && ready(u));
 }
-const reach = u => (types[u.type].range || 0) + (u.deployed ? 106 : 0) + (u.type === 'qilin' && u.energized ? 50 : 0);
+const reach = u =>
+  (fieldKit(u)?.range || types[u.type].range || 0) +
+  (u.deployed ? 106 : 0) +
+  (u.type === 'qilin' && u.energized ? 50 : 0);
 const canCarry = (u, v) =>
   !!v?.passengers &&
   u !== v &&
@@ -616,8 +619,10 @@ function fire(g, u, v) {
   if (u.fireAt > g.time) return;
   const d = types[u.type],
     t = g.teams[u.team];
-  const delay = (d.delay * (u.chilled > g.time ? 2 : 1)) / (1 + u.rank * 0.09) / (u.overdrive > g.time ? 1.8 : 1);
-  const firepower = d.damage || (u.passengers || []).reduce((s, id) => s + (g.get(id)?.type === 'ranger' ? 17 : 0), 0);
+  const weapon = fieldKit(u) || d;
+  const delay = (weapon.delay * (u.chilled > g.time ? 2 : 1)) / (1 + u.rank * 0.09) / (u.overdrive > g.time ? 1.8 : 1);
+  const firepower =
+    weapon.damage || (u.passengers || []).reduce((s, id) => s + (g.get(id)?.type === 'ranger' ? 17 : 0), 0);
   u.fireAt = g.time + delay;
   if (!u.building && !fixedWing(u)) face(u, v, true);
   if (d.heal) {
@@ -633,8 +638,8 @@ function fire(g, u, v) {
   else if (v.domain === 'air') damage *= d.antiAir || 1;
   else damage *= d.antiArmor || 1;
   u.reveal = g.time + 3.8;
-  const travel = clamp(dist(u, v) / (d.arc ? 390 : 730), 0.08, 0.97);
-  g.shots.push({
+  const travel = clamp(dist(u, v) / (d.arc || (u.specialReady != null && u.legend === 8) ? 390 : 730), 0.08, 0.97);
+  const shot = {
     x: u.x,
     y: u.y,
     fromAir: u.domain === 'air',
@@ -655,8 +660,17 @@ function fire(g, u, v) {
     chain: u.type === 'qilin' && u.energized ? 1 : d.chain,
     drain: u.type === 'leech' || u.siphon > g.time,
     heavy: firepower >= 49,
+  };
+  g.shots.push(shot);
+  if (u.specialReady != null) commanderShot(g, u, v, shot);
+  g.effect('fire', u, {
+    heavy: firepower >= 49,
+    side: u.side,
+    legend: u.legend,
+    air: u.domain === 'air',
+    tx: v.x,
+    ty: v.y,
   });
-  g.effect('fire', u, { heavy: firepower >= 49, side: u.side, air: u.domain === 'air', tx: v.x, ty: v.y });
 }
 
 function hurt(g, v, amount, team, source) {
@@ -735,6 +749,8 @@ function updateShots(g, dt) {
       const attacker = g.get(s.source);
       if (attacker?.hp > 0 && types[attacker.type].raidFreight && v.hp > 0) plunder(g, attacker, v);
       hurt(g, v, s.damage, s.team, s.source);
+      if (s.chill && v.hp > 0 && !v.inside && g.hostile(s.team, v.team))
+        v.chilled = Math.max(v.chilled || 0, g.time + 1.8);
       if (s.burn && v.hp > 0) {
         v.burning = g.time + 4;
         v.burnTeam = s.team;
@@ -819,6 +835,7 @@ function operate(g, u, dt) {
   u.moving = false;
   if (u.burning > g.time) hurt(g, u, dt * 15, u.burnTeam, 0);
   if (u.disabled > g.time || u.team < 0 || u.hp <= 0) return;
+  if (u.specialReady <= g.time && g.frame % 4 === u.id % 4) supportSquad(g, u);
   const t = g.teams[u.team],
     d = types[u.type],
     o = u.order,

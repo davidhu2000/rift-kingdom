@@ -133,7 +133,7 @@ const roomProtocol = (() => {
       case 'power':
         return fields(c, ['act', 'type', 'x', 'y']) && known(powers, c.type) && point(c.x, c.y);
       case 'skill':
-        return fields(c, ['act', 'slot', 'x', 'y']) && integer(c.slot, 0, 1) && point(c.x, c.y);
+        return fields(c, ['act', 'slot', 'x', 'y']) && integer(c.slot, 0, 2) && point(c.x, c.y);
       case 'build':
         return (
           fields(c, ['act', 'type', 'x', 'y', 'ex', 'ey']) &&

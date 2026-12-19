@@ -599,6 +599,7 @@ function aiPowers(g, t, target, army) {
 function useCommanderSkills(g, t, hero) {
   if (!hero || hero.disabled > g.time) return;
   for (const [slot, skill] of legends[hero.legend].entries()) {
+    if (slot >= t.skillReady.length) break;
     if (t.skillReady[slot] > g.time) continue;
     const { kind, range, radius } = skill;
     const nearby = g.nearby(hero, range).filter(u => active(u) && g.visible(u, t.id));
@@ -606,7 +607,18 @@ function useCommanderSkills(g, t, hero) {
     const foes = nearby.filter(u => g.hostile(t.id, u.team) && !u.immune && u.type !== 'wall');
     const enemy = closest(hero, foes);
     let goal = enemy;
-    if (kind === 'spring' || kind === 'swarm') {
+    if (skill.impact) {
+      let count = 0;
+      for (const foe of foes) {
+        const n = aimStrike(g, hero, skill, foe, skillRadius(skill, hero.rank)).party?.length || 0;
+        if (n > count) {
+          count = n;
+          goal = foe;
+        }
+        if (count === skill.cap) break;
+      }
+      if (!count) continue;
+    } else if (kind === 'spring' || kind === 'swarm') {
       goal = closest(hero, allies, u => u.hp < u.max * 0.8 || (kind === 'spring' && u.shield < u.barrier * 0.45));
     } else if (kind === 'heist' || kind === 'lien') {
       goal = closest(hero, foes, u => u.building && !types[u.type].strategic && !types[u.type].raid);

@@ -17,14 +17,19 @@ function recoverWrecks(g) {
     if (w.until <= g.time) return false;
     const crew = closest(
       w,
-      g.nearby(w, 155),
+      g.nearby(w, g.options.rulesVersion >= 8 ? fieldKits[6].radius : 155),
       u =>
         u.side === 2 &&
         active(u) &&
         u.disabled <= g.time &&
+        (near(w, u, 155) || (u.legend === 6 && u.specialReady <= g.time)) &&
         (u.type === 'hero' || u.type === 'caravan' || (canSalvage(u) && u.domain !== 'air'))
     );
     if (!crew) return true;
+    if (crew.legend === 6 && crew.specialReady <= g.time) {
+      crew.hp = Math.min(crew.max, crew.hp + 45);
+      useTalent(g, crew, w, '+1 scrap');
+    }
     gainScrap(g, g.teams[crew.team], crew);
     g.effect('arc', w, { to: point(crew), color: '#ffdc61' });
     return false;

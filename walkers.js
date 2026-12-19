@@ -5,7 +5,7 @@
 const walking = new WeakMap();
 const infantryGait = { stride: 88, frames: 16, pixels: 108, height: 0.94 };
 const walkerGaits = {
-  hero: { stride: 82, frames: 24, pixels: 192, height: 0.98 },
+  hero: { frames: 24, pixels: 344 },
   titan: { stride: 56, frames: 32, pixels: 264, height: 0.98 },
   strider: { stride: 48, frames: 20, pixels: 164, height: 0.84 },
   aegir: { stride: 48, frames: 20, pixels: 224, height: 0.74 },
@@ -21,8 +21,8 @@ const gaitMeshes = new Map(),
   gaitFrames = new Map();
 let gaitPixels = 0,
   poseBudget = Infinity;
-function gaitModel(u, phase, amount) {
-  if (u.type === 'hero') return championModel(u.legend, u.side, phase, amount);
+function gaitModel(u, phase, amount, paint, kick) {
+  if (u.type === 'hero') return championModel(u.legend, u.side, phase, amount, paint, kick);
   if (types[u.type].infantry) return infantryModel(u.type, u.side, phase, amount);
   if (u.type === 'crown') return colossusModel(phase, amount);
   if (u.type === 'tidemother') return xuanwuModel(phase, amount);
@@ -36,7 +36,8 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const steps = low ? gait.frames / 2 : gait.frames;
   const amount = Math.round(f.weight * 4) / 4;
   const phase = amount ? (Math.round(f.phase * steps) % steps) / steps : null;
-  const pose = [u.type, u.side, u.legend, phase, amount].join(':');
+  const hero = u.type === 'hero';
+  const pose = [u.type, u.side, u.legend, phase, amount, hero ? paint : '', f.kick].join(':');
   const distant = scale < (types[u.type].raid ? 0.85 : 1.35);
   const size = Math.round(gait.pixels * (low ? 0.56 : distant ? 0.74 : 1));
   const key = [pose, turn, size, paint].join(':');
@@ -57,24 +58,26 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const start = performance.now();
   let mesh = gaitMeshes.get(pose);
   if (!mesh) {
-    mesh = gaitModel(u, phase, amount);
+    mesh = gaitModel(u, phase, amount, paint, f.kick);
     if (gaitMeshes.size >= 48) gaitMeshes.delete(gaitMeshes.keys().next().value);
     gaitMeshes.set(pose, mesh);
   }
   const yaw = (turn * 2 * Math.PI) / headings,
     c = Math.cos(yaw),
     s = Math.sin(yaw),
-    k = size / 144;
+    half = hero ? 94 : 72,
+    base = hero ? 125 : 102,
+    k = size / (half * 2);
   function project(p, screen) {
     const x = p[0],
       y = p[1],
       z = p[2];
     const along = x * s + y * c;
-    screen[0] = (72 + x * c - y * s) * k;
-    screen[1] = (102 + along * 0.56 - z * 0.828) * k;
+    screen[0] = (half + x * c - y * s) * k;
+    screen[1] = (base + along * 0.56 - z * 0.828) * k;
     screen[2] = (along * 0.828 + z * 0.56) * k;
   }
-  const { tile, x0, y0 } = renderModel(mesh.parts, project, size, u.side, paint, true);
+  const { tile, x0, y0 } = renderModel(mesh.parts, project, size, u.side, hero ? null : paint, true);
   const feet = mesh.feet.map(([x, y, z]) => [x * c - y * s, (x * s + y * c) * 0.56, z]);
   const lamps = mesh.lamps
     ?.filter(([x]) => x < 8 || s > 0.25)
@@ -83,8 +86,8 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
     tile,
     feet,
     lamps,
-    dx: (x0 / k - 72) / 100,
-    dy: (y0 / k - 102) / 100,
+    dx: (x0 / k - half) / 100,
+    dy: (y0 / k - base) / 100,
     w: tile.width / (100 * k),
     h: tile.height / (100 * k),
   };
@@ -130,6 +133,25 @@ function prepareWalker(u, gait, g, clock, scale) {
   f.x = u.x;
   f.y = u.y;
   f.clock = clock;
+  if (u.type === 'hero') {
+    f.water = u.domain === 'hover' && g.nav.terrain[indexAt(u.x, u.y)] === 2;
+    if (f.water && u.legend === 5) {
+      f.weight = 1;
+      if (!moving && settings.motion) f.phase = (f.phase + dt * 0.68) % 1;
+    }
+    if (
+      moving &&
+      settings.motion &&
+      settings.quality !== 'low' &&
+      f.frame?.feet.length === 0 &&
+      clock - (f.marks.at(-1)?.clock ?? -1) > 0.063
+    )
+      f.marks.push({ x: u.x, y: u.y, yaw: f.yaw, clock, water: f.water });
+    if (u.fireAt > clock && u.fireAt !== f.fireAt) f.fired = clock;
+    f.fireAt = u.fireAt;
+    const since = clock - Math.max(f.fired ?? -1, u.strikeAt ?? -1);
+    f.kick = settings.motion && since < 0.29 ? (since < 0.11 ? 1 : 0.5) : 0;
+  }
   const prev = f.frame;
   f.frame = gaitFrame(u, gait, f, types[u.type].raid ? null : g.options.colors?.[u.team], scale);
   if (u.type === 'tidemother') {
@@ -153,6 +175,13 @@ function walkerShadow(ctx, u, f, map) {
   const w = u.width,
     k = w / 100;
   contact(ctx, u.x, u.y + w * 0.02, w * 0.48, w * 0.23, 0.61);
+  if (f.water) {
+    const phase = settings.motion ? (f.clock * 0.95) % 1 : 0.4;
+    for (const t of [phase, (phase + 0.5) % 1]) {
+      const r = w * (0.24 + 0.38 * t);
+      oval(ctx, u.x, u.y, r, r * 0.51, null, `rgba(183,248,255,${0.5 * (1 - t)})`, 1.4);
+    }
+  }
   for (const [x, y, lift] of f.frame.feet)
     contact(ctx, u.x + x * k, u.y + y * k, w * 0.16, w * 0.092, 0.94 / (1 + 0.2 * lift));
   for (const mark of f.marks) {
@@ -177,6 +206,17 @@ function walkerShadow(ctx, u, f, map) {
       continue;
     }
     const p = (f.clock - mark.clock) / 0.48;
+    if (mark.yaw != null && u.legend !== 6) {
+      const x = mark.x - w * 0.27 * Math.cos(mark.yaw),
+        y = mark.y - w * 0.15 * Math.sin(mark.yaw);
+      if (mark.water) stamp(ctx, 'foam', x, y, 28 + 18 * p, 10 + 11 * p, 0.68 * (1 - p));
+      else light(ctx, x, y - (u.legend === 5 ? 24 : 7), w * 0.21 * (1 - p), fieldKits[u.legend].color, 0.6 * (1 - p));
+      continue;
+    }
+    if (u.legend === 7) {
+      light(ctx, mark.x, mark.y, 14 * (1 - p), '#5cfed8', 0.82 * (1 - p));
+      continue;
+    }
     const size = w * (0.26 + p * 0.28);
     stamp(ctx, map === 'frost' ? 'steam' : 'dust', mark.x, mark.y - p * w * 0.065, size, size * 0.49, 0.7 * (1 - p));
   }

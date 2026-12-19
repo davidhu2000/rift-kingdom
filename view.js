@@ -383,10 +383,17 @@ class Battlefield {
   }
   ring(ctx, u, selected, hover) {
     const color = selected ? armyColor(this.game, u.team, this.local) : '#fff';
-    const radius = u.radius * (u.building ? 1.27 : 1.59);
+    const radius =
+      u.type === 'hero' ? (u.legend === 3 || u.legend === 7 ? 39 : 29) : u.radius * (u.building ? 1.27 : 1.59);
     const lw = clamp(2.2 / this.scale, 1, 4);
     ctx.save();
     ctx.translate(u.x, u.y);
+    if (u.team === this.local && selected && ui.selected.size === 1 && !ui.power && fieldKit(u)?.radius && !u.inside) {
+      const kit = fieldKit(u);
+      ctx.setLineDash([6 / this.scale, 7 / this.scale]);
+      oval(ctx, 0, 0, kit.radius, kit.radius, kit.color + '08', kit.color + '96', 1.25 / this.scale);
+      ctx.setLineDash([]);
+    }
     if (u.building) {
       ctx.scale(1, 0.57);
       const diamond = [
@@ -422,7 +429,10 @@ class Battlefield {
     return paint ? this.paint(image, u.side, u.team) : image;
   }
   bounds(u) {
-    if (u.type === 'hero') return { x: u.x - u.width / 2, y: u.y - u.width * 0.98, w: u.width, h: u.width * 1.1 };
+    if (u.type === 'hero') {
+      const h = heroWidth * heroGaits[u.legend].height;
+      return { x: u.x - heroWidth / 2, y: u.y - h, w: heroWidth, h: h + 11 };
+    }
     if (u.type === 'bridge') return { x: u.x - 152, y: u.y - 40, w: 304, h: 80 };
     if (u.domain === 'sea') return { x: u.x - u.width / 2, y: u.y - u.width * 0.46, w: u.width, h: u.width * 0.77 };
     if (fixedWing(u) || rotorcraft(u))
@@ -641,7 +651,8 @@ class Battlefield {
       sea = u.domain === 'sea' || (u.domain === 'hover' && g.nav.terrain[indexAt(u.x, u.y)] === 2);
     const hover = u.domain === 'hover' || sea;
     const walker = walking.get(u);
-    const bob = hover && settings.motion ? Math.sin(t * 3.5 + u.id) * 1.5 - 1 : 0;
+    const floats = hover || u.legend === 1 || u.legend === 4;
+    const bob = floats && settings.motion ? Math.sin((walker?.clock ?? t) * 3.5 + u.id) * 1.5 - 1 : 0;
     const landing = Math.max(0, (u.landing || 0) - g.time);
     if (
       !walker &&
@@ -721,11 +732,20 @@ class Battlefield {
       }
     }
     ctx.restore();
+    if (u.legend === 5 && fieldKit(u) && walker && !landing && !(u.veiled > g.time && u.reveal <= g.time))
+      drawPhoenix(ctx, u, walker.clock);
     if (walker?.frame.lamps && !landing && !(u.veiled > g.time && u.reveal <= g.time)) {
       const intensity = settings.motion ? 0.65 + 0.16 * Math.cos(walker.clock * 4 + u.id) : 0.65;
       const k = u.width / 100;
       for (const [x, y, r] of walker.frame.lamps)
-        light(ctx, u.x + x * k, u.y + y * k, r * k, u.side ? '#ff7a1b' : '#36ffcd', intensity);
+        light(
+          ctx,
+          u.x + x * k,
+          u.y + y * k + bob,
+          r * k,
+          fieldKits[u.legend]?.color || (u.side ? '#ff7a1b' : '#36ffcd'),
+          intensity
+        );
     }
     if (u.progress < 1) return;
     if (u.building) {
@@ -915,8 +935,8 @@ class Battlefield {
       settings.bars === 'always' ||
       (settings.bars === 'adaptive' && (u.type === 'hero' || ratio < 0.997 || enemy || u.queue?.length));
     const scale = Math.max(0.56, this.scale);
-    const gait = walkerGaits[u.type],
-      top = gait ? u.y - u.width * gait.height : b.y,
+    const gait = u.type === 'hero' ? heroGaits[u.legend] : walkerGaits[u.type],
+      top = gait ? u.y - u.width * gait.height + (u.legend === 5 ? 12 * (1 - (walking.get(u)?.weight || 0)) : 0) : b.y,
       w = clamp(b.w * 0.78, 26 / scale, 82 / scale),
       h = 4 / scale,
       x = u.x - w / 2,
@@ -926,6 +946,26 @@ class Battlefield {
       ctx.save();
       ctx.translate(u.x, y - (show ? 10 : 1) / scale);
       ctx.scale(1 / scale, 1 / scale);
+      const named = show && (hover || this.scale >= 0.76 || selected);
+      if (named) {
+        ctx.font = '700 13px Barlow, sans-serif';
+        ctx.textAlign = 'left';
+        const width = Math.max(Math.ceil(w * scale) + 2, Math.ceil(ctx.measureText(u.title).width) + 34);
+        ctx.fillStyle = '#091522ec';
+        ctx.fillRect(-width / 2, -9, width, 18);
+        ctx.fillStyle = '#fff2ce';
+        ctx.fillText(u.title, 24 - width / 2, 4);
+        const age = g.time - u.lastTalent?.at;
+        if (u.team === this.local && age >= 0 && age < 1.3 && !this.scene) {
+          const kit = fieldKits[u.legend];
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, (1.3 - age) * 3);
+          label(ctx, u.lastTalent.value || kit.name, 0, -15 - (settings.motion ? age * 12 : 0), kit.color, 12);
+          ctx.restore();
+        }
+        ctx.translate(12 - width / 2, 0);
+        ctx.scale(0.8, 0.8);
+      }
       shape(
         ctx,
         [
@@ -1088,8 +1128,9 @@ class Battlefield {
     }
   }
   drawShot(ctx, s, alpha) {
+    if (s.phoenix) return;
     const t = Math.max(0, s.time - (1 - alpha) * STEP) / s.travel;
-    const fromZ = s.height + (s.fromAir ? 46 : 0),
+    const fromZ = s.legend == null ? s.height + (s.fromAir ? 46 : 0) : heroMuzzle[s.legend],
       toZ = s.toAir ? 56 : 11;
     const sample = q => [
       s.x + (s.tx - s.x) * q,
@@ -1098,7 +1139,7 @@ class Battlefield {
     const [x, y] = sample(t);
     if (!this.onScreen({ x, y }, 80)) return;
     if (this.game.options.fog && !replay?.reveal && !this.game.vision[this.local].lit[fogIndex({ x, y })]) return;
-    const color = pulseColors[s.side];
+    const color = fieldKits[s.legend]?.color || pulseColors[s.side];
     const r = s.heavy ? 4 : 2;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1148,7 +1189,7 @@ class Battlefield {
     ctx.save();
     ctx.globalAlpha = Math.min(1, k * 2.5);
     if (kind === 'fire') {
-      light(ctx, x, y - 16, (e.heavy ? 30 : 19) * k, primary);
+      light(ctx, x, y - (heroMuzzle[e.legend] ?? 16), (e.heavy ? 30 : 19) * k, fieldKits[e.legend]?.color || primary);
     } else if (kind === 'warp') {
       light(ctx, x, y - 28, k * 55, '#60efff', k);
       for (let i = 0; i < 3; i++) oval(ctx, x, y - 80 * t + i * 12, 32 * k, 17 * k, null, '#97faff', k * 3.7);
@@ -1667,8 +1708,13 @@ class Battlefield {
     }
   }
   pose(u, frame, alpha) {
-    const s = this.samples.get(u);
+    let s = this.samples.get(u);
+    if (!s && u.type === 'hero') {
+      s = { pose: Object.create(u), frame: -1, alpha: 0, x: u.x, y: u.y };
+      this.samples.set(u, s);
+    }
     if (!s) return u;
+    if (u.type === 'hero') s.pose.width = heroWidth;
     if (s.frame !== frame || !near(u, s, 38)) alpha = 1;
     s.alpha = Math.max(s.alpha, alpha);
     s.pose.x = s.x + (u.x - s.x) * s.alpha;
@@ -1710,7 +1756,7 @@ class Battlefield {
       else if (rotorcraft(u)) prepareRotorcraft(u, dt);
       if (u.domain === 'sea') prepareShip(u, dt, t);
       if (modeledRover(u)) prepareRover(u, dt, g);
-      const gait = walkerGaits[u.type];
+      const gait = u.type === 'hero' ? heroGaits[u.legend] : walkerGaits[u.type];
       if (gait) prepareWalker(u, gait, g, (g.frame + alpha) * STEP, scale * dpr);
       this.shadow(ctx, u);
       if (u.type === 'district' && u.linked) light(ctx, u.x, u.y, 187, '#ffab47', 0.5);

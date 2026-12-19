@@ -39,7 +39,7 @@ const titleFor = g =>
 
 const retiredMission = meta => meta?.name === 'A Borrowed Grid';
 // 0.6 adds a command. Older peers cannot receive it, but 0.5 recordings still play.
-const currentReplay = item => [5, 6, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
+const currentReplay = item => [5, 6, 7, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
 function latestSave() {
   const slot = recall('resume', null);
   const meta = slot && recall('slot-' + slot + '-meta', null);

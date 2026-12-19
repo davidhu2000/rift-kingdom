@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 7,
+  rulesVersion: 8,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -251,9 +251,11 @@ class Match {
         if (!active(u) || !this.allied(t.id, u.team)) continue;
         const d = types[u.type];
         const enabled = u.disabled <= this.time && (u.type !== 'relay' || teams[u.team].online);
-        const radius = enabled ? d.sight || (u.building ? 290 : Math.max(248, (d.range || 0) + 60)) : 125;
+        const kit = fieldKit(u);
+        const radius = enabled ? kit?.sight || d.sight || (u.building ? 290 : Math.max(248, (d.range || 0) + 60)) : 125;
         reveal(v.lit, u.x, u.y, radius * (teams[u.team].tech.optics ? 1.25 : 1));
         if (enabled && d.detect) reveal(v.detected, u.x, u.y, d.detect * (teams[u.team].commander === 2 ? 1.35 : 1));
+        if (enabled && kit && u.legend === 5) reveal(v.detected, u.x, u.y, kit.radius);
       }
       for (const s of this.scans)
         if (this.allied(t.id, s.team)) {
@@ -805,7 +807,12 @@ class Match {
       return this.build(team, type, pos);
     }
     if (act === 'power' && pos && Object.hasOwn(powers, type)) return this.cast(team, type, pos);
-    if (act === 'skill' && pos && (cmd.slot === 0 || cmd.slot === 1)) return castSkill(this, t, cmd.slot, pos);
+    if (
+      act === 'skill' &&
+      pos &&
+      (cmd.slot === 0 || cmd.slot === 1 || (cmd.slot === 2 && this.options.rulesVersion >= 8))
+    )
+      return castSkill(this, t, cmd.slot, pos);
     if (act === 'ping' && pos) {
       this.effect('ping', { team, ...pos });
       for (const ally of this.teams) {
