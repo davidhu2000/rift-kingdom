@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.8.0';
+const gameVersion = '0.9.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -62,6 +62,7 @@ const progressDefaults = {
   completed: {},
   honors: {},
   leaders: {},
+  lastStand: {},
   matches: 0,
   victories: 0,
   lost: 0,
@@ -271,8 +272,9 @@ function setupScreen(online = false) {
       </section>
       <section class="parameters">
         <div class="cap"><b>Match rules</b><div class="map-tools">${go('armies', 'Army setup', 'army')}</div></div>
-        ${segments('mode', { conquest: 'Conquest', control: 'Grid control', elimination: 'Annihilation', survival: 'Last stand', raid: 'Colossus raid' }, o.mode, 'mode-picks')}
-        <p>${o.mode === 'raid' ? '<strong>' + raidName(arena) + '</strong> · ' : ''}${rulesets[o.mode][1]}</p>
+        ${segments('mode', { conquest: 'Conquest', control: 'Grid control', elimination: 'Annihilation', survival: 'Last Stand', raid: 'Colossus raid' }, o.mode, 'mode-picks')}
+        <p>${o.mode === 'raid' ? '<strong>' + raidName(arena) + '</strong> · ' : ''}${rulesets[o.mode][1]}
+        ${o.mode === 'survival' ? '<br><strong>' + standBest(o.format === 'teams') + '</strong>' : ''}</p>
         <div><small>Armies</small>${segments('format', formats, o.format)}</div>
         <div><small>AI difficulty</small>${segments('difficulty', diffOptions, o.difficulty)}</div>
         <div><small>Opening forces</small>${segments('start', { outpost: 'Outpost', base: 'Base', fortress: 'Fortress' }, o.start)}</div>
@@ -471,6 +473,11 @@ function manualScreen() {
         'Control the sea',
         'Build a shipyard in shallow water. Cutters detect hidden vessels and attack aircraft. Submersibles hunt ships. Use cruisers for distant shores and transports for landings.',
       ],
+      [
+        'tower',
+        'Endless Last Stand',
+        'Keep one allied HQ standing. Clear a wave by taking out every attacker, even when the next wave arrives early. Armor and damage increase after wave ten. Solo and co-op scores are separate. Longer survival breaks ties.',
+      ],
     ];
     body =
       '<div class="lessons">' +
@@ -570,13 +577,18 @@ function intelScreen() {
     goal.text ||
     m?.hint ||
     (o.mode === 'survival'
-      ? 'Build defenses along the approach and prepare interceptors for later waves. Repair structures between attacks.'
+      ? 'Build defenses along the approach and prepare interceptors. Hunt down stragglers to finish a wave, even if the next one has begun.'
       : o.mode === 'control'
         ? 'Select an engineer and order it onto a marked uplink. Defend each connected station for as long as possible.'
         : 'Harvest crystals, build up production and scout enemy positions. Use attack move to engage forces on your way. Capture pump stations for extra income.');
+  const task = o.training
+    ? goal.label
+    : o.mode === 'survival' && game.story.maxWaves
+      ? 'Repel all ten waves and keep an allied HQ standing.'
+      : m?.task || rulesets[o.mode][1];
   return `${heading('Objectives', escapeText(game.arena.name))}<div class="shell-content dossier"><section>${m ? figure('mission ' + o.mission, 800, 450) : figure(game.map, 800, 470)}</section>
     <section><small>${factions[t.side].name} &nbsp; / &nbsp; ${modes[o.difficulty].label}</small><h3>${goal.name}</h3>
-      <p class="primary-task">${icon('objective')}${o.training ? goal.label : m?.task || rulesets[o.mode][1]}</p>
+      <p class="primary-task">${icon('objective')}${task}</p>
       ${m ? '<p class="bonus">' + icon('star') + m.bonus + '</p>' : ''}
       <p>${details}</p>
       <p class="commander-intel"><b>${cast[t.commander][0]}</b> · ${commanders[t.commander][1]} Signature unit · ${types[commanders[t.commander][0]].name}
@@ -604,7 +616,7 @@ function saveEntry(slot, writing) {
   const v = recall('slot-' + slot + '-meta', null),
     name = slot === 'auto' ? 'Autosave' : slot === 'quick' ? 'Quick save' : 'Slot ' + slot;
   return `<article class="slot">${v ? figure(v.map, 240, 145) : '<div class="empty-slot">' + icon('save') + '</div>'}<section>
-    <small>${name}</small><b>${v ? escapeText(v.name) : 'Empty'}</b>
+    <small>${name}${v?.cleared != null ? ' · ' + wavesCleared(v.cleared) : ''}</small><b>${v ? escapeText(v.name) : 'Empty'}</b>
     ${v ? '<p>' + escapeText(v.when) + ' · ' + timing(v.time) + '</p>' : ''}</section>
     <div>${writing && Number.isInteger(slot) ? go('write-' + slot, 'Save', 'save', 'outline') : ''}
     ${retiredMission(v) ? '<small>v0.4 only</small>' : v ? go('load-' + slot, 'Load', 'load', 'outline') : ''}</div></article>`;
@@ -623,7 +635,7 @@ function archiveScreen(writing) {
     ${
       !writing && archiveTab === 'records'
         ? `<div class="career">${stats.map(([k, v]) => '<div><small>' + k + '</small><b>' + currency(v) + '</b></div>').join('')}</div>
-      <div class="record-list">${profile.history.length ? profile.history.map(e => '<article><b class="' + (e.win ? 'cyan' : 'red') + '">' + (e.win ? 'Victory' : 'Defeat') + '</b><span>' + escapeText(e.name) + '</span><span>' + escapeText(e.when) + '</span><b>' + timing(e.time) + '</b></article>').join('') : '<p>Completed battles will appear here.</p>'}</div>`
+      <div class="record-list">${profile.history.length ? profile.history.map(e => '<article><b class="' + (e.cleared != null ? 'gold' : e.win ? 'cyan' : 'red') + '">' + recordLabel(e) + '</b><span>' + escapeText(e.name) + '</span><span>' + escapeText(e.when) + '</span><b>' + timing(e.time) + '</b></article>').join('') : '<p>Completed battles will appear here.</p>'}</div>`
         : ''
     }
     ${!writing && archiveTab === 'honors' ? honorRoll() : ''}
@@ -643,12 +655,15 @@ function armyName(army) {
 function debriefScreen() {
   const t = game.teams[seat],
     win = wonBattle(),
+    score = replay?.incomplete ? null : standScore(),
     m = game.mission,
     id = game.options.mission;
   const next = m && win && id + 1 < missions.length;
   return `<div class="shell-content debrief">
-    <section class="outcome ${win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${m?.name || escapeText(game.arena.name)}${m ? ' &nbsp; · &nbsp; ' + $('objective-count').textContent + ' objectives' : ''}</small>
-    <h2>${replay?.incomplete ? 'Replay stopped' : t.withdrew ? 'Withdrew' : win ? 'Victory' : game.result.alliance === -1 ? 'Draw' : 'Defeat'}</h2><p>${t.withdrew ? 'Your army left the battlefield.' : game.result.reason}</p>
+    <section class="outcome ${score ? 'stand' : win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${score ? escapeText(titleFor(game)) : m?.name || escapeText(game.arena.name)}${m ? ' &nbsp; · &nbsp; ' + $('objective-count').textContent + ' objectives' : ''}</small>
+    <h2>${score ? wavesCleared(score.cleared) : replay?.incomplete ? 'Replay stopped' : t.withdrew ? 'Withdrew' : win ? 'Victory' : game.result.alliance === -1 ? 'Draw' : 'Defeat'}</h2>
+    ${score ? standSummary(score) : ''}
+    <p>${t.withdrew ? 'Your army left the battlefield.' : escapeText(game.result.reason)}</p>
     ${m && win ? `<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus ? 'star' : 'close')}${m.bonus}</p>` : ''}
     ${battleHonors()}
     <div class="end-actions">${game.options.training ? regularButton('campaign', 'Campaign') : next ? regularButton('next-mission', 'Next mission') : m && win ? regularButton('campaign', 'Campaign') : !net.active && !(replay && game.options.humans) ? regularButton('rematch', m ? 'Retry mission' : 'Play again', 'restart') : ''}
@@ -876,9 +891,13 @@ function menuAction(action) {
         'confirm',
         confirmation(
           'Withdraw your army?',
-          game.mission || game.teams.length === 2
-            ? 'This ends the battle and records a defeat.'
-            : 'Your forces will leave the field. You can spectate while the remaining armies fight. This counts as a defeat.',
+          standScore()
+            ? game.story.coop
+              ? 'Your score stops here. Your ally can keep fighting while you spectate.'
+              : 'This ends your run and records the waves you cleared.'
+            : game.mission || game.teams.length === 2
+              ? 'This ends the battle and records a defeat.'
+              : 'Your forces will leave the field. You can spectate while the remaining armies fight. This counts as a defeat.',
           'withdraw-now',
           'pause',
           'Withdraw'

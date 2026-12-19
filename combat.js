@@ -633,6 +633,7 @@ function fire(g, u, v) {
   if (!firepower) return;
   const spec = types[v.type];
   let damage = firepower * (t.side === 1 ? 1.1 : 1) * (t.tech.flux ? 1.2 : 1) * (1 + u.rank * 0.15);
+  if (u.wave > 10) damage *= 1 + (u.wave - 10) * 0.04;
   if (v.building) damage *= d.demolition || 1;
   else if (spec.infantry) damage *= d.antiInfantry || 1;
   else if (v.domain === 'air') damage *= d.antiAir || 1;

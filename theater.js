@@ -209,7 +209,8 @@ function seedTheater(g) {
   g.crateSites = g.crates.map(point);
   if (o.mode === 'raid') startRaid(g, coop);
   if (o.mode === 'survival') {
-    g.story.maxWaves = 10;
+    if (o.rulesVersion >= 9) g.story.cleared = 0;
+    else g.story.maxWaves = 10;
     g.story.coop = coop;
     g.story.nextWave = 46;
     if (g.arena.islands) for (const t of g.teams) if (!t.raiders) siteAt(g, t, 'antiair', 175, 156);
@@ -482,42 +483,71 @@ function convoyTick(g) {
   }
 }
 function waveTick(g) {
-  const s = g.story;
+  const s = g.story,
+    endless = s.cleared != null;
+  const living = g.list(1).filter(isFighter);
+  // Waves overlap. Score each one only after its last attacker goes down.
+  if (endless) {
+    const cleared = s.wave - new Set(living.map(u => u.wave)).size;
+    if (s.cleared < 10 && cleared >= 10) g.message(-1, 'objective', 'Unbroken · Ten waves cleared');
+    s.cleared = cleared;
+  }
   const targets =
     s.kind === 'defense' ? [g.get(s.targets[0])] : g.actors.filter(u => isHeadquarters(u) && u.team !== 1);
   if (!targets[0]) {
     g.finish(1, s.kind === 'defense' ? 'Evacuation hangar lost.' : 'The last headquarters fell.');
     return;
   }
-  const living = g.list(1).filter(isFighter);
-  if (s.wave >= s.maxWaves && !living.length) {
+  if (!endless && s.wave >= s.maxWaves && !living.length) {
     if (s.thaw < 45) return;
     g.finish(0, s.kind === 'defense' ? 'Every flight cleared the ice.' : 'All ten waves repelled.');
     return;
   }
-  if (g.time >= s.nextWave && s.wave < s.maxWaves) {
+  if (g.time >= s.nextWave && (endless || s.wave < s.maxWaves)) {
     s.wave++;
     const t = targets[(s.wave - 1) % targets.length],
       home = g.teams[1].home;
     const wave = s.wave;
-    const air = g.arena.islands || (s.kind === 'defense' && wave === 4);
+    // A destroyed crossing or an isolated custom start must not stall a run.
+    const air = g.arena.islands || (s.kind === 'defense' && wave === 4) || (endless && !g.nav.path(home, t).length);
     const roster = [];
-    const count = Math.floor((3 + wave * 1.85) * (s.coop ? 1.65 : 1) * modes[g.options.difficulty].income);
+    // Limit bodies per wave. After ten, armor and weapon damage keep climbing.
+    const count = Math.floor(
+      (3 + Math.min(wave, 14) * 1.85) * (s.coop ? 1.65 : 1) * modes[g.options.difficulty].income
+    );
+    const heavy = endless && wave >= 10;
+    const walkers = heavy ? Math.min(4, Math.floor(wave / 5)) : wave === s.maxWaves ? 2 : 0;
     for (let i = 0; i < count; i++) {
-      if (air) roster.push((i + wave) % 4 ? 'fighter' : 'bomber');
-      else if (wave === s.maxWaves && i < 2) roster.push('titan');
+      if (air) roster.push((i + wave) % (wave > 10 ? 3 : 4) ? 'fighter' : 'bomber');
+      else if (i < walkers) roster.push('titan');
       else if (wave > 3 && i % 7 === 0) roster.push('siege');
+      else if (wave > 10 && i % 8 === 4) roster.push('bomber');
       else if (wave >= 3 && i % 4 === 0) roster.push('fighter');
       else roster.push(['ranger', 'vanguard', 'skimmer', wave >= 2 ? 'strider' : 'ranger'][i % 4]);
     }
     const born = reinforce(g, 1, roster, home, t);
-    for (const u of born) u.destination = t.id;
+    for (const u of born) {
+      u.destination = t.id;
+      if (endless) u.wave = wave;
+      if (wave > 10) {
+        const armor = 1 + 0.08 * (wave - 10);
+        u.max = u.hp = Math.round(u.max * armor);
+        u.barrier = u.shield = Math.round(u.barrier * armor);
+      }
+    }
     if (wave === 3 && g.mission) missionUpdate(g);
-    g.message(-1, 'warning', 'Wave ' + wave + ' of ' + s.maxWaves, home);
-    s.nextWave = g.time + (s.kind === 'defense' ? 47 : 42);
+    const warning = air ? 'Air assault' : walkers ? 'Heavy assault' : 'Incoming';
+    g.message(-1, 'warning', 'Wave ' + wave + (endless ? ' · ' + warning : ' of ' + s.maxWaves), home);
+    const interval = s.kind === 'defense' ? 47 : 42;
+    s.nextWave = g.time + (heavy ? Math.max(24, interval - (wave - 9)) : interval);
   }
   for (const u of living) {
-    if (!u.order || u.stuck > 2) giveOrder(g, [u], 'attackMove', g.get(u.destination) || targets[0]);
+    const target = g.get(u.destination);
+    if (!u.order || u.stuck > 2 || (endless && (!target || !near(u.order, target, 128)))) {
+      const goal = target || targets[0];
+      if (endless) u.destination = goal.id;
+      giveOrder(g, [u], 'attackMove', goal);
+    }
   }
 }
 function defeatArmy(g, t) {
@@ -788,7 +818,8 @@ function objective(g, team = 0) {
     enemy = g.nearestEnemy(team, t.home);
   const centers = g.actors.filter(u => u.type === 'uplink');
   const focus = goal || enemy || t.home;
-  const name = g.mission?.name || rulesets[g.options.mode][0];
+  const name =
+    s.cleared != null ? 'Last stand · ' + s.cleared + ' cleared' : g.mission?.name || rulesets[g.options.mode][0];
   const summary = (label, target = focus, marks = [target]) => ({ name, label, target, marks: marks.filter(Boolean) });
   switch (s.kind) {
     case 'dawn':
@@ -820,6 +851,11 @@ function objective(g, team = 0) {
         : summary('Infiltrate the records lab');
     case 'defense':
     case 'survival': {
+      if (s.cleared != null)
+        return summary(
+          'Wave ' + (s.wave + 1) + ' in ' + timing(Math.max(0, Math.ceil(s.nextWave - g.time))),
+          g.teams[1].home
+        );
       const left = g.list(1).length;
       if (s.thaw < 45) {
         const heat = gridIssue(t, 3) || 'Thaw runway · ' + timing(Math.ceil(45 - s.thaw));

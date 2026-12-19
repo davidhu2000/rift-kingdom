@@ -1,5 +1,33 @@
 'use strict';
 
+function standScore() {
+  const { kind, cleared, wave } = game.story;
+  if (kind !== 'survival' || cleared == null) return null;
+  // A partner can keep fighting after this player chooses to withdraw.
+  return game.teams[seat].standExit ?? { cleared, wave, time: game.time };
+}
+const wavesCleared = n => currency(n) + (n === 1 ? ' wave cleared' : ' waves cleared');
+const recordLabel = v => (v.cleared != null ? wavesCleared(v.cleared) : v.win ? 'Victory' : 'Defeat');
+function recordStand(score) {
+  const key = game.story.coop ? 'coop' : 'solo';
+  const best = profile.lastStand[key];
+  if (!score.cleared || (best && score.cleared < best.cleared)) return;
+  if (score.cleared === best?.cleared && Math.floor(score.time) <= Math.floor(best.time)) return;
+  profile.lastStand[key] = score;
+  game.newBest = true;
+}
+function standBest(coop) {
+  const best = profile.lastStand[coop ? 'coop' : 'solo'];
+  const label = coop ? 'Co-op best' : 'Solo best';
+  return best ? label + ' · ' + wavesCleared(best.cleared) + ' · ' + timing(best.time) : label + ' · No score yet';
+}
+function standSummary(score) {
+  const reached = score.wave ? 'Reached wave ' + currency(score.wave) : 'Before the first wave';
+  const best = game.newBest ? icon('star') + 'New personal best' : standBest(game.story.coop);
+  return `<div class="stand-stats"><b>${reached} · Held for ${timing(score.time)}</b>
+    ${replay ? '' : '<span class="gold">' + best + '</span>'}</div>`;
+}
+
 // Index is the corresponding enamel insignia in the art sheet.
 const commendations = [
   ['River Oath', 'Complete Act I of The Jade Mandate.', () => [0, 1, 2, 3].every(i => profile.completed[i])],
@@ -8,7 +36,11 @@ const commendations = [
   ['Pathfinder', 'Finish field training.', () => game.options.training],
   ['First Light', 'Win a battle outside training.', () => !game.options.training],
   ['Conduit', 'Win a Grid control match.', () => game.story.kind === 'control'],
-  ['Unbroken', 'Repel all ten Last stand waves.', () => game.story.kind === 'survival'],
+  [
+    'Unbroken',
+    'Clear ten waves in one Last Stand.',
+    () => game.story.kind === 'survival' && (wonBattle() || standScore()?.cleared >= 10),
+  ],
   [
     'Six Voices',
     'Win with all six Shanhe and Meridian commanders.',
@@ -33,10 +65,12 @@ const commendations = [
   ],
 ];
 function awardHonors() {
-  if (!game.options.training) profile.leaders[game.teams[seat].commander] = true;
+  const win = wonBattle();
+  if (win && !game.options.training) profile.leaders[game.teams[seat].commander] = true;
   game.earned = [];
   commendations.forEach(([, , qualifies], i) => {
-    if (!profile.honors[i] && qualifies()) {
+    // Only Unbroken can be earned when the last allied headquarters falls.
+    if ((win || i === 6) && !profile.honors[i] && qualifies()) {
       profile.honors[i] = Date.now();
       game.earned.push(i);
     }

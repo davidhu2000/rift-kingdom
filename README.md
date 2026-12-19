@@ -41,8 +41,12 @@ Keep two districts warm and at least one Sun Kite linked for **40 uninterrupted 
 | Conquest | Destroy every enemy headquarters. A deployed Pioneer or Foundry gives its owner another base. |
 | Grid control | Capture uplinks with engineers. The first alliance to 300 signal points wins. |
 | Annihilation | Eliminate enemy production bases, economic buildings and mobile constructors. Standalone defenses and captured neutral sites do not count. |
-| Last stand | Keep an allied headquarters alive through ten waves. Play alone or with a human or computer ally. |
+| Last Stand | Survive endless waves until the last allied headquarters falls. Play solo or with a human or computer ally. |
 | Colossus raid | Break two shield pylons, then defeat a moving boss before its core overloads. Play alone or with an ally. |
+
+**Last Stand** gives you 46 seconds to prepare. Waves arrive every 42 seconds, even if the previous wave is still attacking. Each wave counts when you defeat its last attacker. Clear ten to earn **Unbroken** and keep fighting. From wave 11 onward, each new wave adds 8% of base health and shields and 4% of base damage. The gap between waves shrinks by one second at a time down to 24 seconds.
+
+Try **Yunxi → Last Stand → Fortress → 16,000 credits**. Build towers on the approach and send fighters forward to intercept siege units. The objective panel shows your clears, enemies left and next wave countdown. Solo and co-op have separate personal bests on this browser. Most waves cleared wins, with longer survival breaking ties. Withdrawing locks in your own score while your partner can keep fighting.
 
 For a quick raid, choose **Starfall Shoals → Colossus raid → Fortress → 16,000 credits**. Xuanwu appears here and at Canglan. Build Skyguards near your shore before sending the fleet out. The other six maps host Taotie. Click the objective to find your next target and move out of the marked danger zones.
 
@@ -187,7 +191,9 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.8 supports 0.5, 0.6 and 0.7 saves and replays. Older battles keep their original combat rules. Start a new battle to use the new weapons, movement, specialties and special attacks. All multiplayer participants need the same version. Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
+Version 0.9 supports saves and replays from 0.5 through 0.8. Older battles keep their original combat rules, including the ten-wave finish for Last Stand. Start a new Last Stand for endless waves. All multiplayer participants need the same version.
+
+Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
 Three manual slots, a quick save and an optional once-a-minute autosave live in browser storage. Changing browser, profile, address or local file location may separate your saves. Replays record orders, including multiplayer host changes. Scrub the timeline, switch viewpoints or toggle the eye to reveal the entire map. The battle report lets you compare units, credits mined and losses inflicted over time.
 
