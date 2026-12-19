@@ -393,6 +393,7 @@ function manualScreen() {
     commanders: 'Commanders',
     field: 'Fieldcraft',
     roster: 'Arsenal',
+    specialists: 'Specialists',
     research: 'Technology',
   };
   let body = '';
@@ -406,6 +407,12 @@ function manualScreen() {
         'refinery',
         'Fund the base',
         'Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Build more harvesters at the Factory.',
+      ],
+      [
+        'arsenal',
+        'Open a workshop',
+        'Build a Factory, then your Jade Pavilion, Siege Arsenal or Freeport. Select the workshop to train its three units or place its defense. The Specialists page lists each unit’s requirements.',
+        1,
       ],
       [
         'factory',
@@ -490,24 +497,33 @@ function manualScreen() {
         .join('') +
       '</div>';
   }
-  if (manualTab === 'roster' || manualTab === 'research') {
+  if (manualTab === 'roster' || manualTab === 'research' || manualTab === 'specialists') {
     const tech = manualTab === 'research',
       catalog = tech
         ? [...techs.filter(k => inRoster(k, bookSide)), ...Object.keys(powers)]
-        : [
-            'hq',
-            'caravan',
-            ...structures,
-            ...troops,
-            'uplink',
-            'pump',
-            'house',
-            'depot',
-            'tidemother',
-            'crown',
-            'tidal',
-            'shard',
-          ].filter(k => inRoster(k, bookSide));
+        : manualTab === 'specialists'
+          ? [
+              specialistWorks[bookSide],
+              ...specialistLines[bookSide],
+              specialistDefenses[bookSide],
+              'medic',
+              'grenadier',
+              'flak',
+            ]
+          : [
+              'hq',
+              'caravan',
+              ...structures,
+              ...troops,
+              'uplink',
+              'pump',
+              'house',
+              'depot',
+              'tidemother',
+              'crown',
+              'tidal',
+              'shard',
+            ].filter(k => inRoster(k, bookSide));
     if (!catalog.includes(bookEntry)) bookEntry = catalog[0];
     const d = types[bookEntry] || powers[bookEntry],
       side = bookSide,

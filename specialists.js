@@ -9,6 +9,7 @@ function addSpecialists(category, entries) {
     types[id] = { ...entry, specialist: true };
     const cards = categories[category][2];
     if (category === 'base') cards.splice(cards.indexOf('factory') + 1, 0, id);
+    else if (id === 'flak') cards.splice(cards.indexOf('wisp') + 1, 0, id);
     else cards.push(id);
     list.push(id);
   }
@@ -203,7 +204,7 @@ addSpecialists('motor', {
     8,
     109,
     'Nine Banners · Minelayer',
-    'Park for 2 seconds to lay a concealed ground mine. Move to a fresh site between drops. Rearms in 12 seconds. Detectors sweep mines. Up to 3 per Jackal and 12 per army.',
+    'Park for 2 seconds to lay a concealed mine. Move at least 78 to extend the line. Rearms in 12 seconds. Mines expire after 54 seconds. Detectors and scans sweep them. Up to 3 per Jackal and 12 per army.',
     { faction: 2, range: 105, damage: 17, delay: 0.85 }
   ),
   hook: troop(
@@ -267,9 +268,9 @@ const specialistLines = specialistWorks.map(source => troops.filter(k => types[k
 
 // Shot tags survive the firer being destroyed or changing hands in flight.
 function specialistShot(u, s) {
+  s.specialist = u.type;
   if (u.type === 'frostwheel') s.chill = true;
   if (u.type === 'kiln') s.burn = true;
-  if (u.type === 'arbalest' || u.type === 'silencer' || u.type === 'hook') s.specialist = u.type;
 }
 
 function specialistImpact(g, s, v) {
@@ -343,8 +344,8 @@ function interceptShot(g, s) {
   );
   if (!u) return false;
   u.fireAt = g.time + types.interdictor.delay;
-  g.effect('arc', u, { to: point(p), color: '#ffcc82' });
-  g.effect('impact', p, { side: u.side, heavy: false });
+  g.effect('arc', u, { to: point(p), color: '#ffcc82', intercept: true });
+  g.effect('impact', p, { side: u.side, heavy: false, air: true });
   return true;
 }
 

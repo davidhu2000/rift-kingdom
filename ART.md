@@ -4,6 +4,10 @@ The illustrations below were made for this game with OpenAI’s built-in image g
 
 The eight painted terrain maps still determine the coastline, roads and passable ground. [The renderer](view.js) layers each world’s landmarks, settlements, lanterns, machinery and vegetation over that terrain. The PNG sections below give the generation prompts where available.
 
+## Specialist workshops
+
+The [vehicles](specialistmodels.js), [aircraft and infantry](specialistwing.js) and [workshops and defenses](specialistworks.js) use original procedural meshes. The same geometry supplies production cards, the Field manual and battlefield views. Wheels turn with distance traveled, turrets track targets independently and the Intercept Array turns toward the shell it intercepts. Team paint, animation frames and reduced-motion settings stay in the renderer.
+
 ## The Nine Provinces
 
 [Jiang Heng aboard his repair ship](assets/jiang-heng.png) is original key art for the strategic campaign. The painting shows a civil engineer holding a brass compass as he approaches a fractured orbital aqueduct. Dark pine work clothes, amber work lights and the glow from the river delta connect Jiang to the communities he helps.

@@ -13,6 +13,16 @@ function armyColor(g, id, local) {
   return factions[g.teams[id].side].color;
 }
 const colorLights = new Map();
+const specialistLight = {
+  arbalest: '#8dffe3',
+  frostwheel: '#70ddff',
+  silencer: '#c793ff',
+  hook: '#ffcb65',
+  grenadier: '#ff9247',
+  flak: '#ffd574',
+  kiln: '#ff6627',
+  deadfall: '#ffb75d',
+};
 // A shared falloff keeps contact shadows soft at every camera scale.
 let shadowStamp;
 function contact(ctx, x, y, w, h, opacity = 0.75) {
@@ -856,6 +866,22 @@ class Battlefield {
       light(ctx, u.x, y, b.w * 0.37, '#49dcff', 0.34);
     }
     if (u.overdrive > g.time) light(ctx, u.x, u.y, b.w * 0.53, '#ff6438', 0.5);
+    if (u.chilled > g.time) {
+      const r = u.radius + 6;
+      oval(ctx, u.x, u.y, r, r * 0.65, '#63caff38', '#93efffcc', 1.5);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        line(
+          ctx,
+          u.x + Math.cos(a) * r,
+          u.y + Math.sin(a) * r * 0.65,
+          u.x + Math.cos(a) * (r + 4),
+          u.y + Math.sin(a) * (r + 4) * 0.65 - 6,
+          '#cdffff',
+          2
+        );
+      }
+    }
     if (u.guarded > g.time && g.time - u.hitAt < 0.5)
       oval(ctx, u.x, y + b.h * 0.5, b.w * 0.58, b.h * 0.57, '#ffac5823', '#ffa856cb', 2);
     if (u.deployed)
@@ -1168,10 +1194,24 @@ class Battlefield {
     const [x, y] = sample(t);
     if (!this.onScreen({ x, y }, 80)) return;
     if (this.game.options.fog && !replay?.reveal && !this.game.vision[this.local].lit[fogIndex({ x, y })]) return;
-    const color = fieldKits[s.legend]?.color || pulseColors[s.side];
+    const color = specialistLight[s.specialist] || fieldKits[s.legend]?.color || pulseColors[s.side];
     const r = s.heavy ? 4 : 2;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    if (s.specialist === 'kiln' && settings.quality !== 'low') {
+      for (let i = 0; i < 8; i++) {
+        const q = t * (1 - i / 9),
+          [a, b] = sample(q);
+        light(ctx, a, b - 5 * Math.sin(i * 2 + t * 4) * q, 9 + 20 * q, color, 0.53);
+      }
+    } else if (s.specialist === 'arbalest') {
+      line(ctx, ...sample(Math.max(0, t - 0.4)), x, y, color, 3);
+      line(ctx, ...sample(Math.max(0, t - 0.18)), x, y, '#ffffff', 1.5);
+    } else if (s.specialist === 'silencer') {
+      oval(ctx, x, y, 6 + 9 * t, 3 + 5 * t, null, color, 2);
+    } else if (s.specialist === 'grenadier') {
+      oval(ctx, x, y, 5, 5, '#ff7929', '#ffdb94', 1.5);
+    }
     for (let i = 0; i < 7; i++) {
       const a = Math.max(0, t - i * 0.037),
         b = Math.max(0, a - 0.037);
@@ -1222,6 +1262,12 @@ class Battlefield {
     } else if (kind === 'warp') {
       light(ctx, x, y - 28, k * 55, '#60efff', k);
       for (let i = 0; i < 3; i++) oval(ctx, x, y - 80 * t + i * 12, 32 * k, 17 * k, null, '#97faff', k * 3.7);
+    } else if (kind === 'arc' && e.intercept) {
+      const tx = e.to.x,
+        ty = e.to.y - 57;
+      line(ctx, x, y - 48, tx, ty, e.color, 4 * k);
+      line(ctx, x, y - 48, tx, ty, '#ffffed', 1.7 * k);
+      oval(ctx, tx, ty, 5 + 23 * t, 5 + 23 * t, null, e.color, 2 * k);
     } else if (kind === 'arc') {
       const tx = e.to.x,
         ty = e.to.y - (e.air ? 48 : 0);

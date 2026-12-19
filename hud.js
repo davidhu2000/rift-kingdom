@@ -565,6 +565,26 @@ function actionButton(key, u) {
     '</button>'
   );
 }
+function specialistStatus(u) {
+  if (u.disabled > game.time || (u.building && !game.teams[u.team].online)) return 'Offline';
+  if (u.type === 'interdictor')
+    return u.fireAt > game.time ? 'Reloading · ' + Math.ceil(u.fireAt - game.time) + 's' : 'Intercept ready';
+  if (u.type === 'jackal') {
+    const mines = game.story.mines || [];
+    const count = mines.filter(m => m.source === u.id).length;
+    const status =
+      count >= 3 || mines.filter(m => m.team === u.team).length >= 12
+        ? 'Limit reached'
+        : u.mineAt > game.time
+          ? 'Rearm ' + Math.ceil(u.mineAt - game.time) + 's'
+          : mines.some(m => game.allied(m.team, u.team) && near(m, u, 78))
+            ? 'Move to lay'
+            : u.parkedSince == null
+              ? 'Park to lay'
+              : 'Laying mine';
+    return count + '/3 mines · ' + status;
+  }
+}
 function drawSelection(force = false) {
   const units = selected().filter(u => view.sees(game, u) && !u.inside);
   if (ui.relocate && (units[0]?.id !== ui.relocate || units[0].team !== seat)) cancelMode();
@@ -582,7 +602,8 @@ function drawSelection(force = false) {
     d = types[u.type];
   const gridStatus =
     units.length === 1 && active(u) && (u.team === seat || u.type === 'district')
-      ? {
+      ? (d.specialist && specialistStatus(u)) ||
+        {
           kite: u.moving ? 'In transit' : u.linked ? 'Grid linked' : 'No link',
           lantern: u.linked ? 'Grid linked' : 'No link',
           sunwell: u.linked ? 'Grid source' : 'Offline',

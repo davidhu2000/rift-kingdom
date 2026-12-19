@@ -38,6 +38,10 @@
 #tray #catalog:is([data-category=market],[data-category=specialists]){grid-template-columns:minmax(0,1fr)}
 #tray #catalog[data-category=specialists]{grid-template-rows:repeat(4,minmax(70px,1fr))}
 #tray #catalog[data-category=specialists] .card{height:100%;max-height:120px;border-left-color:var(--team)}
+@media(min-width:660px) and (max-height:640px){
+  #tray #catalog[data-category=specialists]{grid-template:repeat(2,minmax(70px,1fr))/repeat(2,minmax(0,1fr))}
+  #tray #catalog[data-category=specialists] .card{padding:4px;gap:5px}
+}
 #catalog .card:has(.contract){
   height:clamp(74px,10.8vh,112px);flex-direction:row;align-items:center;gap:8px;padding:6px 10px;
   background:radial-gradient(ellipse at 16% 35%,#3c4b56,#223443 50%,#142330 95%);border-left:2px solid var(--gold);

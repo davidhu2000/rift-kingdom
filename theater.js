@@ -525,8 +525,16 @@ function waveTick(g) {
     );
     const heavy = endless && wave >= 10;
     const walkers = heavy ? Math.min(4, Math.floor(wave / 5)) : wave === s.maxWaves ? 2 : 0;
+    // Rotate one specialist role into each assault without adding extra bodies.
+    let specialist;
+    if (endless && g.options.rulesVersion >= 10 && wave >= 3) {
+      const line = ['grenadier', ...specialistLines[g.teams[1].side]].filter(k => types[k].damage);
+      const unit = line[(wave - 3) % line.length];
+      if (!air || types[unit].domain === 'air') specialist = unit;
+    }
     for (let i = 0; i < count; i++) {
-      if (air) roster.push((i + wave) % (wave > 10 ? 3 : 4) ? 'fighter' : 'bomber');
+      if (specialist && i >= walkers && i % 9 === 5) roster.push(specialist);
+      else if (air) roster.push((i + wave) % (wave > 10 ? 3 : 4) ? 'fighter' : 'bomber');
       else if (province && i === 0 && wave > 1) roster.push(['qilin', 'siege', 'chimera'][g.teams[1].side]);
       else if (i < walkers && province?.kind !== 'rescue') roster.push('titan');
       else if (wave > 3 && i % 7 === 0) roster.push('siege');
@@ -546,7 +554,8 @@ function waveTick(g) {
     }
     if (wave === 3 && g.mission) missionUpdate(g);
     const warning = air ? 'Air assault' : walkers ? 'Heavy assault' : 'Incoming';
-    g.message(-1, 'warning', 'Wave ' + wave + (endless ? ' · ' + warning : ' of ' + s.maxWaves), home);
+    const detail = roster.includes(specialist) ? ' · ' + types[specialist].name : '';
+    g.message(-1, 'warning', 'Wave ' + wave + (endless ? ' · ' + warning + detail : ' of ' + s.maxWaves), home);
     const interval = s.kind === 'defense' ? 47 : 42;
     s.nextWave = g.time + (heavy ? Math.max(24, interval - (wave - 9)) : interval);
   }
