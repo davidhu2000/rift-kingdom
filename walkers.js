@@ -22,6 +22,7 @@ const gaitMeshes = new Map(),
 let gaitPixels = 0,
   poseBudget = Infinity;
 function gaitModel(u, phase, amount, paint, kick) {
+  if (u.guardian) return shanhe.guardianModel(phase, amount);
   if (u.type === 'hero') return championModel(u.legend, u.side, phase, amount, paint, kick);
   if (types[u.type].infantry) return infantryModel(u.type, u.side, phase, amount);
   if (u.type === 'crown') return colossusModel(phase, amount);
@@ -37,9 +38,9 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const amount = Math.round(f.weight * 4) / 4;
   const phase = amount ? (Math.round(f.phase * steps) % steps) / steps : null;
   const hero = u.type === 'hero';
-  const pose = [u.type, u.side, u.legend, phase, amount, hero ? paint : '', f.kick].join(':');
+  const pose = [u.type, u.side, u.legend, u.guardian, phase, amount, hero ? paint : '', f.kick].join(':');
   const distant = scale < (types[u.type].raid ? 0.85 : 1.35);
-  const size = Math.round(gait.pixels * (low ? 0.56 : distant ? 0.74 : 1));
+  const size = Math.round(gait.pixels * (u.guardian ? 1.3 : 1) * (low ? 0.56 : distant ? 0.74 : 1));
   const key = [pose, turn, size, paint].join(':');
   const cached = gaitFrames.get(key);
   if (cached) {
@@ -65,8 +66,8 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const yaw = (turn * 2 * Math.PI) / headings,
     c = Math.cos(yaw),
     s = Math.sin(yaw),
-    half = hero ? 94 : 72,
-    base = hero ? 125 : 102,
+    half = hero || u.guardian ? 94 : 72,
+    base = u.guardian ? 136 : hero ? 125 : 102,
     k = size / (half * 2);
   function project(p, screen) {
     const x = p[0],

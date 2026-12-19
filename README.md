@@ -74,11 +74,27 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 - **Move a building** by selecting it and choosing **Move** or pressing **M**. Click a green site within another structure’s or builder’s construction range. Right-click or press **Esc** to cancel. Relocation is free and keeps health, construction progress, garrisons, production queues and rally points. Mission landmarks and neutral sites stay fixed.
 - **Assign group** saves the selected units under a number from **1–9**. You can also use **Ctrl + 1** to save Group 1. Press **1** or click its numbered portrait to recall it. Press the number twice to jump to the group. With nothing selected, **Ctrl + 1** clears that slot. Your groups stay private in multiplayer and are included in local saves.
 
-**Shanhe Works** moves its power network across the battlefield. **Meridian Combine** favors heavy armor and recycles wrecks at a Scrapworks. **Nine Banners** can drive its headquarters to a new frontier and finance the next attack by raiding supply lines. Across all commanders, the **Field manual** covers 44 trainable units, 25 constructible structures and nine research projects.
+### War Council
+
+Open **Choose path** with **Shift + F** or tap your faction crest in the upper left. Use faction orders immediately or scout before you commit. You get one path per battle. On touch screens, tap an order once to read its effect and again to issue it. Aiming orders also need a target on the map.
+
+| Faction | Try this opening with a Base start | Choose a path |
+| --- | --- | --- |
+| **Shanhe Works** | Route power to **Industry** for 30% faster production. Park a Sun Kite by a crossing, project a bridge and set a forward rally. Combine three parked machines for a **Jade Colossus** and keep it near the grid. | **Fortress engineering** doubles the health of light walls and sentries and extends their lifetime from 40 to 90 seconds. **Mobile warfare** extends bridges from 352 to 560 and lets armor use forward rallies. |
+| **Meridian Combine** | Attach a permanent **Armor bay** or **Flight deck** to a Factory. Select nearby tanks and refit their weapons without losing rank or health percentage. Overclock doubles output. Switch it off before 100% heat or production stops for eight seconds. | **Heavy mechanized** makes refits cheaper and faster and lets Armor bays repair your chassis and fit Ironclads early. **Air supremacy** lets Flight decks launch bombers without a Lab, train aircraft faster and service a wider area. |
+| **Nine Banners** | Press **V** on an idle Black Market to drive it to the front. Deploy and sign **Wind** for Windriders or **Stone** for Rockbreakers. Seize a damaged enemy vehicle with a nearby commander, engineer or freight raider. Hire copies at 80% of the original cost. | **Guerrilla warfare** supports two hideouts, cloaks ambush teams for five seconds and raises the seizure threshold from 45% to 60% health. **Mercenary empire** lets you sign both clans and cuts hiring cooldowns by 35%. |
+
+Shanhe can switch circuits every 12 seconds. **Shields** restores 8% shield per second to units on the grid even under fire. **Weapons** gives them 15% more damage. Keep your network intact. A projected bridge collapses five seconds after losing its link.
+
+Meridian’s Juggernauts, Cloudbreakers, Kilns and Ironclads all refit within 260 of a Factory. Select the vehicles, then open the War Council. The price includes the upgrade cost and a fitting fee. The vehicles must stop while their crews work.
+
+Nine Banners can build a **Hideout** near a friendly ground unit. Gather up to five fighters at a deployed Black Market and send them to the exit with **Ambush**. The hideout is exposed for seven seconds. Visit enemy ruins within 45 seconds to salvage 30% of the building cost.
+
+These orders work in new Skirmish, Last Stand, Colossus raid, multiplayer and Nine Provinces battles. Training and The Jade Mandate keep their scripted rules.
 
 ### Specialist workshops
 
-Build a **Factory**, then open **Construction** and place your faction’s workshop. Select it to see its three units and defense together. Each workshop adds six army slots. Open **Field manual → Specialists** to compare the factions.
+Build a **Sky Loom** for Shanhe, a **Factory** for Meridian or a **Black Market** for Nine Banners. Then open **Construction** and place your faction’s workshop. Select it to see its three units and defense together. Each workshop adds six army slots. Open **Field manual → Specialists** to compare the factions.
 
 | Workshop | Field tactics | Powered defense |
 | --- | --- | --- |
@@ -163,6 +179,7 @@ A powered **Sunwell** starts a line. **Lanterns** and stationary **Sun Kites** p
 | Issue a contextual order, queue a waypoint | Click or right-click a target, hold Shift to queue |
 | Move, attack move, change formation | M, Shift + A, Q. After M or Shift + A, drag to set facing and match the slowest unit's pace. |
 | Patrol, guard, stop, hold position, seek | R, Shift + D, Shift + S, G, E |
+| Open War Council | Shift + F |
 | Deploy, unload | V, U |
 | Select army, next idle unit, next harvester | F, I, J |
 | Select matching types map-wide, cycle idle producers | Shift + W, O |
@@ -217,7 +234,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.11 supports saves and replays from 0.5 through 0.10. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new battle to use specialist workshops. All multiplayer participants need the same version.
+Version 0.12 supports saves and replays from 0.5 through 0.11. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new battle to use the War Council. All multiplayer participants need the same version.
 
 Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 
@@ -228,6 +245,7 @@ Three manual slots, a quick save and an optional once-a-minute autosave live in 
 The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for commanders, mounts, vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 273 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
+- [warpaths.js](warpaths.js) routes faction orders to [Shanhe](shanhe.js), [Meridian](meridian.js) and [Nine Banners](clans.js). [council.js](council.js) presents the options and [tactics.js](tactics.js) plans computer responses.
 - [legends.js](legends.js) handles commander skills and ranks. [fieldcraft.js](fieldcraft.js) defines weapons and automatic specialties, and [strikes.js](strikes.js) handles aimed attacks. [banners.js](banners.js) handles raiding, stolen plans, salvage and the mobile HQ.
 - [theater.js](theater.js), [campaign.js](campaign.js), [raids.js](raids.js) and [commanders.js](commanders.js) define missions, bosses and computer players.
 - [view.js](view.js) renders the battlefield with [3D models](models.js) for [walkers and infantry](walkers.js), [rovers](rovers.js), [aircraft](flight.js), [rotorcraft](rotorcraft.js), [ships](fleet.js) and [destruction effects](battlefx.js). [app.js](app.js) runs the game loop, saves and replays.

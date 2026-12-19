@@ -759,6 +759,8 @@ class Battlefield {
     }
     ctx.restore();
     if (u.type === 'hook' && u.hooked) drawGrapnelTether(ctx, u, g, this);
+    if (u.guardian) shanhe.crown(ctx, u, t);
+    if (u.wing || u.refit || u.heat || u.overclock) meridian.drawUnit(ctx, u, t, g, this);
     if (u.legend === 5 && fieldKit(u) && walker && !landing && !(u.veiled > g.time && u.reveal <= g.time))
       drawPhoenix(ctx, u, walker.clock);
     if (walker?.frame.lamps && !landing && !(u.veiled > g.time && u.reveal <= g.time)) {
@@ -1132,6 +1134,8 @@ class Battlefield {
     if ((u.building || u.deployed) && reach(u))
       oval(ctx, u.x, u.y, reach(u), reach(u), color + '11', color + 'ba', 1.2 / scale);
     if (u.team !== this.local) return;
+    if (u.type === 'factory' && u.side === 1 && factionPlay(this.game))
+      oval(ctx, u.x, u.y, meridian.radius, meridian.radius, color + '10', color + 'a0', 1.4 / scale);
     const radius =
       u.type === 'crane'
         ? types.crane.detect * (this.game.teams[u.team].commander === 2 ? 1.35 : 1)
@@ -1454,6 +1458,10 @@ class Battlefield {
       team = this.local,
       s = 1 / this.scale;
     if (ui.power?.slot != null) return previewSkill(ctx, g, ui.power.slot, p);
+    if (ui.power?.faction) {
+      const t = g.teams[team];
+      return factionRules(t.side).preview(ctx, g, this, t, ui.power.faction, p);
+    }
     if (ui.power) {
       const r = powers[ui.power].radius;
       const valid =
@@ -1814,6 +1822,10 @@ class Battlefield {
     }
     if (g.options.fog && !replay?.reveal && !this.scene) this.fogLayer(g);
     this.drawTerrain(ctx, t);
+    if (factionPlay(g) && !this.scene) {
+      shanhe.draw(ctx, g, this, t);
+      clans.draw(ctx, g, this, t, ui);
+    }
     this.drawZones(ctx, g);
     drawLegendEffects(ctx, g, this.local, false);
     const visible = this.scene
@@ -1825,7 +1837,7 @@ class Battlefield {
       .sort((a, b) => (a.domain === 'air') - (b.domain === 'air') || a.y - b.y);
     poseBudget = 5;
     for (const u of actors) {
-      if (u.type === 'bridge') continue;
+      if (u.type === 'bridge' || u.span || u.screenWall) continue;
       if (u.building && u.type !== 'dock' && u.type !== 'wall') this.foundation(ctx, u);
       if (fixedWing(u)) prepareFlight(u, dt);
       else if (rotorcraft(u)) prepareRotorcraft(u, dt);
@@ -1844,7 +1856,7 @@ class Battlefield {
       if (selected || hover) this.ring(ctx, u, selected, hover);
       if (selected || ui.planned?.has(u.id)) this.orderPath(ctx, u, ui);
     }
-    for (const u of actors) if (u.type !== 'bridge') this.drawUnit(ctx, u, t);
+    for (const u of actors) if (u.type !== 'bridge' && !u.span && !u.screenWall) this.drawUnit(ctx, u, t);
     drawLegendEffects(ctx, g, this.local, true);
     this.illuminate(ctx, g, actors, t);
     for (const shot of g.shots) this.drawShot(ctx, shot, alpha);

@@ -14,7 +14,10 @@ const tacticalAI = (g, t) => !g.mission && t.difficulty !== 'story';
 function frontObjective(g, t) {
   const { id, ai, home } = t;
   if (g.story.kind === 'raid') return raidGoal(g).target;
-  if (g.story.kind === 'survival') return g.teams[1].home;
+  if (g.story.kind === 'survival') {
+    if (!factionPlay(g)) return g.teams[1].home;
+    return closest(home, g.actors, u => g.hostile(id, u.team) && near(u, home, 735) && g.visible(u, id)) || home;
+  }
   const vision = g.vision[id],
     contacts = Object.values(vision.contacts).filter(b => !g.teams[b.team].out);
   const rivals = g.teams.filter(a => !a.out && g.hostile(id, a.id));
@@ -250,21 +253,25 @@ function planBase(g, t, target, units) {
   if (g.time < ai.plan) return;
   ai.plan = g.time + mode.plan;
   const power = powerBuilding(t.side);
-  const program = [power, 'barracks', 'refinery', 'factory'];
-  if (t.side === 2) program.splice(3, 0, 'market');
-  if (!t.side && !g.mission) program.push('loom', 'lantern');
+  const modern = factionPlay(g);
+  const motor = modern && t.side === 2 ? 'market' : 'factory';
+  const program = [power, 'barracks', 'refinery', motor];
+  if (t.side === 2 && !modern) program.splice(3, 0, 'market');
+  if (!t.side && !g.mission) program.splice(modern ? 3 : 4, 0, 'loom', 'lantern');
   program.push('relay', 'tower');
-  if (t.style === 'air') program.push('hangar', power, 'lab', 'hangar');
+  if (t.style === 'air' || (modern && t.path === 'air')) program.push('hangar', power, 'lab', 'hangar');
   if (t.style === 'fortify') program.push('tower', 'antiair', power, 'tower');
   if (t.style === 'fortify' && tacticalAI(g, t)) program.push('bunker');
   if (naval) program.push('dock', 'hangar', 'antiair');
-  if (t.style === 'rush') program.push('factory');
-  program.push(power, 'lab', 'refinery', 'hangar', 'antiair', 'tower', power, 'factory', 'nexus', 'tower', 'antiair');
+  if (t.style === 'rush') program.push(motor);
+  program.push(power, 'lab', 'refinery', 'hangar', 'antiair', 'tower', power, motor, 'nexus', 'tower', 'antiair');
   if (g.options.rulesVersion >= 10 && !g.mission) {
-    program.splice(program.indexOf('lab') + 1, 0, specialistWorks[t.side]);
+    const workshop = modern && t.path !== 'air' ? program.indexOf('relay') : program.indexOf('lab');
+    program.splice(workshop + 1, 0, specialistWorks[t.side]);
     program.splice(program.lastIndexOf('antiair'), 0, specialistDefenses[t.side]);
   }
   if (!g.mission && t.side !== 2) program.splice(program.indexOf('nexus'), 0, t.side ? 'forge' : 'lantern');
+  if (modern && t.side === 0) program.push('lantern', 'lantern');
   if ((!t.online && t.blackout < g.time) || (t.supply - t.demand < 30 && count(power) < 5)) {
     if (!units.some(u => u.type === power && !active(u))) computerBuild(g, t, power, t.home);
     return;
@@ -287,6 +294,7 @@ function planBase(g, t, target, units) {
   for (const type of program) {
     requests[type] = (requests[type] || 0) + 1;
     if (count(type) >= requests[type]) continue;
+    if (modern && type === 'hangar' && t.ready.hangar >= requests[type]) continue;
     if (type === 'nexus' && (!g.options.superpowers || g.mission || t.difficulty === 'story')) continue;
     if (type === 'dock' && g.story.kind === 'landing') continue;
     if (type === 'refinery' && count(type) && t.credits < 1500) continue;
@@ -397,7 +405,7 @@ function aiProduce(g, t, units, target) {
     'vanguard',
   ];
   const roster =
-    t.style === 'air'
+    t.style === 'air' || (factionPlay(g) && t.path === 'air')
       ? ['fighter', 'ranger', 'fighter', 'bomber', 'wisp', 'fighter', 'vanguard', 'bomber']
       : island
         ? fleet
@@ -407,6 +415,11 @@ function aiProduce(g, t, units, target) {
             ? ['strider', 'siege', 'vanguard', 'wisp', 'ranger', 'fighter', 'siege']
             : ground;
   const specialists = g.options.rulesVersion >= 10 && !g.mission;
+  if (factionPlay(g) && !island) {
+    if (!t.side) roster.splice(1, 0, 'skimmer', 'strider');
+    if (t.path === 'armor') roster.splice(1, 0, 'vanguard');
+    if (t.path === 'guerrilla') roster.splice(1, 0, 'corsair', 'jackal');
+  }
   if (specialists) {
     if (!island) roster.splice(2, 0, count('ranger') >= 3 && !count('medic') ? 'medic' : 'grenadier');
     if (ready[specialistWorks[t.side]]) {
@@ -572,7 +585,7 @@ function navalOrders(g, t, units, target) {
       if (cell < 0) continue;
       u.landingSite = centerOf(cell);
       giveOrder(g, [u], 'move', u.landingSite);
-    } else if (near(u, t.home, 460)) {
+    } else if (near(u, t.home, 460) && !(factionPlay(g) && g.story.kind === 'survival')) {
       const boarding = units.filter(a => a.order?.mode === 'enter' && a.order.id === u.id).length;
       const seats = types[u.type].seats - carrying(u) - boarding;
       if (seats <= 0) continue;
@@ -593,7 +606,7 @@ function navalOrders(g, t, units, target) {
 function aiPowers(g, t, target, army) {
   const id = t.id,
     ready = key => t.powers[key] >= powers[key].cooldown && g.powerOnline(t, key);
-  if (ready('strike') && g.story.kind !== 'countdown') {
+  if (ready('strike') && g.story.kind !== 'countdown' && target !== t.home) {
     if (ready('scan')) g.cast(id, 'scan', target);
     if (target !== t.ai.search) g.cast(id, 'strike', target);
   } else if (
@@ -609,7 +622,7 @@ function aiPowers(g, t, target, army) {
     const fighting = army.find(u => u.hitAt > g.time - 3 && u.target);
     if (fighting && g.nearby(fighting, 215).filter(u => u.team === id).length > 2) g.cast(id, 'field', fighting);
   }
-  if (ready('drop') && army.some(u => near(u, target, 520))) {
+  if (target !== t.home && ready('drop') && army.some(u => near(u, target, 520))) {
     const p = army.find(u => near(u, target, 490) && g.nav.free(u.x, u.y));
     if (p) g.cast(id, 'drop', p);
   }
@@ -746,8 +759,8 @@ function fieldOrdersAI(g, t, units) {
 function advanceSquad(g, t, squad, objective) {
   const { id, style, ai } = t;
   const contacts = Object.values(g.vision[id].contacts);
-  const air = style === 'air',
-    rush = style === 'rush';
+  const air = style === 'air' || (factionPlay(g) && t.path === 'air'),
+    rush = style === 'rush' || (factionPlay(g) && t.path === 'guerrilla');
   if (air || rush || (squad.length >= 9 && ai.wave % 2)) {
     const priority = air ? ['nexus', 'hangar', 'factory', 'refinery'] : ['refinery', 'plant', 'sunwell'];
     const secondary = closest(
@@ -801,13 +814,21 @@ function think(g, t) {
     tactical = tacticalAI(g, t);
   for (const u of units) if (u.building && u.hp < u.max * 0.72 && t.credits > 520) u.repair = true;
   scoutReport(g, t);
+  if (factionPlay(g)) factionTactics(g, t, units, target);
   planBase(g, t, target, units);
   covertOrders(g, t, units, target);
   aiProduce(g, t, units, target);
   claimNeutral(g, t, units);
   if (tactical) fieldOrdersAI(g, t, units);
   const army = units.filter(
-    u => isFighter(u) && active(u) && u.domain !== 'sea' && !u.service && !u.deployed && u.order?.mode !== 'enter'
+    u =>
+      isFighter(u) &&
+      active(u) &&
+      u.domain !== 'sea' &&
+      !u.service &&
+      !u.deployed &&
+      !u.refit &&
+      u.order?.mode !== 'enter'
   );
   if (t.side === 2 && !g.mission && !cooperative(g.story.kind)) raidSupplies(g, t, army, target);
   if (g.options.rulesVersion >= 7)

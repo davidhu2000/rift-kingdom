@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.11.0';
+const gameVersion = '0.12.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -350,9 +350,10 @@ const manualKeys = [
   ['Tactical pause / execute', 'K / Enter'],
   ['Undo planned order', 'Ctrl or ⌘ + Z'],
   ['Cancel / pause', 'Esc / P'],
+  ['War Council · Paths and faction orders', 'Shift + F'],
   ['Sky Loom · Shanhe', 'Shift + B'],
   ['Black Market · Nine Banners', 'Shift + B'],
-  ['Pack or deploy HQ · Nine Banners', 'V'],
+  ['Pack or deploy HQ or market · Nine Banners', 'V'],
   ['Quick save / load', 'F5 / F9'],
   ['Chat / ping', 'Enter / Alt + click'],
   ['Match roster and connection', 'Backtick / signal bars'],
@@ -404,14 +405,53 @@ function manualScreen() {
   if (manualTab === 'field') {
     const lessons = [
       [
+        'bell',
+        'Open the War Council',
+        'Press Shift + F or tap your faction crest at the top left. Orders are available immediately. Scout first, then choose one of two paths for this battle. Training and Jade Mandate use their own rules.',
+      ],
+      [
+        'kite',
+        'Shanhe · Change the battlefield',
+        'Switch grid power every 12s. Target water to span two clear banks, or place walls and guns beside a live node. Fortress engineering makes defenses last longer. Mobile warfare extends bridges and sends armor to forward rallies.',
+      ],
+      [
+        'strider',
+        'Shanhe · Assemble a guardian',
+        'Park three Skimmers, Striders, Frostwheels or Vanguards near your grid. Choose Jade Colossus to combine them for 520 credits. The guardian draws strength from the grid and takes the Atlas slot.',
+      ],
+      [
+        'factory',
+        'Meridian · Choose a wing',
+        'Fit one permanent wing to each Factory. Armor bays speed vehicle production. Flight decks build aircraft. Overclock doubles output, but 100% heat stops production for 8s. Switch it off to cool.',
+        1,
+      ],
+      [
+        'breaker',
+        'Meridian · Keep the crew',
+        'Select Juggernauts, Kilns, Cloudbreakers or Ironclads within 260 of a Factory to refit them. Heavy mechanized gets cheaper refits and early Ironclads. Air supremacy launches bombers from Flight decks without a Lab.',
+        1,
+      ],
+      [
+        'camp',
+        'Nine Banners · Fight on the move',
+        'Press V to pack an idle Black Market. Deploy near the front and sign Wind for anti-air Windriders or Stone for Rockbreakers. Mercenary empire can sign both. Send raiders to enemy ruins within 45s to recover credits.',
+        2,
+      ],
+      [
+        'hideout',
+        'Nine Banners · Strike from cover',
+        'Place a hideout beside a scout. Ambush sends up to five fighters from a market to that hideout. Guerrilla warfare cloaks the squad for 5s. Bring a commander, engineer or raider near a damaged vehicle to seize and copy it.',
+        2,
+      ],
+      [
         'refinery',
         'Fund the base',
-        'Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Build more harvesters at the Factory.',
+        'Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Order more from Vehicles at a Factory or Black Market.',
       ],
       [
         'arsenal',
         'Open a workshop',
-        'Build a Factory, then your Jade Pavilion, Siege Arsenal or Freeport. Select the workshop to train its three units or place its defense. The Specialists page lists each unit’s requirements.',
+        'A Sky Loom opens the Jade Pavilion, a Factory opens the Siege Arsenal and a Black Market opens the Freeport. Select the workshop to train its three units or place its defense. The Specialists page lists each unit’s requirements.',
         1,
       ],
       [
@@ -513,6 +553,10 @@ function manualScreen() {
           : [
               'hq',
               'caravan',
+              'camp',
+              'hideout',
+              'windrider',
+              'rockbreaker',
               ...structures,
               ...troops,
               'uplink',
@@ -523,11 +567,17 @@ function manualScreen() {
               'crown',
               'tidal',
               'shard',
-            ].filter(k => inRoster(k, bookSide));
+            ].filter(k => inRoster(k, bookSide) && !(bookSide === 2 && k === 'factory'));
     if (!catalog.includes(bookEntry)) bookEntry = catalog[0];
     const d = types[bookEntry] || powers[bookEntry],
       side = bookSide,
-      perk = !types[bookEntry];
+      perk = !types[bookEntry],
+      clan = { windrider: 'Wind Clan', rockbreaker: 'Stone Clan' }[bookEntry],
+      needs = {
+        camp: 'Pack a Black Market',
+        hideout: 'War Council + Black Market',
+        skimmer: !side && 'Sky Loom or Factory',
+      }[bookEntry];
     const values = {
       Integrity: d.hp ? Math.round(d.hp * (side === 1 && !d.building ? 1.15 : 1)) : 0,
       Damage: d.damage ? Math.round(d.damage * (side === 1 ? 1.1 : 1)) : 0,
@@ -537,12 +587,20 @@ function manualScreen() {
       Capacity: d.cap,
       Cost: d.cost ? currency(d.cost) : 0,
       Scrap: bookEntry === 'chimera' && '2 (1 with Meng Qi)',
-      Time: d.time && d.time + ' s',
+      Time: clan ? 'Instant hire' : d.time && d.time + ' s',
       Cooldown: d.cooldown && d.cooldown + ' s',
-      Requires: [d.source, d.requires, ...(d.requiresTech || [])]
-        .filter(Boolean)
-        .map(k => displayName(types[k === 'plant' ? powerBuilding(side) : k], side))
-        .join(' + '),
+      Requires: clan
+        ? 'Black Market + ' + clan
+        : needs ||
+          [d.source, bookEntry === 'pavilion' ? 'loom' : d.requires, ...(d.requiresTech || [])]
+            .filter(Boolean)
+            .map(k =>
+              displayName(
+                types[k === 'plant' ? powerBuilding(side) : k === 'factory' && side === 2 ? 'market' : k],
+                side
+              )
+            )
+            .join(' + '),
       Commander: d.commander == null ? '' : cast[d.commander][0],
     };
     body = `<div class="book"><section><div class="catalog-index">${catalog
@@ -560,7 +618,7 @@ function manualScreen() {
       .join('')}</div></section>
       <section class="spec" style="--team:${factions[side].color}">${factionPicker('bookside', side)}
       <div class="spec-image">${perk ? icon(bookEntry) : unitPicture(d.icon || bookEntry, side, 600, 400)}</div>
-      <small>${d.role || 'Command power'}</small><h3>${displayName(d, side)}</h3><p>${unitDescription(d, side)}</p>
+      <small>${d.role || 'Command power'}</small><h3>${displayName(d, side)}</h3><p>${perk ? unitDescription(d, side) : factionDescription(bookEntry, side)}</p>
       <div class="spec-values">${Object.entries(values)
         .filter(([, v]) => v)
         .map(([k, v]) => '<div>' + k + ' <b>' + v + '</b></div>')

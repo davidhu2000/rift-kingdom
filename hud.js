@@ -20,6 +20,7 @@ const hotkeys = {
   strike: 'N',
 };
 const commands = {
+  council: ['star', 'War Council', '⇧F', 'Open faction orders for this selection and choose a path for this battle.'],
   works: ['network', 'Sky Loom', '⇧B', 'Open research and production at this Sky Loom.'],
   market: ['cash', 'Black Market', '⇧B', 'Hire mercenaries and spend scrap.'],
   move: [
@@ -72,7 +73,11 @@ function tipFor(type) {
     d.power && (d.power > 0 ? '+' : '') + d.power + ' power',
     d.cap && '+' + d.cap + ' slots',
   ];
-  return [displayName(d, side), d.role + ' · ' + stats.filter(Boolean).join(' · '), unitDescription(d, side)].join('|');
+  return [
+    displayName(d, side),
+    d.role + ' · ' + stats.filter(Boolean).join(' · '),
+    factionPlay(game) ? factionDescription(type, side) : unitDescription(d, side),
+  ].join('|');
 }
 function hideTip() {
   clearTimeout(tipTimer);
@@ -255,6 +260,7 @@ function tab(key, open = true, workshop = false) {
     .filter(
       k =>
         inRoster(k, side, game.teams[seat].commander) &&
+        !(k === 'factory' && side === 2 && factionPlay(game)) &&
         (!types[k].specialist || game.options.rulesVersion >= 10) &&
         !((k === 'dock' && !maps[game.map].naval) || (k === 'nexus' && !game.options.superpowers))
     )
@@ -349,7 +355,7 @@ function useCard(type, shift = false) {
     updateCards();
     audio.play('click');
   } else {
-    const src = selected().find(u => u.team === seat && u.type === d.source);
+    const src = selected().find(u => u.team === seat && u.building && canProduce(game, u, type));
     if (dispatch({ act: 'train', type, id: src?.id, shift })) audio.play('select');
   }
 }
@@ -502,10 +508,16 @@ function selectionActions(units) {
   if (u.building) {
     const buttons = movableBuilding(u) && units.length === 1 ? ['relocate'] : [];
     if (!active(u)) return [...buttons, 'cancel'];
+    if (
+      factionPlay(game) &&
+      ['factory', 'hq', 'loom', 'kite', 'sunwell', 'lantern', 'market', 'hideout'].includes(u.type)
+    )
+      buttons.push('council');
+    if (u.type === 'market' && u.side === 2 && factionPlay(game)) buttons.push('deploy');
     if (u.type === 'loom' && !game.teams[seat].side) buttons.push('works');
     if (u.type === 'market' && u.side === 2) buttons.push('market');
     if (u.type === 'hq' && u.side === 2) buttons.push('deploy');
-    if (troops.some(k => types[k].source === u.type)) buttons.push('rally', 'primary');
+    if (troops.some(k => canProduce(game, u, k))) buttons.push('rally', 'primary');
     if (carrying(u)) buttons.push('unload');
     if (u.queue.length) buttons.push('pause');
     buttons.push('fix');
@@ -513,11 +525,19 @@ function selectionActions(units) {
     return buttons;
   }
   const buttons = ['move'];
+  if (
+    factionPlay(game) &&
+    (u.side === 2 ||
+      units.some(v =>
+        ['kite', 'skimmer', 'strider', 'vanguard', 'frostwheel', 'flak', 'siege', 'breaker'].includes(v.type)
+      ))
+  )
+    buttons.push('council');
   if (units.some(isFighter)) buttons.push('attackMove', 'guard', 'patrol');
   if (units.some(v => v.type === 'engineer')) buttons.push('capture', 'repair');
   if (units.some(v => v.type === 'spy')) buttons.push('infiltrate');
   if (units.some(v => v.type === 'harvester')) buttons.push('mine');
-  if (units.some(v => ['siege', 'builder', 'caravan'].includes(v.type))) buttons.push('deploy');
+  if (units.some(v => ['siege', 'builder', 'caravan', 'camp'].includes(v.type))) buttons.push('deploy');
   if (units.some(v => types[v.type].infantry) && !units.some(v => v.building)) buttons.push('enter');
   if (units.some(v => v.passengers)) buttons.push('unload');
   if (units.length > 1) buttons.push('formation');
@@ -527,6 +547,10 @@ function selectionActions(units) {
   return buttons;
 }
 function actionButton(key, u) {
+  if (key === 'deploy' && (u.type === 'market' || u.type === 'camp')) {
+    const label = u.building ? 'Pack' : 'Deploy';
+    return `<button class="caravan" data-order="deploy" data-label="${label}" aria-label="${label} camp" data-tip="${label} camp · V|Pack an idle Black Market to move. Deploy on open ground anywhere.">${icon('deploy')}<span>V</span></button>`;
+  }
   if (key === 'deploy' && isHeadquarters(u)) {
     const label = u.building ? 'Pack' : 'Deploy';
     return `<button class="caravan" data-order="deploy" data-label="${label}" aria-label="${label} HQ" data-tip="${label} HQ · V|Keep your HQ health and army capacity. Deploy on open ground for income, construction and commander recovery.">${icon('deploy')}<span>V</span></button>`;
@@ -602,7 +626,12 @@ function drawSelection(force = false) {
     d = types[u.type];
   const gridStatus =
     units.length === 1 && active(u) && (u.team === seat || u.type === 'district')
-      ? (d.specialist && specialistStatus(u)) ||
+      ? (u.guardian && (u.energized ? 'Grid powered' : 'Jade guardian')) ||
+        (u.refit && 'Refitting') ||
+        (u.type === 'factory' && u.overclock && 'Overclocked') ||
+        (u.wing === 'foundry' && 'Armor bay') ||
+        (u.wing === 'deck' && 'Flight deck') ||
+        (d.specialist && specialistStatus(u)) ||
         {
           kite: u.moving ? 'In transit' : u.linked ? 'Grid linked' : 'No link',
           lantern: u.linked ? 'Grid linked' : 'No link',
@@ -636,12 +665,14 @@ function drawSelection(force = false) {
   ].join('|');
   if (force || signature !== lastSelection) {
     lastSelection = signature;
-    portrait(
-      $('portrait').querySelector('canvas'),
-      u.type === 'district' ? districtArt[u.district] : u.type,
-      u.side,
-      u.team
-    );
+    if (u.guardian) shanhe.portrait($('portrait').querySelector('canvas'), u);
+    else
+      portrait(
+        $('portrait').querySelector('canvas'),
+        u.type === 'district' ? districtArt[u.district] : u.type,
+        u.side,
+        u.team
+      );
     $('count').textContent = units.length > 1 ? '×' + units.length : '';
     $('role').textContent =
       units.length > 1
@@ -1083,6 +1114,7 @@ function updateHud(force = false) {
   }
   updatePowers(force);
   drawSelection(force);
+  council.update();
   presence.update();
 }
 

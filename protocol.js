@@ -112,6 +112,16 @@ const roomProtocol = (() => {
     switch (c.act) {
       case 'withdraw':
         return fields(c, ['act']);
+      case 'faction':
+        return (
+          fields(c, ['act', 'action', 'id', 'ids', 'type', 'target', 'x', 'y']) &&
+          factionCommands.has(c.action) &&
+          (c.type === undefined || (typeof c.type === 'string' && /^[a-z]{1,24}$/.test(c.type))) &&
+          (c.id === undefined || actor(c.id)) &&
+          (c.ids === undefined || (Array.isArray(c.ids) && c.ids.length <= MAX_CAP + 12 && c.ids.every(actor))) &&
+          (c.target === undefined || actor(c.target)) &&
+          ((c.x === undefined && c.y === undefined) || point(c.x, c.y))
+        );
       case 'sell':
         return fields(c, ['act', 'id', 'index']) && actor(c.id) && (c.index === undefined || c.index === -1);
       case 'cancel':

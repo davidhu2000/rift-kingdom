@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 10,
+  rulesVersion: 11,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -266,7 +266,7 @@ class Match {
       // A building can leave a visible site and relocate back into the fog.
       for (const [id, c] of Object.entries(v.contacts)) if (v.lit[fogIndex(c)]) delete v.contacts[id];
       for (const u of this.actors) {
-        if (!u.building || !v.lit[fogIndex(u)] || (u.type === 'deadfall' && !this.visible(u, t.id))) continue;
+        if (!u.building || !v.lit[fogIndex(u)] || (types[u.type].stealth && !this.visible(u, t.id))) continue;
         if (this.hostile(t.id, u.team))
           v.contacts[u.id] = {
             ...point(u),
@@ -427,6 +427,10 @@ class Match {
         t.supply += types.hq.power;
         continue;
       }
+      if (u.type === 'camp') {
+        t.cap += types.market.cap;
+        continue;
+      }
       if (!u.building) {
         if (u.type !== 'hero' && !u.expires) t.count++;
         continue;
@@ -435,11 +439,16 @@ class Match {
       if (!active(u) || u.disabled > this.time) continue;
       const d = types[u.type];
       t.ready[u.type] = (t.ready[u.type] || 0) + 1;
+      if (u.wing === 'deck' && u.side === 1) {
+        t.ready.hangar = (t.ready.hangar || 0) + 1;
+        t.ready.deck = (t.ready.deck || 0) + 1;
+      }
       t.cap += d.cap || 0;
       if (d.power > 0) t.supply += d.power;
       else t.demand -= d.power;
     }
     for (const t of this.teams) {
+      if (t.side === 2 && factionPlay(this) && t.ready.market) t.ready.factory = t.ready.market;
       if (t.ready.sunwell) {
         t.ready.plant = t.ready.sunwell;
         if (t.tech.mirrors) t.supply += 30 * t.ready.sunwell;
@@ -464,12 +473,13 @@ class Match {
     if (!t || t.out) return 'Command offline';
     if (!d || !d.cost || (d.specialist && this.options.rulesVersion < 10)) return 'Unavailable';
     if (!inRoster(type, t.side, t.commander)) return 'Unavailable to this commander';
+    if (factionPlay(this) && t.side === 2 && type === 'factory') return 'Build a Black Market for vehicles';
     if (d.limit && this.list(team, type).length >= d.limit) return 'Both gates placed';
     if (t.tech[type]) return 'Research complete';
     if (type === 'dock' && !maps[this.map].naval) return 'Requires navigable sea';
     if (type === 'nexus' && !this.options.superpowers) return 'Strategic powers disabled';
     if (d.building && !t.ready.hq && !t.ready.depot) return 'Requires a headquarters';
-    for (const req of [d.requires, d.source])
+    for (const req of productionNeeds(this, t, type))
       if (req && !t.ready[req]) return 'Requires ' + types[req === 'plant' ? powerBuilding(t.side) : req].name;
     const missing = d.requiresTech?.filter(key => !t.tech[key]);
     if (missing?.length) return 'Research ' + missing.map(key => types[key].name).join(' and ');
@@ -490,9 +500,16 @@ class Match {
     t.spent += amount;
   }
   source(team, type, id) {
-    const d = types[type],
-      favorite = this.get(id);
-    const producers = this.active(team, d.source).filter(u => u.disabled <= this.time && u.queue.length < MAX_QUEUE);
+    const favorite = this.get(id);
+    const producers = this.actors.filter(
+      u =>
+        u.team === team &&
+        u.building &&
+        active(u) &&
+        canProduce(this, u, type) &&
+        u.disabled <= this.time &&
+        u.queue.length < MAX_QUEUE
+    );
     return producers.includes(favorite)
       ? favorite
       : producers.sort((a, b) => a.queue.length - b.queue.length || Number(!!b.primary) - Number(!!a.primary))[0];
@@ -536,7 +553,7 @@ class Match {
   production(u, dt) {
     const t = this.teams[u.team],
       d = types[u.type];
-    const speed = t.online ? 1 : 0.36;
+    const speed = (t.online ? 1 : 0.36) * (factionPlay(this) && !t.side ? shanhe.production(t, u) : 1);
     if (u.progress < 1) {
       const assisted =
         !t.side &&
@@ -584,7 +601,8 @@ class Match {
         : (u.type === 'hangar' && t.commander === 5) || (u.type === 'market' && t.commander === 8)
           ? 1.3
           : 1;
-    job.progress += (dt * speed * boost) / spec.time;
+    const rate = factionPlay(this) && t.side === 1 ? meridian.rate(this, t, u, spec) : 1;
+    job.progress += (dt * speed * boost * rate) / spec.time;
     if (job.progress < 1) return;
     if (spec.research) {
       t.tech[job.type] = true;
@@ -592,7 +610,8 @@ class Match {
       if (job.type === 'mirrors') this.recount();
       this.message(u.team, 'research', spec.name + ' online', u);
     } else {
-      const unit = this.spawn(u, job.type);
+      const source = factionPlay(this) && !t.side ? shanhe.forward(this, u, job.type) : u;
+      const unit = this.spawn(source, job.type);
       if (!unit) return;
       this.message(u.team, unit.type === 'kite' ? 'kiteReady' : 'newunit', this.label(unit) + ' ready', unit, 1.5);
       t.trained++;
@@ -603,6 +622,8 @@ class Match {
   }
   buildReach(u, type, links) {
     if (!active(u)) return 0;
+    if (type === 'hideout')
+      return !u.building && !u.scripted && (u.domain === 'land' || u.domain === 'hover') ? 220 : 0;
     const linked = links ? links.has(u) : u.linked;
     if (type === 'lantern') return linked ? GRID_REACH : 0;
     if (u.type === 'kite') return linked ? GRID_RADIUS : 0;
@@ -784,6 +805,7 @@ class Match {
         ? { x: clamp(cmd.x, 16, WIDTH - 16), y: clamp(cmd.y, 16, HEIGHT - 16) }
         : null;
     const u = this.get(id);
+    if (act === 'faction') return factionOrder(this, t, cmd, pos);
     if (act === 'withdraw' && !this.options.training) {
       if (this.story.cleared != null)
         t.standExit ??= { cleared: this.story.cleared, wave: this.story.wave, time: this.time };
@@ -861,6 +883,7 @@ class Match {
     let dirty = false;
     for (const u of this.actors) {
       if (u.hp > 0) continue;
+      if (u.span) shanhe.evacuate(this, u);
       if (u.building) dirty = true;
       if (u.passengers?.length) unload(this, u, true);
       if (u.type === 'hero') {
@@ -876,6 +899,7 @@ class Match {
           );
       }
       if (!u.sold && !u.removed) {
+        if (u.building && factionPlay(this)) clans.reclaim(this, u);
         if (!u.building && !u.expires && !types[u.type].infantry && types[u.type].cost) {
           if (this.story.wrecks) this.story.wrecks.push({ ...point(u), until: this.time + 45 });
           const forge = closest(
@@ -940,6 +964,11 @@ class Match {
       this.recount();
       this.updateVision();
       if (this.options.rulesVersion >= 10) tickSpecialists(this);
+      if (factionPlay(this)) {
+        shanhe.tick(this);
+        meridian.tick(this);
+        clans.tick(this);
+      }
     }
     tickFields(this);
     for (const t of this.teams) {

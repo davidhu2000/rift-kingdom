@@ -721,7 +721,9 @@ class Navigation {
       const t = this.terrain[i];
       this.blocked[i] = t === 1 ? 7 : t === 2 || broken.includes(t) ? land : sea;
     }
+    for (const u of buildings) if (u.span && u.hp > 0) shanhe.pave(this,u);
     for (const obj of [...buildings, ...ore]) {
+      if (obj.span) continue;
       if (obj.type === 'bridge' || obj.hp <= 0 || obj.stock <= 0) continue;
       const rx = obj.radius + (obj.type === 'wall' ? 2 : 7),
         ry = obj.radius * 0.71 + 7;
