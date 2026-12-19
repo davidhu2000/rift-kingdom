@@ -5,7 +5,7 @@
 const walking = new WeakMap();
 const infantryGait = { stride: 88, frames: 16, pixels: 108, height: 0.94 };
 const walkerGaits = {
-  hero: { stride: 82, frames: 24, pixels: 192, height: 0.98 },
+  hero: { stride: 68, frames: 24, pixels: 288, height: 0.86 },
   titan: { stride: 56, frames: 32, pixels: 264, height: 0.98 },
   strider: { stride: 48, frames: 20, pixels: 164, height: 0.84 },
   aegir: { stride: 48, frames: 20, pixels: 224, height: 0.74 },
@@ -21,8 +21,8 @@ const gaitMeshes = new Map(),
   gaitFrames = new Map();
 let gaitPixels = 0,
   poseBudget = Infinity;
-function gaitModel(u, phase, amount) {
-  if (u.type === 'hero') return championModel(u.legend, u.side, phase, amount);
+function gaitModel(u, phase, amount, paint) {
+  if (u.type === 'hero') return championModel(u.legend, u.side, phase, amount, paint);
   if (types[u.type].infantry) return infantryModel(u.type, u.side, phase, amount);
   if (u.type === 'crown') return colossusModel(phase, amount);
   if (u.type === 'tidemother') return xuanwuModel(phase, amount);
@@ -36,7 +36,8 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const steps = low ? gait.frames / 2 : gait.frames;
   const amount = Math.round(f.weight * 4) / 4;
   const phase = amount ? (Math.round(f.phase * steps) % steps) / steps : null;
-  const pose = [u.type, u.side, u.legend, phase, amount].join(':');
+  const hero = u.type === 'hero';
+  const pose = [u.type, u.side, u.legend, phase, amount, hero ? paint : ''].join(':');
   const distant = scale < (types[u.type].raid ? 0.85 : 1.35);
   const size = Math.round(gait.pixels * (low ? 0.56 : distant ? 0.74 : 1));
   const key = [pose, turn, size, paint].join(':');
@@ -57,7 +58,7 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const start = performance.now();
   let mesh = gaitMeshes.get(pose);
   if (!mesh) {
-    mesh = gaitModel(u, phase, amount);
+    mesh = gaitModel(u, phase, amount, paint);
     if (gaitMeshes.size >= 48) gaitMeshes.delete(gaitMeshes.keys().next().value);
     gaitMeshes.set(pose, mesh);
   }
@@ -74,7 +75,7 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
     screen[1] = (102 + along * 0.56 - z * 0.828) * k;
     screen[2] = (along * 0.828 + z * 0.56) * k;
   }
-  const { tile, x0, y0 } = renderModel(mesh.parts, project, size, u.side, paint, true);
+  const { tile, x0, y0 } = renderModel(mesh.parts, project, size, u.side, hero ? null : paint, true);
   const feet = mesh.feet.map(([x, y, z]) => [x * c - y * s, (x * s + y * c) * 0.56, z]);
   const lamps = mesh.lamps
     ?.filter(([x]) => x < 8 || s > 0.25)

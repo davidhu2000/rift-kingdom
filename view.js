@@ -422,7 +422,7 @@ class Battlefield {
     return paint ? this.paint(image, u.side, u.team) : image;
   }
   bounds(u) {
-    if (u.type === 'hero') return { x: u.x - u.width / 2, y: u.y - u.width * 0.98, w: u.width, h: u.width * 1.1 };
+    if (u.type === 'hero') return { x: u.x - heroWidth / 2, y: u.y - heroWidth * 0.86, w: heroWidth, h: heroWidth };
     if (u.type === 'bridge') return { x: u.x - 152, y: u.y - 40, w: 304, h: 80 };
     if (u.domain === 'sea') return { x: u.x - u.width / 2, y: u.y - u.width * 0.46, w: u.width, h: u.width * 0.77 };
     if (fixedWing(u) || rotorcraft(u))
@@ -1667,8 +1667,13 @@ class Battlefield {
     }
   }
   pose(u, frame, alpha) {
-    const s = this.samples.get(u);
+    let s = this.samples.get(u);
+    if (!s && u.type === 'hero') {
+      s = { pose: Object.create(u), frame: -1, alpha: 0, x: u.x, y: u.y };
+      this.samples.set(u, s);
+    }
     if (!s) return u;
+    if (u.type === 'hero') s.pose.width = heroWidth;
     if (s.frame !== frame || !near(u, s, 38)) alpha = 1;
     s.alpha = Math.max(s.alpha, alpha);
     s.pose.x = s.x + (u.x - s.x) * s.alpha;
