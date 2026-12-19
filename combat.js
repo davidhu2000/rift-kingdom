@@ -180,7 +180,7 @@ function giveOrder(g, units, action, p = null, target = null, shift = false, bea
       if (
         (action === 'rally' || action === 'context' || action === 'move') &&
         p &&
-        troops.some(t => types[t].source === u.type)
+        troops.some(t => canProduce(g, u, t))
       ) {
         u.rally = point(p);
         count++;

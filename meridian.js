@@ -77,6 +77,15 @@ const meridian = (() => {
     return { jobs, cost, error: jobs.length ? '' : error };
   }
 
+  // Surface the hottest running line when the player opens the council
+  // from a heat warning without first selecting a specific Factory.
+  function priorityFactory(g, t) {
+    return g.active(t.id, 'factory').reduce((best, u) => {
+      if (!best || (u.overclock && !best.overclock)) return u;
+      return !!u.overclock === !!best.overclock && (u.heat || 0) > (best.heat || 0) ? u : best;
+    }, null);
+  }
+
   function actions(g, t, selection) {
     const list = [];
     const units = selection.filter(chassis);
@@ -113,7 +122,7 @@ const meridian = (() => {
       }
       return list;
     }
-    const factory = selection.find(u => u.type === 'factory') || g.active(t.id, 'factory')[0];
+    const factory = selection.find(u => u.type === 'factory') || priorityFactory(g, t);
     const group = 'Factory · ' + (factory?.wing ? wings[factory.wing][0] : 'Choose one wing');
     if (!factory?.wing)
       for (const [type, [title, price, icon, desc]] of Object.entries(wings)) {
@@ -136,6 +145,7 @@ const meridian = (() => {
       icon: 'speed',
       badge: (factory?.heat || 0) + '% heat',
       active: !!factory?.overclock,
+      hot: factory?.heat >= 75,
       group,
       desc: 'Double output. Heat rises by 10 per second while building. Cool before 100 to avoid an 8-second shutdown.',
       disabled: factoryError(g, t, factory),
@@ -371,5 +381,5 @@ const meridian = (() => {
     }
     ctx.restore();
   }
-  return { actions, order, rate, tick, drawUnit, radius };
+  return { actions, order, rate, tick, drawUnit, radius, priorityFactory };
 })();

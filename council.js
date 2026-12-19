@@ -46,7 +46,8 @@ const council = (() => {
     if (signature === next) return;
     signature = next;
     $('war-title').innerHTML =
-      `${teamMark(t.side)}<div><small>${factions[t.side].name}</small><strong>${names[t.side]}</strong></div>`;
+      `${teamMark(t.side)}<div><small>${factions[t.side].name} · War Council</small><strong>${names[t.side]}</strong></div>`;
+    panel.classList.toggle('engineering', t.side === 0);
     choices.innerHTML = chosen
       ? `<div class="war-locked">${unitPicture(chosen.art, t.side, 162, 124, seat)}<div><b>${icon('lock')}${chosen.name}</b><p>${chosen.desc}</p></div></div>`
       : `<div class="path-heading"><small>Choose a path</small>One per battle</div><div class="war-paths">${Object.entries(
@@ -95,19 +96,12 @@ const council = (() => {
         name = b.querySelector('b'),
         label = b.querySelector('span');
       const confirm = keyOf(a) === pending;
-      const text =
-        a.disabled ||
-        (confirm
-          ? 'Press again to confirm'
-          : a.active
-            ? 'Active'
-            : /^\d+$/.test(a.badge)
-              ? a.badge + ' cr'
-              : a.badge) ||
-        'Ready';
+      const badge = /^\d+$/.test(a.badge) ? a.badge + ' cr' : a.badge;
+      const text = a.disabled || (confirm ? 'Press again to confirm' : badge || 'Ready');
       if (name.textContent !== a.title) name.textContent = a.title;
       if (label.textContent !== text) label.textContent = text;
       b.classList.toggle('is-active', !!a.active);
+      b.classList.toggle('hot', !!a.hot);
       b.classList.toggle('confirm', confirm);
       b.setAttribute('aria-disabled', !!a.disabled);
       b.setAttribute('aria-description', a.desc);
@@ -123,8 +117,24 @@ const council = (() => {
     if (button.dataset.path !== id) {
       button.dataset.path = id;
       button.classList.toggle('available', !t.path);
-      button.innerHTML = `${teamMark(t.side)}<b>${factionPaths[t.side][t.path]?.short || 'Choose path'}</b><span>⇧F</span>`;
+      button.innerHTML = `${teamMark(t.side)}<b>${factionPaths[t.side][t.path]?.short || 'Choose path'}</b><small></small><span>⇧F</span>`;
     }
+    const line = t.side === 1 && meridian.priorityFactory(game, t);
+    const status =
+      t.side === 0
+        ? t.gridFocus
+        : t.side === 1
+          ? line?.overclock || line?.heat
+            ? (line.heat || 0) + '% heat'
+            : ''
+          : t.hireAt > game.time
+            ? 'Hire · ' + Math.ceil(t.hireAt - game.time) + 's'
+            : t.auxClan
+              ? 'Wind + Stone'
+              : t.clan && t.clan + ' clan';
+    if (button.querySelector('small').textContent !== (status || ''))
+      button.querySelector('small').textContent = status || '';
+    button.classList.toggle('hot', line?.heat >= 75);
     if (panel.hidden) return;
     pathsFor(t);
     optionsFor(t);

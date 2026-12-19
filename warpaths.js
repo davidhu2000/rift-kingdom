@@ -108,7 +108,7 @@ function productionNeeds(g, t, type) {
 
 function canProduce(g, u, type) {
   const source = types[type].source;
-  if (type === 'bomber' && g.teams[u.team].path === 'air' && !g.teams[u.team].ready.lab) return u.wing === 'deck';
+  if (type === 'bomber' && g.teams[u.team]?.path === 'air' && !g.teams[u.team].ready.lab) return u.wing === 'deck';
   if (source === u.type) return true;
   if (!factionPlay(g)) return false;
   if (u.side === 2 && u.type === 'market') return source === 'factory';

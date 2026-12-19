@@ -279,7 +279,7 @@ function fieldClick(p, e, button) {
       lastPick = { id: obj.id, time: performance.now() };
     }
   } else if (replay || classic) select([]);
-  else if (units.some(u => !u.building) || (units[0] && troops.some(t => types[t].source === units[0].type)))
+  else if (units.some(u => !u.building) || (units[0] && troops.some(t => canProduce(game, units[0], t))))
     issue(p, obj, e.shiftKey);
   else select([]);
 }
@@ -511,7 +511,7 @@ function nextIdle(kind) {
         !u.paused &&
         !u.queue.length &&
         u.disabled <= game.time &&
-        troops.some(k => types[k].source === u.type)
+        troops.some(k => canProduce(game, u, k))
       );
     return kind ? u.type === kind : !u.order && !u.target && isFighter(u);
   });
