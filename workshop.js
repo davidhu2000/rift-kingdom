@@ -14,7 +14,7 @@ const palette = {
   erase: ['Erase', 'trash', 'Drag to remove sites and obstacles. Bases can be moved.'],
 };
 const layoutDefaults = (map, n) => {
-  const arena = maps[map];
+  const arena = arenaFor({ ...battleSetup, map, layout: null });
   const data = { version: 1, name: arena.name + ' · Custom', map, starts: arena[n === 2 ? 'spawns' : 'teams'] };
   for (const key of landscapeFields) data[key] = arena[key] || [];
   return structuredClone(data);
@@ -384,9 +384,10 @@ const workshop = {
       for (let y = 0; y <= 1024; y += 128) line(ctx, 0, y, 1536, y, '#cef1ff33', 1.5);
     }
     const scale = clamp(760 / $('blueprint').clientWidth, 0.88, 1.55);
+    const rich = competitiveBattle(battleSetup) && workshopFields(m);
     for (const key of landscapeFields) {
       const feature = ['rocks', 'groves'].includes(key);
-      for (const [x, y] of m[key]) {
+      for (const [i, [x, y]] of m[key].entries()) {
         const pic = palette[key][1],
           img = art[0][pic];
         const w = feature ? 68 : key === 'crates' ? 43 * scale : 70 * scale,
@@ -395,6 +396,7 @@ const workshop = {
         contact(ctx, x, y, w * 0.65, 18, 0.86);
         if (!feature) oval(ctx, x, y, w * 0.54, w * 0.37, '#0a192391', color, 2);
         ctx.drawImage(img, x - w * 0.5, y - h * 0.67, w, h);
+        if (key === 'deposits' && rich[i]) label(ctx, '+50%', x, y - h * 0.65, '#ffe3a1', 21 * scale);
       }
     }
     const colors = ['#6de0ff', '#ff6a51', '#7ef397', '#efaeff'];

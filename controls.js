@@ -264,6 +264,10 @@ function fieldClick(p, e, button) {
     issue(p, obj, e.shiftKey);
     return;
   }
+  if (game.skirmish && obj?.stock && (classic || !units.length) && game.vision[seat].lit[fogIndex(obj)]) {
+    toast(currency(Math.ceil(obj.stock)) + ' credits left' + (obj.rich ? ' · +50% per trip' : ''));
+    return;
+  }
   const transfer = own && units.some(u => canCarry(u, obj) || canTransit(u, obj)) && !e.shiftKey;
   const repair = own && obj.building && obj.hp < obj.max && units.length === 1 && units[0].type === 'engineer';
   if ((own && ((!transfer && !repair) || classic)) || (obj?.type && (classic || !units.length || replay))) {

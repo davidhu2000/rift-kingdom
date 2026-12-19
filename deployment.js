@@ -62,7 +62,7 @@ const deployments = {
     const mapMarks = ['deposits', 'uplinks', 'pumps', 'depots']
       .flatMap(key =>
         (arena[key] || []).map(
-          ([x, y]) => '<i class="map-mark ' + key + '" style="left:' + x / 15.36 + '%;top:' + y / 10.24 + '%"></i>'
+          ([x, y], i) => `<i class="map-mark ${key}${key === 'deposits' && arena.rich?.[i] ? ' rich' : ''}" style="left:${x / 15.36}%;top:${y / 10.24}%"></i>`
         )
       )
       .join('');
@@ -79,7 +79,7 @@ const deployments = {
       <section class="drop-zone">
         <div class="cap"><b>${escapeText(arena.name)}</b><small>Starting positions</small></div>
         <div class="start-map">${figure(o.map, 1080, 720)}${mapMarks}${pins}</div>
-        <div class="keyline"><span>Crystals</span><span>Uplinks</span><span>Pumps</span><span>Depots</span></div>
+        <div class="keyline"><span>Crystals</span><span>Uplinks</span><span>Pumps</span><span>Depots</span>${arena.rich ? '<span class="rich">Rich field +50%</span>' : ''}</div>
         <p>Select a marker to move your start. ${group ? 'Allies move together. ' : ''}${online ? 'Human players replace computer slots when they join.' : ''}</p>
       </section>
       <section class="army-roster">

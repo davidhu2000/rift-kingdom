@@ -44,7 +44,8 @@ const retiredMission = meta => meta?.name === 'A Borrowed Grid';
 const activeSave = meta =>
   !meta?.province || (meta.province === provinces.state?.id && meta.seed === provinces.state.pending?.seed);
 // Replays run with their original rules, including ten-wave Last Stand.
-const currentReplay = item => [5, 6, 7, 8, 9, 10, 11, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
+const currentReplay = item =>
+  [5, 6, 7, 8, 9, 10, 11, 12, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
 function latestSave() {
   const slot = recall('resume', null);
   const meta = slot && recall('slot-' + slot + '-meta', null);
@@ -345,6 +346,8 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
   view.home();
   resetInput();
   ui.groups = new Map(saved?.groups || []);
+  ui.sightings = new Set();
+  ui.nextReport = 0;
   ui.hover = null;
   ui.pointer = null;
   if (saved?.camera) {

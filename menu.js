@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.13.1';
+const gameVersion = '0.14.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -83,7 +83,13 @@ let screenPage = '',
   bookSide = 0,
   bookEntry = 'vanguard',
   archiveTab = 'saves';
-const battleSetup = { ...gameOptions, ...recall('skirmish', {}), rulesVersion: gameOptions.rulesVersion };
+const battleSetup = {
+  ...gameOptions,
+  credits: 2000,
+  ...recall('skirmish', {}),
+  rulesVersion: gameOptions.rulesVersion,
+};
+const modeCredits = { competitive: 2000, cooperative: gameOptions.credits };
 let missionDifficulty = recall('difficulty', 'standard'),
   dialogPrevious = '',
   lastScroll = 0;
@@ -275,7 +281,8 @@ function setupScreen(online = false) {
         <div class="cap"><b>Match rules</b><div class="map-tools">${go('armies', 'Army setup', 'army')}</div></div>
         ${segments('mode', { conquest: 'Conquest', control: 'Grid control', elimination: 'Annihilation', survival: 'Last Stand', raid: 'Colossus raid' }, o.mode, 'mode-picks')}
         <p>${o.mode === 'raid' ? '<strong>' + raidName(arena) + '</strong> · ' : ''}${rulesets[o.mode][1]}
-        ${o.mode === 'survival' ? '<br><strong>' + standBest(o.format === 'teams') + '</strong>' : ''}</p>
+        ${o.mode === 'survival' ? '<br><strong>' + standBest(o.format === 'teams') + '</strong>' : ''}
+        ${arena.rich ? '<br>Ringed fields pay <strong>+50% credits</strong>. Send an engineer to build a refinery there.' : ''}</p>
         <div><small>Armies</small>${segments('format', formats, o.format)}</div>
         <div><small>AI difficulty</small>${segments('difficulty', diffOptions, o.difficulty)}</div>
         <div><small>Opening forces</small>${segments('start', { outpost: 'Outpost', base: 'Base', fortress: 'Fortress' }, o.start)}</div>
@@ -446,7 +453,7 @@ function manualScreen() {
       [
         'refinery',
         'Fund the base',
-        'Refineries arrive with a harvester. Keep crystal routes short. Select a harvester and order it onto a new patch when a field runs low. Order more from Vehicles at a Factory or Black Market.',
+        'Each refinery brings a harvester. In competitive skirmishes, send an engineer to a ringed crystal field and build a refinery nearby. These fields pay 50% more credits per trip. Protect the harvester and build defenses from your new foothold.',
       ],
       [
         'arsenal',
@@ -619,6 +626,7 @@ function manualScreen() {
       <section class="spec" style="--team:${factions[side].color}">${factionPicker('bookside', side)}
       <div class="spec-image">${perk ? icon(bookEntry) : unitPicture(d.icon || bookEntry, side, 600, 400)}</div>
       <small>${d.role || 'Command power'}</small><h3>${displayName(d, side)}</h3><p>${perk ? unitDescription(d, side) : factionDescription(bookEntry, side)}</p>
+      ${skirmishHint(bookEntry) ? '<p class="matchup"><b>Skirmish</b> ' + skirmishHint(bookEntry) + '</p>' : ''}
       <div class="spec-values">${Object.entries(values)
         .filter(([, v]) => v)
         .map(([k, v]) => '<div>' + k + ' <b>' + v + '</b></div>')
@@ -860,6 +868,10 @@ function selectOption(key, value) {
     net.changeSlot(key.slice(4).toLowerCase(), +value);
     return;
   } else {
+    if (key === 'mode' && cooperative(value) !== cooperative(battleSetup.mode)) {
+      modeCredits[cooperative(battleSetup.mode) ? 'cooperative' : 'competitive'] = battleSetup.credits;
+      battleSetup.credits = modeCredits[cooperative(value) ? 'cooperative' : 'competitive'];
+    }
     battleSetup[key] = ['side', 'credits', 'commander'].includes(key) ? Number(value) : value;
     if (screenPage === 'host' && key === 'side') net.mySide = +value;
     remember('skirmish', battleSetup);
@@ -970,9 +982,15 @@ function menuAction(action) {
         )
       );
       return;
-    case 'rematch':
-      beginGame({ ...game.options });
+    case 'rematch': {
+      const next = { ...game.options };
+      if (game.skirmish && game.result) {
+        const seed = Math.floor(Math.random() * 2 ** 31) + 1;
+        next.seed = openingIndex(seed) === openingIndex(next.seed) ? seed + 1 : seed;
+      }
+      beginGame(next);
       return;
+    }
     case 'withdraw':
       renderScreen(
         'confirm',

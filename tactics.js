@@ -4,7 +4,7 @@
 // toss toward mobility against fortifications and raiding against armor.
 function choosePath(g, t) {
   const air = g.arena.islands || t.style === 'air',
-    holding = t.style === 'fortify' || g.story.kind === 'survival',
+    holding = t.style === 'fortify' || t.ai.opening === 'expand' || g.story.kind === 'survival',
     raiding = t.style === 'rush' || t.style === 'spy',
     foes = g.teams.filter(v => g.hostile(t.id, v.id)),
     counter = foes.some(v => v.side === (t.side === 2 ? 1 : 0)),
@@ -37,6 +37,14 @@ function factionTactics(g, t, units, goal) {
   }
   if (t.ai.nextTactic > g.time) return;
   t.ai.nextTactic = g.time + 4;
+  // Preserve the first refinery, flight deck or infiltrator budget before
+  // commissioning optional refits, fusions and mercenary contracts.
+  if (g.skirmish && t.credits < (t.ai.saving || 0) + 600) return;
+  if (g.skirmish && !t.ai.wave && t.credits < 2200) {
+    if (t.ai.opening === 'expand' && !t.ai.expanded) return;
+    if (t.style === 'spy' && !t.ai.spyAt) return;
+    if (t.style === 'air' && t.side !== 1) return;
+  }
   if (t.side === 0) directGrid(g, t, units, goal, order);
   else if (t.side === 1) refitDivision(g, t, units, order);
   else directClans(g, t, units, goal, order);
