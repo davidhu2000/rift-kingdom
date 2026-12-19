@@ -19,7 +19,7 @@ function garrisonOrCommander(t) {
 function armSkill(slot) {
   const t = game.teams[seat];
   if (replay || t.out || !t.heroId) return;
-  const error = skillError(game, t, slot);
+  const { error } = aimSkill(game, t, slot);
   if (error) return failure(error);
   const previous = ui.power?.slot;
   cancelMode();
@@ -120,7 +120,7 @@ function previewSkill(ctx, g, slot, p) {
   const spec = legends[t.commander][slot],
     radius = skillRadius(spec, hero.rank),
     s = 1 / view.scale;
-  const error = skillError(g, t, slot, p);
+  const { error, party, site, spots } = aimSkill(g, t, slot, p);
   const color = error ? '#ff7063' : '#81f5db';
   ctx.save();
   ctx.setLineDash([8 * s, 6 * s]);
@@ -131,7 +131,16 @@ function previewSkill(ctx, g, slot, p) {
     const center = spec.kind === 'charge' ? hero : p;
     oval(ctx, center.x, center.y, radius, radius, color + '29', color, 2 * s);
     oval(ctx, p.x, p.y, s * 6, s * 6, color, '#101c21', 2 * s);
-    if (error) label(ctx, error, p.x, p.y - 23 * s, color, 14 * s);
+    if (site) oval(ctx, site.x, site.y, types.redoubt.width / 2, types.redoubt.width / 3, color + '52', color, 2 * s);
+    for (const u of party || spots || []) {
+      const r = (u.radius || 11) + 4 * s;
+      oval(ctx, u.x, u.y, r, r * 0.68, null, color, 1.7 * s);
+    }
+    if (error) {
+      const pad = Math.min(view.w / 2, error.length * 4.3 + 12);
+      const x = clamp(p.x, view.left + pad * s, view.left + (view.w - pad) * s);
+      label(ctx, error, x, Math.max(view.top + 20 * s, p.y - 23 * s), color, 14 * s);
+    }
   }
   ctx.restore();
 }

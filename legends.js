@@ -215,19 +215,63 @@ function awardValor(g, team, defeated, source) {
   g.effect('promote', hero);
   g.message(team, 'promote', hero.title + ' · ' + rankName[hero.rank] + ' · Faster, wider skills', hero);
 }
-function skillError(g, t, slot, p) {
+// Read-only so the cursor and the simulation resolve the same recipients.
+function aimSkill(g, t, slot, p) {
   const hero = g.get(t.heroId);
-  if (!hero || hero.hp <= 0) return 'Commander unavailable';
-  if (hero.inside) return 'Unload your commander first';
-  if (hero.disabled > g.time) return 'Commander disabled';
+  if (!hero || hero.hp <= 0) return { error: 'Commander unavailable' };
+  if (hero.inside) return { error: 'Unload your commander first' };
+  if (hero.disabled > g.time) return { error: 'Commander disabled' };
   const spec = legends[t.commander][slot];
-  if (t.skillReady[slot] > g.time) return spec.name + ' recharging · ' + Math.ceil(t.skillReady[slot] - g.time) + 's';
-  if (p && !near(hero, p, spec.range)) return 'Move your commander closer';
-  if (p && !g.vision[t.id].lit[fogIndex(p)]) return 'Reveal the target first';
-  return '';
+  if (t.skillReady[slot] > g.time)
+    return { error: spec.name + ' recharging · ' + Math.ceil(t.skillReady[slot] - g.time) + 's' };
+  if (!p) return {};
+  if (!near(hero, p, spec.range)) return { error: 'Move your commander closer' };
+  if (!g.vision[t.id].lit[fogIndex(p)]) return { error: 'Reveal the target first' };
+  const { kind } = spec,
+    radius = skillRadius(spec, hero.rank);
+  if (kind === 'redoubt') {
+    const site = openSpot(g, 'redoubt', p, radius);
+    return site && g.vision[t.id].lit[fogIndex(site)] ? { site } : { error: 'Choose clear ground for the fort' };
+  }
+  if (kind === 'charge' && !g.nav.free(p.x, p.y) && g.nav.nearest(p.x, p.y, 'land', 4) < 0)
+    return { error: 'Choose a ground target' };
+  if (kind === 'marines' || kind === 'escort') {
+    const air = kind === 'escort',
+      spots = [];
+    if (!air && !g.nav.free(p.x, p.y)) return { error: 'Choose open land for the boarding party' };
+    for (let i = 0; i < (air ? 2 : 3); i++) {
+      const cell = g.nav.nearest(p.x + (i - 1) * 36, p.y + (i % 2 ? 24 : -24), air ? 'air' : 'land', 5);
+      if (cell < 0) return { error: 'Choose clear ground for the squad' };
+      spots.push(centerOf(cell));
+    }
+    return { spots };
+  }
+  if (['spring', 'veil', 'drain', 'refit', 'ambush'].includes(kind)) {
+    const party = g
+      .nearby(p, radius)
+      .filter(u => active(u) && g.allied(t.id, u.team) && !u.building && (kind !== 'refit' || !types[u.type].infantry));
+    return party.length
+      ? { party }
+      : { error: kind === 'refit' ? 'Target allied vehicles or commanders' : 'Target allied troops' };
+  }
+  if (!['lien', 'heist', 'snare', 'shrapnel'].includes(kind)) return {};
+  const enemies = g
+    .nearby(p, radius)
+    .filter(u => active(u) && g.hostile(t.id, u.team) && !u.immune && g.visible(u, t.id));
+  if (kind === 'lien' || kind === 'heist') {
+    const facilities = enemies.filter(
+      u => u.building && u.type !== 'wall' && !types[u.type].strategic && !types[u.type].raid
+    );
+    const target = closest(p, facilities);
+    return target
+      ? { target, party: kind === 'heist' ? [target] : facilities }
+      : { error: 'Target a visible enemy facility' };
+  }
+  const party = enemies.filter(u => !u.building && (kind === 'shrapnel' || !types[u.type].raid));
+  return party.length ? { party } : { error: 'Target enemy troops' };
 }
 function castSkill(g, t, slot, p) {
-  const error = skillError(g, t, slot, p);
+  const { error, party, target, site, spots } = aimSkill(g, t, slot, p);
   if (error) return error;
   const hero = g.get(t.heroId),
     spec = legends[t.commander][slot],
@@ -236,9 +280,6 @@ function castSkill(g, t, slot, p) {
     team = t.id,
     now = g.time;
   const area = { ...p, kind, team, radius, source: hero.id, start: now, until: now + 1.5 };
-  const targets = g.nearby(p, radius).filter(active);
-  const allies = targets.filter(u => g.allied(team, u.team) && !u.building);
-  const enemies = targets.filter(u => g.hostile(team, u.team) && !u.immune && g.visible(u, team));
   const buff = (u, key, duration) => (u[key] = Math.max(u[key] || 0, now + duration));
   const heal = (u, hp) => {
     u.hp = Math.min(u.max, u.hp + hp);
@@ -247,8 +288,6 @@ function castSkill(g, t, slot, p) {
   };
   switch (kind) {
     case 'redoubt': {
-      const site = openSpot(g, 'redoubt', p, radius);
-      if (!site || !g.vision[team].lit[fogIndex(site)]) return 'Choose clear ground for the fort';
       Object.assign(area, site);
       const tower = g.create(team, 'redoubt', site.x, site.y);
       tower.expires = now + 30;
@@ -267,8 +306,6 @@ function castSkill(g, t, slot, p) {
     case 'drain':
     case 'refit':
     case 'ambush': {
-      const party = kind === 'refit' ? allies.filter(u => !types[u.type].infantry) : allies;
-      if (!party.length) return kind === 'refit' ? 'Target allied vehicles or commanders' : 'Target allied troops';
       for (const u of party) {
         if (kind === 'spring') {
           heal(u, 210);
@@ -296,7 +333,6 @@ function castSkill(g, t, slot, p) {
             !u.scripted &&
             ['land', 'hover'].includes(u.domain)
         );
-      if (!g.nav.free(p.x, p.y) && g.nav.nearest(p.x, p.y, 'land', 4) < 0) return 'Choose a ground target';
       for (const u of party) buff(u, 'overdrive', 9);
       giveOrder(g, party, 'attackMove', p);
       Object.assign(area, point(hero), { tx: p.x, ty: p.y, until: now + 1 });
@@ -305,14 +341,6 @@ function castSkill(g, t, slot, p) {
     case 'marines':
     case 'escort': {
       const air = kind === 'escort';
-      if (!air && !g.nav.free(p.x, p.y)) return 'Choose open land for the boarding party';
-      const count = air ? 2 : 3;
-      const spots = [];
-      for (let i = 0; i < count; i++) {
-        const cell = g.nav.nearest(p.x + (i - 1) * 36, p.y + (i % 2 ? 24 : -24), air ? 'air' : 'land', 5);
-        if (cell < 0) return 'Choose clear ground for the squad';
-        spots.push(centerOf(cell));
-      }
       for (const pos of spots) {
         const u = g.create(team, air ? 'fighter' : 'ranger', pos.x, pos.y);
         u.expires = now + (air ? 22 : 24);
@@ -326,12 +354,7 @@ function castSkill(g, t, slot, p) {
     }
     case 'lien':
     case 'heist': {
-      const facilities = enemies.filter(
-        u => u.building && u.type !== 'wall' && !types[u.type].strategic && !types[u.type].raid
-      );
-      const target = closest(p, facilities);
-      if (!target) return 'Target a visible enemy facility';
-      if (kind === 'lien') for (const u of facilities) buff(u, 'disabled', 9);
+      if (kind === 'lien') for (const u of party) buff(u, 'disabled', 9);
       else stealTech(g, t, target);
       const enemy = g.teams[target.team],
         value = Math.min(Math.floor(enemy.credits), kind === 'lien' ? 350 : 450);
@@ -343,14 +366,12 @@ function castSkill(g, t, slot, p) {
     }
     case 'snare':
     case 'shrapnel': {
-      const victims = enemies.filter(u => !u.building && (kind === 'shrapnel' || !types[u.type].raid));
-      if (!victims.length) return 'Target enemy troops';
       if (kind === 'snare') {
         area.until = now + 3.5;
-        for (const u of victims) buff(u, 'disabled', 3.5);
+        for (const u of party) buff(u, 'disabled', 3.5);
       } else {
-        if (victims.some(canSalvage)) gainScrap(g, t, hero);
-        for (const u of victims) hurt(g, u, canSalvage(u) ? 230 : 110, team, hero.id);
+        if (party.some(canSalvage)) gainScrap(g, t, hero);
+        for (const u of party) hurt(g, u, canSalvage(u) ? 230 : 110, team, hero.id);
         g.effect('impact', area, { side: t.side, heavy: true, splash: radius });
       }
       break;

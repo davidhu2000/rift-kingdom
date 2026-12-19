@@ -201,7 +201,7 @@ function place(p, shift) {
   if (ui.power) {
     const slot = ui.power.slot;
     if (slot != null) {
-      const error = skillError(game, game.teams[seat], slot, p);
+      const { error } = aimSkill(game, game.teams[seat], slot, p);
       if (error) return failure(error);
       if (dispatch({ act: 'skill', slot, ...point(p) })) cancelMode();
     } else if (dispatch({ act: 'power', type: ui.power, ...point(p) })) cancelMode();
