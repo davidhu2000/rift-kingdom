@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.9.0';
+const gameVersion = '0.10.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -97,7 +97,8 @@ function homeMenu() {
   const save = latestSave();
   const items = [
     ...(save ? [['continue', 'Continue']] : []),
-    ['campaign', 'Campaign'],
+    ['provinces', 'The Nine Provinces'],
+    ['campaign', 'Story campaign'],
     ['skirmish', 'Skirmish'],
     ['multiplayer', 'Multiplayer'],
     ['training', 'Training'],
@@ -564,7 +565,7 @@ function pauseScreen() {
       ${live || replay ? '' : go('save', 'Save and load', 'save') + go('restart', 'Restart', 'restart')}
       ${go('manual', 'Field manual', 'manual')}${go('settings', 'Settings', 'settings')}
       ${replay || game.options.training || game.teams[seat].out ? '' : go('withdraw', 'Withdraw army', 'rally')}
-      ${go('leave', live ? 'Leave match' : 'Main menu', 'exit')}
+      ${go('leave', live ? 'Leave match' : game.options.province && !replay ? 'Star chart' : 'Main menu', 'exit')}
     </div>
   </div>`;
 }
@@ -575,6 +576,7 @@ function intelScreen() {
     t = game.teams[seat];
   const details =
     goal.text ||
+    o.province?.hint ||
     m?.hint ||
     (o.mode === 'survival'
       ? 'Build defenses along the approach and prepare interceptors. Hunt down stragglers to finish a wave, even if the next one has begun.'
@@ -585,7 +587,7 @@ function intelScreen() {
     ? goal.label
     : o.mode === 'survival' && game.story.maxWaves
       ? 'Repel all ten waves and keep an allied HQ standing.'
-      : m?.task || rulesets[o.mode][1];
+      : o.province?.task || m?.task || rulesets[o.mode][1];
   return `${heading('Objectives', escapeText(game.arena.name))}<div class="shell-content dossier"><section>${m ? figure('mission ' + o.mission, 800, 450) : figure(game.map, 800, 470)}</section>
     <section><small>${factions[t.side].name} &nbsp; / &nbsp; ${modes[o.difficulty].label}</small><h3>${goal.name}</h3>
       <p class="primary-task">${icon('objective')}${task}</p>
@@ -619,7 +621,7 @@ function saveEntry(slot, writing) {
     <small>${name}${v?.cleared != null ? ' · ' + wavesCleared(v.cleared) : ''}</small><b>${v ? escapeText(v.name) : 'Empty'}</b>
     ${v ? '<p>' + escapeText(v.when) + ' · ' + timing(v.time) + '</p>' : ''}</section>
     <div>${writing && Number.isInteger(slot) ? go('write-' + slot, 'Save', 'save', 'outline') : ''}
-    ${retiredMission(v) ? '<small>v0.4 only</small>' : v ? go('load-' + slot, 'Load', 'load', 'outline') : ''}</div></article>`;
+    ${retiredMission(v) ? '<small>v0.4 only</small>' : !activeSave(v) ? '<small>Resolved</small>' : v ? go('load-' + slot, 'Load', 'load', 'outline') : ''}</div></article>`;
 }
 function archiveScreen(writing) {
   const title = writing ? 'Save and load' : 'War room';
@@ -647,6 +649,7 @@ function confirmation(title, text, next, back, label = 'Confirm') {
   return `<div class="confirm"><small>Command decision</small><h2>${title}</h2><p>${text}</p><div>${go(back, 'Cancel', 'back', 'outline')}${regularButton(next, label)}</div></div>`;
 }
 function armyName(army) {
+  if (game.options.province) return escapeText(game.options.names[army.id]);
   if (game.mission) return escapeText(game.options.names[army.id]);
   if (army.raiders)
     return game.story.kind === 'raid' ? raidName(game.arena) : game.options.training ? 'Outpost' : 'Raiders';
@@ -659,14 +662,16 @@ function debriefScreen() {
     m = game.mission,
     id = game.options.mission;
   const next = m && win && id + 1 < missions.length;
+  const sector = game.options.province;
   return `<div class="shell-content debrief">
-    <section class="outcome ${score ? 'stand' : win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${score ? escapeText(titleFor(game)) : m?.name || escapeText(game.arena.name)}${m ? ' &nbsp; · &nbsp; ' + $('objective-count').textContent + ' objectives' : ''}</small>
+    <section class="outcome ${score ? 'stand' : win ? 'win' : 'loss'}"><small>${replay ? 'Replay' : 'After action'} &nbsp; / &nbsp; ${score || sector ? escapeText(titleFor(game)) : m?.name || escapeText(game.arena.name)}${m ? ' &nbsp; · &nbsp; ' + $('objective-count').textContent + ' objectives' : ''}</small>
     <h2>${score ? wavesCleared(score.cleared) : replay?.incomplete ? 'Replay stopped' : t.withdrew ? 'Withdrew' : win ? 'Victory' : game.result.alliance === -1 ? 'Draw' : 'Defeat'}</h2>
     ${score ? standSummary(score) : ''}
+    ${game.provinceReport ? '<p class="bonus">' + escapeText(game.provinceReport) + '</p>' : ''}
     <p>${t.withdrew ? 'Your army left the battlefield.' : escapeText(game.result.reason)}</p>
     ${m && win ? `<div class="last-word">${speakerChip(m.end[0])}<p>“${m.end[1]}”</p></div><p class="bonus">${icon(game.result.bonus ? 'star' : 'close')}${m.bonus}</p>` : ''}
     ${battleHonors()}
-    <div class="end-actions">${game.options.training ? regularButton('campaign', 'Campaign') : next ? regularButton('next-mission', 'Next mission') : m && win ? regularButton('campaign', 'Campaign') : !net.active && !(replay && game.options.humans) ? regularButton('rematch', m ? 'Retry mission' : 'Play again', 'restart') : ''}
+    <div class="end-actions">${sector ? regularButton('provinces', 'Star chart', 'location') : game.options.training ? regularButton('campaign', 'Campaign') : next ? regularButton('next-mission', 'Next mission') : m && win ? regularButton('campaign', 'Campaign') : !net.active && !(replay && game.options.humans) ? regularButton('rematch', m ? 'Retry mission' : 'Play again', 'restart') : ''}
     ${game.recording ? go('watch-last', 'Replay', 'repeat', 'outline') : ''}${go('main', 'Main menu', 'exit', 'outline')}</div></section>
     <section class="performance">
       <div class="cap"><b>Battle report</b><small id="report-name"></small></div>
@@ -694,6 +699,7 @@ function renderScreen(page, body = '', keepPosition = false) {
   }
   const pageRenderers = {
     main: homeMenu,
+    provinces: galaxy.screen,
     campaign: campaignScreen,
     skirmish: setupScreen,
     settings: settingsScreen,
@@ -710,6 +716,7 @@ function renderScreen(page, body = '', keepPosition = false) {
   };
   screenEl.innerHTML = body || pageRenderers[page]();
   drawAssets(screenEl);
+  if (page === 'provinces') starChart.paint();
   if (page === 'debrief') battleReport();
   if (page === 'lobby') {
     $('lobby-chat').scrollTop = $('lobby-chat').scrollHeight;
@@ -730,7 +737,8 @@ function briefing() {
   audio.speak('brief' + selectedMission, 5);
 }
 function menuBack() {
-  if (screenPage === 'armies') renderScreen(deployments.from);
+  if (screenPage === 'provinces') galaxy.back();
+  else if (screenPage === 'armies') renderScreen(deployments.from);
   else if (screenPage === 'workshop') workshop.leave();
   else if (screenPage === 'pause') resumeGame();
   else if (screenPage === 'confirm') menuAction(dialogPrevious);
@@ -746,6 +754,7 @@ function menuBack() {
   }
 }
 function selectOption(key, value) {
+  if (key === 'province-difficulty') return galaxy.choose(value);
   if (screenPage === 'armies') {
     deployments.change(key, value);
     return;
@@ -802,7 +811,11 @@ document.addEventListener('fullscreenchange', () => {
     el.innerHTML = icon(document.fullscreenElement ? 'window' : 'fullscreen');
 });
 function menuAction(action) {
+  if (action.startsWith('realm-')) return galaxy.handle(action.slice(6));
   switch (action) {
+    case 'provinces':
+      galaxy.open(!!game?.result && !replay);
+      return;
     case 'sound':
       audio.mute();
       return;
@@ -891,13 +904,15 @@ function menuAction(action) {
         'confirm',
         confirmation(
           'Withdraw your army?',
-          standScore()
-            ? game.story.coop
-              ? 'Your score stops here. Your ally can keep fighting while you spectate.'
-              : 'This ends your run and records the waves you cleared.'
-            : game.mission || game.teams.length === 2
-              ? 'This ends the battle and records a defeat.'
-              : 'Your forces will leave the field. You can spectate while the remaining armies fight. This counts as a defeat.',
+          game.options.province
+            ? 'This ends the battle as a defeat. You lose an escort if you have one. An invading fleet will take the world you are defending.'
+            : standScore()
+              ? game.story.coop
+                ? 'Your score stops here. Your ally can keep fighting while you spectate.'
+                : 'This ends your run and records the waves you cleared.'
+              : game.mission || game.teams.length === 2
+                ? 'This ends the battle and records a defeat.'
+                : 'Your forces will leave the field. You can spectate while the remaining armies fight. This counts as a defeat.',
           'withdraw-now',
           'pause',
           'Withdraw'
@@ -921,7 +936,7 @@ function menuAction(action) {
           net.active
             ? 'A computer player will take command of your army.'
             : 'You can continue from your most recent save.',
-          'main',
+          game.options.province ? 'provinces' : 'main',
           'pause',
           'Leave'
         )
@@ -1080,6 +1095,11 @@ function menuKey(e) {
   }
   if (e.target.matches('input,textarea,select')) return;
   if (e.key === 'F11') return;
+  if (screenPage === 'provinces' && e.key.startsWith('Arrow')) {
+    e.preventDefault();
+    galaxy.navigate(e.key);
+    return;
+  }
   if (screenPage === 'workshop' && (e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
     e.preventDefault();
     workshop.edit(e.shiftKey || e.key.toLowerCase() === 'y' ? 'redo' : 'undo');

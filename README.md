@@ -13,12 +13,26 @@ Shen Zhao built orbital colonies for the Meridian Combine until it cut power to 
 ## Choose your first battle
 
 - **Training** walks you through eight steps, from moving a scout to funding and commanding a small army.
-- **Campaign** follows Shen Zhao through eight operations in *The Jade Mandate*. Start with **Act I → The Dying Sun**. Choose which of Yunxi’s three districts to heat first. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
+- **The Nine Provinces** puts Jiang Heng in command of a construction ship. Answer distress calls, rebuild worlds and negotiate with three rival powers on a persistent star chart.
+- **Story campaign** follows Shen Zhao through eight operations in *The Jade Mandate*. Start with **Act I → The Dying Sun**. Choose which of Yunxi’s three districts to heat first. Act II opens with a defecting Meridian fleet. Complete each operation to unlock the next in its act. Each has a bonus objective.
 - **Skirmish** lets you choose one of eight battlefields, starting forces, credits and rules. Try *Yunxi* on Standard for a ground battle. Open **Army setup** to move starting positions and set each computer commander's difficulty and strategy.
 - **Multiplayer** supports two to four people. Host a 1v1, 2v2, free-for-all or two-player cooperative operation. Computer players fill open army slots.
 - **War room** holds local saves, the last four replays, your service record, twelve commendations and campaign bests.
 
 ![Shen Zhao briefs the crew before the first operation of The River Oath](docs/river-oath.jpg)
+
+### The Nine Provinces
+
+Choose **The Nine Provinces → Begin campaign**. Start with **Yunxi** for a ground defense, **Canglan** for an island rescue or **Longmen** for an industrial rebuild. Select a world or use the arrow keys. The right panel shows the council’s request, the cost of each order and the field officer who can join your crew.
+
+On Yunxi, build a second Sunwell and defend the HQ through three waves. After victory, return to the star chart and restore the clinic. Recruit Lin Yue under **Province**, then switch field commanders under **Officers**. Your choice determines the faction, units and skills available in battle.
+
+- **Trade** connects adjacent restored provinces automatically. Each link adds one supply per turn and 300 starting credits in battle. Rebuilt colonies can send relief aircraft when another world needs help.
+- **Escorts** fight alongside you. Expand to three ships to reach every system. A lost battle costs an escort if you have one.
+- **Invasions** follow the red route. Defend the province, negotiate a truce or cede it. Up to twelve completed defenses retain their health and positions for future sieges. Losing a province costs its project and garrison.
+- **Diplomacy** lets you offer a truce and turn it into an alliance. Each ally grants access through its territory and 800 starting credits. Broken pacts close negotiations permanently.
+
+Restore six worlds and secure an alliance, or take all nine. Your decisions determine the ending. The star chart saves in the current browser after each order. Tactical saves resume only the active battle. Watching a replay leaves the campaign untouched. To replace the campaign, open the star chart’s **?** menu and choose **New campaign**.
 
 ### The Dying Sun
 
@@ -191,7 +205,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.9 supports saves and replays from 0.5 through 0.8. Older battles keep their original combat rules, including the ten-wave finish for Last Stand. Start a new Last Stand for endless waves. All multiplayer participants need the same version.
+Version 0.10 supports saves and replays from 0.5 through 0.9. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new Last Stand for endless waves. All multiplayer participants need the same version.
 
 Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 

@@ -58,6 +58,7 @@ const commendations = [
     'Beat a Brutal computer in a duel.',
     () =>
       !game.mission &&
+      !game.options.province &&
       !cooperative(game.options.mode) &&
       game.options.format === 'duel' &&
       game.teams[1].difficulty === 'brutal' &&

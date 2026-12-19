@@ -410,7 +410,10 @@ const audio = {
     if (game && settings.ambience && (playing() || intro)) sceneSound(this, game, view);
     if (!settings.music) return;
     if (!game || game.result) this.combat = 0;
-    if (game?.result || (!game && ['campaign', 'skirmish', 'host', 'armies', 'lobby', 'workshop'].includes(screenPage)))
+    if (
+      game?.result ||
+      (!game && ['campaign', 'provinces', 'skirmish', 'host', 'armies', 'lobby', 'workshop'].includes(screenPage))
+    )
       track = 4;
     else if (game?.story.kind === 'raid' && game.story.phase > 0) track = 3;
     if (settings.track !== 'auto' && score[+settings.track]) track = +settings.track;

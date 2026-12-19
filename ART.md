@@ -4,6 +4,12 @@ The illustrations below were made for this game with OpenAI’s built-in image g
 
 The eight painted terrain maps still determine the coastline, roads and passable ground. [The renderer](view.js) layers each world’s landmarks, settlements, lanterns, machinery and vegetation over that terrain. The PNG sections below give the generation prompts where available.
 
+## The Nine Provinces
+
+[Jiang Heng aboard his repair ship](assets/jiang-heng.png) is original key art for the strategic campaign. The painting shows a civil engineer holding a brass compass as he approaches a fractured orbital aqueduct. Dark pine work clothes, amber work lights and the glow from the river delta connect Jiang to the communities he helps.
+
+The [star chart](starchart.js) shades each world from procedurally generated land, water, cloud and night-light layers. Its stars and terrain use a separate deterministic pattern so looking at the map never changes a battle or replay.
+
 ## Nine Banners
 
 [Captain portraits](assets/captains.png) for Meng Qi, Bai Ning and Du Heng were made with the built-in image generator. The game crops each panel separately in menus, the lobby and the commander controls.

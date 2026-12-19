@@ -111,6 +111,12 @@ function objectiveSteps(g, team = 0) {
         bonus('Keep original Refineries', lost(s.refineries) > 0),
       ];
     }
+    case 'siege': {
+      const { need, project } = g.options.province;
+      const steps = [waves(), defend()];
+      if (need) steps.unshift(powered(project, t.ready[need] || 0, 2));
+      return steps;
+    }
     case 'survival':
       if (s.cleared != null) {
         const attackers = g.list(1).filter(isFighter);
