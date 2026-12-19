@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.6.1';
+const gameVersion = '0.7.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -24,12 +24,20 @@ const go = (action, label, symbol = '', cls = '', disabled = false) =>
   '</button>';
 const tool = (key, title, symbol) =>
   '<button data-go="' + key + '" aria-label="' + title + '" title="' + title + '">' + icon(symbol) + '</button>';
+const seals = [
+  'M30 3 35 10 30 16 25 10zM3 22Q20 23 30 15 40 23 57 22l-6 6H9zM12 31h6v10l12-12 12 12V31h6v18l-8-1-10-10-10 10-8 1zM5 53q12-5 23-1t27-1q-6 9-24 6T5 55z',
+  'M5 5h50v50H5zm5 5v40h40V10zm4 3h32v5H33v6h11v21H34V30h-8v15H16V24h11v-6H14zm7 16v11h2V29zm16 0v11h2V29z',
+  'M30 2l6 8-6 8-6-8zM19 12v22L4 30l7-6-6-6zm22 0 14 6-6 6 7 6-15 4zM23 16l7 7 7-7v21l-7 4-7-4zM2 34l18 6 10 7 10-7 18-6-12 16-16 8-16-8z',
+];
 const teamMark = side =>
-  '<svg class="sigil" viewBox="0 0 60 60" fill="currentColor" aria-hidden="true">' +
-  (side
-    ? '<path fill-rule="evenodd" d="M5 5h50v50H5zm5 5v40h40V10zm4 3h32v5H33v6h11v21H34V30h-8v15H16V24h11v-6H14zm7 16v11h2V29zm16 0v11h2V29z"/>'
-    : '<path d="M30 3 35 10 30 16 25 10zM3 22Q20 23 30 15 40 23 57 22l-6 6H9zM12 31h6v10l12-12 12 12V31h6v18l-8-1-10-10-10 10-8 1zM5 53q12-5 23-1t27-1q-6 9-24 6T5 55z"/>') +
-  '</svg>';
+  `<svg class="sigil" viewBox="0 0 60 60" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="${seals[side]}"/></svg>`;
+const factionPicker = (key, side) =>
+  segments(
+    key,
+    factions.map((f, i) => teamMark(i) + (key === 'side' ? f.name : f.short)),
+    side,
+    'faction-switch command-side'
+  );
 const regularButton = (id, label, symbol = 'next') => go(id, label + icon(symbol), '', 'cta');
 const speakerChip = i =>
   '<div class="speaker">' +
@@ -200,6 +208,7 @@ function mapTile(key, m, active) {
   return `<button data-choose="map" data-value="${key}" class="map-tile" aria-pressed="${active}">
     ${figure(key, 365, 218)}<span>${m.name}</span><i>${glyph('check')}</i></button>`;
 }
+const skillNames = index => legends[index].map(skill => skill.name).join(' · ');
 function commanderPicker(side, slot, choice = 'commander') {
   const index = side * 3 + slot,
     [type, perk] = commanders[index],
@@ -210,21 +219,15 @@ function commanderPicker(side, slot, choice = 'commander') {
       return [i, figure('cast ' + n, 132) + '<span>' + cast[n][0] + '</span>'];
     })
   );
-  return (
-    '<div class="commanders" style="--team:' +
-    factions[side].color +
-    '">' +
-    segments(choice, options, slot, 'command-picks') +
-    '<div class="trait">' +
-    unitPicture(type, side, 135, 107) +
-    '<p><b>' +
-    unit.name +
-    '</b> · ' +
-    perk +
-    ' ' +
-    unit.desc.split('. ')[0] +
-    '.</p></div></div>'
-  );
+  return `<div class="commanders" style="--team:${factions[side].color}">
+    ${segments(choice, options, slot, 'command-picks')}
+    <div class="skill-pair">${legends[index]
+      .map(skill => `<span title="${escapeText(skill.desc)}">${icon(skill.icon)}${skill.name}</span>`)
+      .join('')}</div>
+    <div class="trait">${unitPicture(type, side, 135, 107)}
+      <p><b>${unit.name}</b> · ${perk} ${unit.desc.split('.')[0]}.</p>
+    </div>
+  </div>`;
 }
 function setupScreen(online = false) {
   const o = battleSetup,
@@ -248,7 +251,7 @@ function setupScreen(online = false) {
           .join('')}</div>
         <div class="map-info">${icon('location')}${arena.custom ? '<b>' + escapeText(arena.name) + '</b> · Custom ' + go('default-map', 'Use original', 'restart') : arena.description}</div>
         <div class="cap"><b>Command</b><small>${factions[selected].bonus}</small></div>
-        ${segments('side', { 0: teamMark(0) + factions[0].name, 1: teamMark(1) + factions[1].name }, selected, 'faction-switch command-side')}
+        ${factionPicker('side', selected)}
         ${commanderPicker(selected, o.commander)}
       </section>
       <section class="parameters">
@@ -304,6 +307,8 @@ const manualKeys = [
   ['Zoom', 'Wheel, pinch or + / −'],
   ['Tactical overview', 'Tab'],
   ['Focus selection / base', 'Space / H'],
+  ['Select and center commander', '0'],
+  ['Commander skills', 'Shift + Q / Shift + E'],
   ['Select army / idle units', 'F / I'],
   ['Select next harvester', 'J'],
   ['Cycle idle producers', 'O'],
@@ -327,18 +332,53 @@ const manualKeys = [
   ['Undo planned order', 'Ctrl or ⌘ + Z'],
   ['Cancel / pause', 'Esc / P'],
   ['Sky Loom · Shanhe', 'Shift + B'],
+  ['Black Market · Nine Banners', 'Shift + B'],
+  ['Pack or deploy HQ · Nine Banners', 'V'],
   ['Quick save / load', 'F5 / F9'],
   ['Chat / ping', 'Enter / Alt + click'],
   ['Match roster and connection', 'Backtick / signal bars'],
   ['Request allied AI support', 'Alt + click a location'],
   ['Hide interface', 'F8'],
 ];
+function commanderGuide(side) {
+  const faction = factions[side];
+  const profiles = commanders.slice(side * 3, side * 3 + 3).map(([type, perk], slot) => {
+    const index = side * 3 + slot;
+    return `<article>
+      ${speakerChip(index)}
+      <p>${perk}</p>
+      ${legends[index]
+        .map(
+          (skill, i) => `<div class="skill-entry">
+          <b>${icon(skill.icon)}${skill.name}</b>
+          <small>Shift + ${i ? 'E' : 'Q'} · ${skill.cooldown}s recharge</small>
+          <p>${skill.desc}</p>
+        </div>`
+        )
+        .join('')}
+      <div class="trait">${unitPicture(type, side)}<div><small>Signature unit</small><b>${types[type].name}</b></div></div>
+    </article>`;
+  });
+  return `<div class="commander-guide" style="--team:${faction.color}">
+    ${factionPicker('bookside', side)}
+    <p>${faction.detail}</p>
+    <div class="profiles">${profiles.join('')}</div>
+    <p>Press <b>0</b> to select and center your commander. Use <b>Shift + Q</b> or <b>Shift + E</b> to aim a skill from any selection. Kills and nearby victories earn promotions that strengthen both skills. A fallen commander returns after 45 seconds at a deployed HQ.</p>
+  </div>`;
+}
 function manualScreen() {
-  const pages = { controls: 'Controls', field: 'Fieldcraft', roster: 'Arsenal', research: 'Technology' };
+  const pages = {
+    controls: 'Controls',
+    commanders: 'Commanders',
+    field: 'Fieldcraft',
+    roster: 'Arsenal',
+    research: 'Technology',
+  };
   let body = '';
   if (manualTab === 'controls')
     body = `<div class="keys">${manualKeys.map(([a, b]) => '<div><span>' + a + '</span><b>' + b + '</b></div>').join('')}</div>
     <p class="touch-note">Touch controls · Tap a unit, then a destination or target. Drag to pan. Pinch to zoom. Tap the bottom icons for production. Hold and drag to select units. Tap Assign group and choose a number. Tap its portrait to select, or double-tap to center. To move a building, select it, tap Move and choose a green site.</p>`;
+  if (manualTab === 'commanders') body = commanderGuide(bookSide);
   if (manualTab === 'field') {
     const lessons = [
       [
@@ -360,6 +400,18 @@ function manualScreen() {
         'loom',
         'Master the Sky Loom',
         'Press Shift + B as Shanhe. Silk Mirrors unlocks Sun Kites. Cloud Joinery unlocks Wooden Oxen for remote construction. Research both to learn Jade Resonance and field Qilin guardians.',
+      ],
+      [
+        'caravan',
+        'Pack the Banner Citadel',
+        'Select your Nine Banners HQ and press V to pack it for travel. Drive to clear ground and press V again to deploy. Keep an HQ deployed to bring back a fallen commander.',
+        2,
+      ],
+      [
+        'market',
+        'Raid the supply lines',
+        'As Nine Banners, use Corsairs to rob harvesters and refineries. Send spies into enemy buildings to steal research. Salvage wrecks and press Shift + B to hire mercenaries or build a Chimera at the Black Market.',
+        2,
       ],
       [
         'plant',
@@ -406,8 +458,8 @@ function manualScreen() {
       '<div class="lessons">' +
       lessons
         .map(
-          ([type, title, text]) =>
-            '<article>' + unitPicture(type, 0) + '<div><b>' + title + '</b><p>' + text + '</p></div></article>'
+          ([type, title, text, side = 0]) =>
+            '<article>' + unitPicture(type, side) + '<div><b>' + title + '</b><p>' + text + '</p></div></article>'
         )
         .join('') +
       '</div>';
@@ -418,6 +470,7 @@ function manualScreen() {
         ? [...techs.filter(k => inRoster(k, bookSide)), ...Object.keys(powers)]
         : [
             'hq',
+            'caravan',
             ...structures,
             ...troops,
             'uplink',
@@ -434,19 +487,21 @@ function manualScreen() {
       side = bookSide,
       perk = !types[bookEntry];
     const values = {
-      Integrity: d.hp ? Math.round(d.hp * (side && !d.building ? 1.15 : 1)) : 0,
-      Damage: d.damage ? Math.round(d.damage * (side ? 1.1 : 1)) : 0,
+      Integrity: d.hp ? Math.round(d.hp * (side === 1 && !d.building ? 1.15 : 1)) : 0,
+      Damage: d.damage ? Math.round(d.damage * (side === 1 ? 1.1 : 1)) : 0,
       Range: d.range,
       Speed: d.speed ? Math.round(d.speed * (side ? 1 : 1.12)) : 0,
       Power: d.power,
       Capacity: d.cap,
       Cost: d.cost ? currency(d.cost) : 0,
+      Scrap: bookEntry === 'chimera' && '2 (1 with Meng Qi)',
       Time: d.time && d.time + ' s',
       Cooldown: d.cooldown && d.cooldown + ' s',
       Requires: [d.source, d.requires, ...(d.requiresTech || [])]
         .filter(Boolean)
-        .map(k => types[k === 'plant' ? powerBuilding(side) : k].name)
+        .map(k => displayName(types[k === 'plant' ? powerBuilding(side) : k], side))
         .join(' + '),
+      Commander: d.commander == null ? '' : cast[d.commander][0],
     };
     body = `<div class="book"><section><div class="catalog-index">${catalog
       .map(k =>
@@ -461,9 +516,9 @@ function manualScreen() {
         )
       )
       .join('')}</div></section>
-      <section class="spec" style="--team:${factions[side].color}">${segments('bookside', { 0: teamMark(0) + factions[0].short, 1: teamMark(1) + factions[1].short }, side, 'faction-switch')}
+      <section class="spec" style="--team:${factions[side].color}">${factionPicker('bookside', side)}
       <div class="spec-image">${perk ? icon(bookEntry) : unitPicture(d.icon || bookEntry, side, 600, 400)}</div>
-      <small>${d.role || 'Command power'}</small><h3>${displayName(d, side)}</h3><p>${(side && d.emberDesc) || d.desc}</p>
+      <small>${d.role || 'Command power'}</small><h3>${displayName(d, side)}</h3><p>${unitDescription(d, side)}</p>
       <div class="spec-values">${Object.entries(values)
         .filter(([, v]) => v)
         .map(([k, v]) => '<div>' + k + ' <b>' + v + '</b></div>')
@@ -506,7 +561,8 @@ function intelScreen() {
       <p class="primary-task">${icon('objective')}${o.training ? goal.label : m?.task || rulesets[o.mode][1]}</p>
       ${m ? '<p class="bonus">' + icon('star') + m.bonus + '</p>' : ''}
       <p>${details}</p>
-      <p class="commander-intel">${cast[t.commander][0]} · ${commanders[t.commander][1]} Signature unit · ${types[commanders[t.commander][0]].name}</p>
+      <p class="commander-intel"><b>${cast[t.commander][0]}</b> · ${commanders[t.commander][1]} Signature unit · ${types[commanders[t.commander][0]].name}
+      ${o.training ? '' : '<br>Skills · ' + skillNames(t.commander)}</p>
       <div class="standings">${game.teams
         .filter(a => !a.raiders)
         .map(

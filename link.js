@@ -226,7 +226,7 @@ const net = {
   },
   share() {
     this.broadcast('lobby', { options: this.options, players: this.players });
-    renderScreen('lobby');
+    renderScreen('lobby', '', screenPage === 'lobby');
   },
   changeSlot(key, value) {
     if (this.owner) this.assign(this.players[0], key, value);
@@ -237,7 +237,7 @@ const net = {
       if (!this.seats.includes(value) || this.players.some(p => p.seat === value)) return;
     } else if (key === 'ready') value = !!value;
     else if (key === 'side') {
-      if (![0, 1].includes(value)) return;
+      if (!Number.isInteger(value) || !factions[value]) return;
     } else if (key === 'commander') {
       if (![0, 1, 2].includes(value)) return;
     } else if (key === 'color') {
@@ -276,7 +276,7 @@ const net = {
               String(msg.name || '')
                 .trim()
                 .slice(0, 20) || 'Commander',
-            side: msg.side === 1 ? 1 : 0,
+            side: Number.isInteger(msg.side) && factions[msg.side] ? msg.side : 0,
             commander: [0, 1, 2].includes(msg.commander) ? msg.commander : 0,
           });
         this.share();
@@ -303,7 +303,7 @@ const net = {
       this.hostId = msg.from;
       this.players = msg.players;
       this.options = msg.options;
-      renderScreen('lobby');
+      renderScreen('lobby', '', screenPage === 'lobby');
     }
     if (msg.type === 'bye' && p) {
       if (
@@ -570,7 +570,7 @@ function lobbyScreen() {
           ? '<b>' +
             escapeText(p.name) +
             (p === me ? ' · You' : '') +
-            '</b><span>' +
+            `</b><span title="${factions[p.side].name}">${teamMark(p.side)}` +
             cast[p.side * 3 + p.commander][0] +
             '</span><small class="' +
             (p.ready ? 'check-in' : '') +
@@ -608,7 +608,7 @@ function lobbyScreen() {
       <p>${rulesets[o.mode][1]}</p>
       ${colorPicker(me)}
       <small>Your faction</small>
-      <div style="--team:${factions[me.side].color}">${segments('roomSide', { 0: teamMark(0) + factions[0].short, 1: teamMark(1) + factions[1].short }, me.side, 'faction-switch')}</div>
+      <div style="--team:${factions[me.side].color}">${factionPicker('roomSide', me.side)}</div>
       ${commanderPicker(me.side, me.commander, 'roomCommander')}</section>
   </div>`;
 }
