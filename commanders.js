@@ -20,7 +20,10 @@ function frontObjective(g, t) {
   const rivals = g.teams.filter(a => !a.out && g.hostile(id, a.id));
   const checked = (ai.checked ??= {});
   for (const enemy of rivals) if (vision.lit[fogIndex(enemy.home)]) checked[enemy.id] = true;
-  const known = contacts.filter(b => b.type === 'hq');
+  const known = contacts.filter(isHeadquarters);
+  if (g.options.rulesVersion >= 7) {
+    for (const u of g.actors) if (u.type === 'caravan' && g.hostile(id, u.team) && g.visible(u, id)) known.push(u);
+  }
   for (const a of rivals) if (!checked[a.id]) known.push(a.home);
   if (known.length) return closest(home, known);
   if (g.options.mode === 'elimination') {
@@ -88,7 +91,7 @@ function scoutReport(g, t) {
     if (!active(u) || !g.hostile(id, u.team) || !g.visible(u, id)) continue;
     if (fixedWing(u)) air++;
     if (u.domain === 'sea') ships++;
-    if (u.type === 'vanguard' || u.type === 'strider' || u.type === 'titan') armor++;
+    if (['vanguard', 'strider', 'titan', 'chimera', 'ram', 'barrage'].includes(u.type)) armor++;
     if (u.type === 'tower' || u.type === 'bunker' || u.type === 'antiair') towers++;
   }
   // Retain a threat long enough to finish a build after losing sight of it.
@@ -102,7 +105,7 @@ function scoutReport(g, t) {
 }
 function covertOrders(g, t, units, target) {
   const { id, ai } = t;
-  if (t.style !== 'spy' || !t.ready.relay || cooperative(g.story.kind)) return;
+  if ((t.style !== 'spy' && (t.side !== 2 || g.mission)) || !t.ready.relay || cooperative(g.story.kind)) return;
   if (ai.infiltrating && !g.get(ai.infiltrating)) {
     // Own infiltration grants a temporary sweep over the other base.
     if (g.scans.some(s => s.team === id && s.radius > powers.scan.radius && s.until > g.time + 27)) {
@@ -153,6 +156,32 @@ function covertOrders(g, t, units, target) {
     ai.spyAt = g.time + 3;
   }
 }
+// Scout the nearest seam when the refinery is still in fog. Break off the
+// approach for a loaded hauler only after someone actually spots it.
+function raidSupplies(g, t, army, target) {
+  const { id, ai } = t;
+  if (g.time < modes[t.difficulty].first * (t.style === 'rush' ? 0.5 : 0.75)) return;
+  const raiders = army.filter(u => types[u.type].raidFreight);
+  if (!raiders.length) return;
+  const crews = [];
+  for (const u of raiders) {
+    const prey = g.nearby(u, 380).filter(v => validTarget(g, u, v) && g.visible(v, id));
+    const loot =
+      closest(u, prey, v => v.type === 'harvester' && v.cargo > 0) ||
+      closest(u, prey, v => v.type === 'refinery' || v.type === 'harvester');
+    if (loot) {
+      if (u.order?.id !== loot.id) giveOrder(g, [u], 'attack', loot, loot);
+    } else if (!u.order && !u.target) crews.push(u);
+  }
+  if (!crews.length || ai.raidAt > g.time) return;
+  const contacts = Object.values(g.vision[id].contacts);
+  const goal =
+    closest(t.home, contacts, b => b.type === 'refinery' && !g.teams[b.team].out) ||
+    closest(target, g.ore, o => o.stock > 0 && near(o, target, 560));
+  if (!goal) return;
+  giveOrder(g, crews, 'attackMove', goal);
+  ai.raidAt = g.time + 20;
+}
 function gridPost(g, t, target) {
   const type = g.options.mode === 'control' ? 'uplink' : 'pump';
   return closest(t.home, g.actors, u => u.type === type && g.visible(u, t.id)) || target;
@@ -190,7 +219,7 @@ function computerBuild(g, t, type, focus) {
           .filter(
             u =>
               g.buildReach(u, type) &&
-              ['depot', 'factory', 'plant', 'sunwell', 'loom', 'lantern', 'barracks', 'ox'].includes(u.type)
+              ['depot', 'factory', 'plant', 'sunwell', 'loom', 'lantern', 'barracks', 'ox', 'market'].includes(u.type)
           )
       );
     }
@@ -221,6 +250,7 @@ function planBase(g, t, target, units) {
   ai.plan = g.time + mode.plan;
   const power = powerBuilding(t.side);
   const program = [power, 'barracks', 'refinery', 'factory'];
+  if (t.side === 2) program.splice(3, 0, 'market');
   if (!t.side && !g.mission) program.push('loom', 'lantern');
   program.push('relay', 'tower');
   if (t.style === 'air') program.push('hangar', power, 'lab', 'hangar');
@@ -229,7 +259,7 @@ function planBase(g, t, target, units) {
   if (naval) program.push('dock', 'hangar', 'antiair');
   if (t.style === 'rush') program.push('factory');
   program.push(power, 'lab', 'refinery', 'hangar', 'antiair', 'tower', power, 'factory', 'nexus', 'tower', 'antiair');
-  if (!g.mission) program.splice(program.indexOf('nexus'), 0, t.side ? 'forge' : 'lantern');
+  if (!g.mission && t.side !== 2) program.splice(program.indexOf('nexus'), 0, t.side ? 'forge' : 'lantern');
   if ((!t.online && t.blackout < g.time) || (t.supply - t.demand < 30 && count(power) < 5)) {
     if (!units.some(u => u.type === power && !active(u))) computerBuild(g, t, power, t.home);
     return;
@@ -320,7 +350,16 @@ function aiProduce(g, t, units, target) {
   )
     g.train(id, 'dropship');
   const signature = commanders[t.commander][0];
-  if (t.credits > 2750 && !count(signature) && (!g.mission || t.difficulty === 'brutal')) g.train(id, signature);
+  if (t.side === 2 && ready.market && !g.mission) {
+    // Spend wreckage before hiring another crew. Keep the market queue short
+    // so a newly salvaged hull can take the next slot.
+    if (!units.some(u => u.type === 'market' && u.queue.length)) {
+      for (const type of ['chimera', 'corsair', signature]) {
+        if (type === 'corsair' && count(type) >= 2) continue;
+        if (t.credits >= types[type].cost + 350 && !g.train(id, type)) break;
+      }
+    }
+  } else if (t.credits > 2750 && !count(signature) && (!g.mission || t.difficulty === 'brutal')) g.train(id, signature);
   if (t.credits > 1600 && ready.lab && !units.find(u => u.type === 'lab' && u.queue.length)) {
     const tech = ['drills', 'flux', 'armor', 'servos', 'optics', 'mastery'].find(k => !t.tech[k]);
     if (tech) g.train(id, tech);
@@ -557,6 +596,47 @@ function aiPowers(g, t, target, army) {
   }
 }
 
+function useCommanderSkills(g, t, hero) {
+  if (!hero || hero.disabled > g.time) return;
+  for (const [slot, skill] of legends[hero.legend].entries()) {
+    if (t.skillReady[slot] > g.time) continue;
+    const { kind, range, radius } = skill;
+    const nearby = g.nearby(hero, range).filter(u => active(u) && g.visible(u, t.id));
+    const allies = nearby.filter(u => (kind === 'swarm' || !u.building) && g.allied(t.id, u.team));
+    const foes = nearby.filter(u => g.hostile(t.id, u.team) && !u.immune && u.type !== 'wall');
+    const enemy = closest(hero, foes);
+    let goal = enemy;
+    if (kind === 'spring' || kind === 'swarm') {
+      goal = closest(hero, allies, u => u.hp < u.max * 0.8 || (kind === 'spring' && u.shield < u.barrier * 0.45));
+    } else if (kind === 'heist' || kind === 'lien') {
+      goal = closest(hero, foes, u => u.building && !types[u.type].strategic && !types[u.type].raid);
+    } else if (kind === 'refit') {
+      goal = closest(hero, allies, u => !types[u.type].infantry && (u.hp < u.max * 0.8 || u.target));
+    } else if (!enemy) continue;
+    else if (['veil', 'rampart', 'drain', 'ambush'].includes(kind)) {
+      goal = closest(enemy, allies, u => isFighter(u) && (u.target || u.hitAt > g.time - 3));
+    } else if (kind === 'redoubt' || kind === 'marines') {
+      goal = { x: (hero.x + enemy.x) / 2, y: (hero.y + enemy.y) / 2 };
+    } else if (kind === 'charge') {
+      if (near(hero, enemy, 95) || hero.hp < hero.max * 0.4 || !canReachFront(g, hero, enemy)) continue;
+    } else if (kind !== 'escort') {
+      // Center bombardments and snares on groups that can actually be hit.
+      const targets = foes.filter(u => kind !== 'snare' || (!u.building && !types[u.type].raid));
+      goal = null;
+      let best = 0;
+      for (const u of targets) {
+        let hits = 0;
+        for (const v of targets) if (near(u, v, radius)) hits++;
+        if (hits > best) {
+          best = hits;
+          goal = u;
+        }
+      }
+    }
+    if (goal) g.command(t.id, { act: 'skill', slot, ...point(goal) });
+  }
+}
+
 function rotateForRepairs(g, t, u) {
   if (u.service) {
     const station = g.get(u.service);
@@ -567,7 +647,8 @@ function rotateForRepairs(g, t, u) {
     } else if (!u.order && u.stance !== 'hold') giveOrder(g, [u], 'hold');
     return;
   }
-  if (u.hp > u.max * 0.32 || u.nextService > g.time || (types[u.type].cost < 450 && !u.rank)) return;
+  if (u.hp > u.max * 0.32 || u.nextService > g.time || (types[u.type].cost < 450 && !u.rank && u.type !== 'hero'))
+    return;
   u.nextService = g.time + 6;
   const site = closest(
     u,
@@ -591,7 +672,9 @@ function rotateForRepairs(g, t, u) {
 
 function reinforceAlly(g, t, army) {
   if (t.ai.assist > g.time || t.ai.help > g.time) return;
-  const base = g.actors.find(b => b.type === 'hq' && b.team !== t.id && g.allied(t.id, b.team) && g.time - b.hitAt < 5);
+  const base = g.actors.find(
+    b => isHeadquarters(b) && b.team !== t.id && g.allied(t.id, b.team) && g.time - b.hitAt < 5
+  );
   if (!base) return;
   t.ai.assist = g.time + 16;
   const relief = army
@@ -647,7 +730,7 @@ function advanceSquad(g, t, squad, objective) {
     );
     if (secondary) {
       const wing = squad
-        .filter(u => (air ? fixedWing(u) : types[u.type].speed >= 60 && types[u.type].damage))
+        .filter(u => (air ? fixedWing(u) : u.type !== 'hero' && types[u.type].speed >= 60 && types[u.type].damage))
         .slice(0, Math.ceil(squad.length * 0.45));
       if (wing.length >= 2) {
         giveOrder(g, wing, 'attackMove', secondary);
@@ -655,7 +738,7 @@ function advanceSquad(g, t, squad, objective) {
       }
     }
   }
-  if (style === 'fortify' || ai.fortsUntil > g.time) {
+  if (style === 'fortify' || ai.fortsUntil > g.time || squad.some(u => u.type === 'hero')) {
     const troops = squad.filter(u => u.domain === 'land');
     if (troops.length >= 3) {
       const lead = closest(objective, troops);
@@ -672,6 +755,17 @@ function think(g, t) {
   if (t.raiders || t.out) return;
   const units = g.list(id),
     settings = modes[t.difficulty];
+  // A disconnected captain can leave the only headquarters packed. Finish
+  // its move and find a larger clearing if it stopped against a building.
+  if (t.side === 2) {
+    for (const u of units) {
+      if (u.type !== 'caravan' || !active(u) || u.disabled > g.time || u.order?.mode === 'move') continue;
+      if (giveOrder(g, [u], 'deploy')) {
+        const site = openSpot(g, 'hq', u, 260);
+        if (site && canReachFront(g, u, site)) giveOrder(g, [u], 'move', site);
+      }
+    }
+  }
   const target = frontObjective(g, t),
     tactical = tacticalAI(g, t);
   for (const u of units) if (u.building && u.hp < u.max * 0.72 && t.credits > 520) u.repair = true;
@@ -684,6 +778,13 @@ function think(g, t) {
   const army = units.filter(
     u => isFighter(u) && active(u) && u.domain !== 'sea' && !u.service && !u.deployed && u.order?.mode !== 'enter'
   );
+  if (t.side === 2 && !g.mission && !cooperative(g.story.kind)) raidSupplies(g, t, army, target);
+  if (g.options.rulesVersion >= 7)
+    useCommanderSkills(
+      g,
+      t,
+      army.find(u => u.type === 'hero')
+    );
   aiPowers(g, t, target, army);
   const threat = closest(
     t.home,
@@ -709,7 +810,9 @@ function think(g, t) {
     return;
   }
   const size = Math.min(available.length - reserve, settings.size + Math.floor(ai.wave * 1.6));
-  const squad = available.sort((a, b) => dist2(a, target) - dist2(b, target)).slice(0, size);
+  const squad = available
+    .sort((a, b) => Number(b.type === 'hero') - Number(a.type === 'hero') || dist2(a, target) - dist2(b, target))
+    .slice(0, size);
   let objective = target;
   if (g.options.mode === 'control' && ai.wave % 2 === 0) {
     objective = closest(t.home, Object.values(g.vision[id].contacts), u => u.type === 'uplink') || target;
