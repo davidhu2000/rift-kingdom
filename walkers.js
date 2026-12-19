@@ -5,6 +5,7 @@
 const walking = new WeakMap();
 const infantryGait = { stride: 88, frames: 16, pixels: 108, height: 0.94 };
 const walkerGaits = {
+  hero: { stride: 82, frames: 24, pixels: 192, height: 0.98 },
   titan: { stride: 56, frames: 32, pixels: 264, height: 0.98 },
   strider: { stride: 48, frames: 20, pixels: 164, height: 0.84 },
   aegir: { stride: 48, frames: 20, pixels: 224, height: 0.74 },
@@ -21,6 +22,7 @@ const gaitMeshes = new Map(),
 let gaitPixels = 0,
   poseBudget = Infinity;
 function gaitModel(u, phase, amount) {
+  if (u.type === 'hero') return championModel(u.legend, u.side, phase, amount);
   if (types[u.type].infantry) return infantryModel(u.type, u.side, phase, amount);
   if (u.type === 'crown') return colossusModel(phase, amount);
   if (u.type === 'tidemother') return xuanwuModel(phase, amount);
@@ -34,7 +36,7 @@ function gaitFrame(u, gait, f, paint, scale = 2) {
   const steps = low ? gait.frames / 2 : gait.frames;
   const amount = Math.round(f.weight * 4) / 4;
   const phase = amount ? (Math.round(f.phase * steps) % steps) / steps : null;
-  const pose = [u.type, u.side, phase, amount].join(':');
+  const pose = [u.type, u.side, u.legend, phase, amount].join(':');
   const distant = scale < (types[u.type].raid ? 0.85 : 1.35);
   const size = Math.round(gait.pixels * (low ? 0.56 : distant ? 0.74 : 1));
   const key = [pose, turn, size, paint].join(':');
