@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 9,
+  rulesVersion: 10,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -266,7 +266,7 @@ class Match {
       // A building can leave a visible site and relocate back into the fog.
       for (const [id, c] of Object.entries(v.contacts)) if (v.lit[fogIndex(c)]) delete v.contacts[id];
       for (const u of this.actors) {
-        if (!u.building || !v.lit[fogIndex(u)]) continue;
+        if (!u.building || !v.lit[fogIndex(u)] || (u.type === 'deadfall' && !this.visible(u, t.id))) continue;
         if (this.hostile(t.id, u.team))
           v.contacts[u.id] = {
             ...point(u),
@@ -462,7 +462,7 @@ class Match {
     const t = this.teams[team],
       d = types[type];
     if (!t || t.out) return 'Command offline';
-    if (!d || !d.cost) return 'Unavailable';
+    if (!d || !d.cost || (d.specialist && this.options.rulesVersion < 10)) return 'Unavailable';
     if (!inRoster(type, t.side, t.commander)) return 'Unavailable to this commander';
     if (d.limit && this.list(team, type).length >= d.limit) return 'Both gates placed';
     if (t.tech[type]) return 'Research complete';
@@ -939,6 +939,7 @@ class Match {
       rallyCommanders(this);
       this.recount();
       this.updateVision();
+      if (this.options.rulesVersion >= 10) tickSpecialists(this);
     }
     tickFields(this);
     for (const t of this.teams) {

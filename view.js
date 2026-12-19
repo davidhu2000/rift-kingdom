@@ -13,6 +13,16 @@ function armyColor(g, id, local) {
   return factions[g.teams[id].side].color;
 }
 const colorLights = new Map();
+const specialistLight = {
+  arbalest: '#8dffe3',
+  frostwheel: '#70ddff',
+  silencer: '#c793ff',
+  hook: '#ffcb65',
+  grenadier: '#ff9247',
+  flak: '#ffd574',
+  kiln: '#ff6627',
+  deadfall: '#ffb75d',
+};
 // A shared falloff keeps contact shadows soft at every camera scale.
 let shadowStamp;
 function contact(ctx, x, y, w, h, opacity = 0.75) {
@@ -589,6 +599,17 @@ class Battlefield {
         ctx.drawImage(scaled(art[0].crate, 42 * this.scale), c.x - 19, c.y - 29, 38, 38);
         light(ctx, c.x, c.y - 27, 12, '#ffbd37', 0.72 + Math.sin(4 * t) * 0.25);
       }
+    for (const m of g.story.mines || []) {
+      if (!this.onScreen(m, 48) || (!g.allied(this.local, m.team) && !replay?.reveal)) continue;
+      const armed = m.armed <= g.time,
+        color = armed ? '#ffb447' : '#86d6ef';
+      oval(ctx, m.x, m.y, 15, 10, '#16202be8', color, 1.8);
+      for (let i = 0; i < 3; i++) {
+        const a = (i * 2 * Math.PI) / 3 - Math.PI / 2;
+        line(ctx, m.x, m.y, m.x + Math.cos(a) * 12, m.y + Math.sin(a) * 8, color, 2);
+      }
+      light(ctx, m.x, m.y, 10, color, armed && settings.motion ? 0.68 + Math.sin(t * 5) * 0.25 : 0.55);
+    }
     if (g.teams[this.local].side === 2)
       for (const w of g.story.wrecks || []) {
         if (!this.onScreen(w, 48) || (g.options.fog && !replay?.reveal && !g.vision[this.local].lit[fogIndex(w)]))
@@ -689,16 +710,21 @@ class Battlefield {
     }
     const y = b.y + bob - landing * 105;
     ctx.save();
-    if (u.domain === 'sea') {
+    if (specialistWingTypes.has(u.type)) {
+      drawSpecialistWing(ctx, u, t, g, this.scale * this.dpr, bob);
+    } else if (u.domain === 'sea') {
       drawShip(ctx, u, bob, g, this.scale * this.dpr);
     } else if (modeledRover(u)) {
-      drawRover(ctx, u, t, g, this.scale * this.dpr, bob);
+      if (specialistVehicles.includes(u.type)) drawSpecialistVehicle(ctx, u, t, g, this.scale * this.dpr, bob);
+      else drawRover(ctx, u, t, g, this.scale * this.dpr, bob);
     } else if (fixedWing(u) || rotorcraft(u)) {
       if (rotorcraft(u)) drawRotorcraft(ctx, u, t, this.scale * this.dpr);
       else drawAircraft(ctx, u, t);
       if (g.time - u.hitAt < 0.115) light(ctx, 0, 0, b.w * 0.5, '#ffd27f', 0.57);
     } else {
-      const sprite = walker ? walker.frame.tile : this.image(u, !d.neutral && !d.strategic && !d.raid);
+      const sprite = walker
+        ? walker.frame.tile
+        : specialistBase(u, this) || this.image(u, !d.neutral && !d.strategic && !d.raid);
       ctx.translate(u.x, y);
       if (landing > 0) {
         oval(ctx, 0, -41, 34, 13, '#dddcd3ef', '#575b53', 1);
@@ -732,6 +758,7 @@ class Battlefield {
       }
     }
     ctx.restore();
+    if (u.type === 'hook' && u.hooked) drawGrapnelTether(ctx, u, g, this);
     if (u.legend === 5 && fieldKit(u) && walker && !landing && !(u.veiled > g.time && u.reveal <= g.time))
       drawPhoenix(ctx, u, walker.clock);
     if (walker?.frame.lamps && !landing && !(u.veiled > g.time && u.reveal <= g.time)) {
@@ -749,6 +776,7 @@ class Battlefield {
     }
     if (u.progress < 1) return;
     if (u.building) {
+      if (d.specialist) drawSpecialistWorks(ctx, u, t, g, this.scale * this.dpr, this);
       if (u.linked && (u.type === 'sunwell' || u.type === 'lantern')) {
         const px = u.x,
           py = b.y + b.h * (u.type === 'sunwell' ? 0.35 : 0.47);
@@ -838,6 +866,22 @@ class Battlefield {
       light(ctx, u.x, y, b.w * 0.37, '#49dcff', 0.34);
     }
     if (u.overdrive > g.time) light(ctx, u.x, u.y, b.w * 0.53, '#ff6438', 0.5);
+    if (u.chilled > g.time) {
+      const r = u.radius + 6;
+      oval(ctx, u.x, u.y, r, r * 0.65, '#63caff38', '#93efffcc', 1.5);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        line(
+          ctx,
+          u.x + Math.cos(a) * r,
+          u.y + Math.sin(a) * r * 0.65,
+          u.x + Math.cos(a) * (r + 4),
+          u.y + Math.sin(a) * (r + 4) * 0.65 - 6,
+          '#cdffff',
+          2
+        );
+      }
+    }
     if (u.guarded > g.time && g.time - u.hitAt < 0.5)
       oval(ctx, u.x, y + b.h * 0.5, b.w * 0.58, b.h * 0.57, '#ffac5823', '#ffa856cb', 2);
     if (u.deployed)
@@ -929,7 +973,7 @@ class Battlefield {
     const offline = u.team >= 0 && types[u.type].power < 0 && !g.teams[u.team].online;
     const teamColor = armyColor(g, u.team, this.local);
     const enemy = g.hostile(this.local, u.team);
-    const forced = selected || hover || u.progress < 1 || offline || u.disabled > g.time;
+    const forced = selected || hover || u.progress < 1 || offline || u.disabled > g.time || u.pinned > g.time;
     const show =
       forced ||
       settings.bars === 'always' ||
@@ -1006,6 +1050,11 @@ class Battlefield {
       oval(ctx, x + w + 6 / scale, y + h / 2, 3.1 / scale, 3.1 / scale, teamColor, '#152130', 1 / scale);
     if (u.progress < 1) bar(6 / scale, u.progress, '#66daf9', 3 / scale);
     else if (u.queue?.length) bar(6 / scale, u.queue[0].progress, '#ffb942', 3 / scale);
+    else if (u.pinned > g.time) bar(6 / scale, (u.pinned - g.time) / 1.6, '#ffaf53', 3 / scale);
+    else if (u.type === 'interdictor' && u.fireAt > g.time)
+      bar(6 / scale, 1 - (u.fireAt - g.time) / types.interdictor.delay, '#ffcd81', 3 / scale);
+    else if (u.type === 'jackal' && u.mineAt > g.time)
+      bar(6 / scale, 1 - (u.mineAt - g.time) / 12, '#ffcd81', 3 / scale);
     if (u.rank)
       for (let i = 0; i < u.rank; i++) {
         const sx = x - 8 / scale,
@@ -1083,8 +1132,14 @@ class Battlefield {
     if ((u.building || u.deployed) && reach(u))
       oval(ctx, u.x, u.y, reach(u), reach(u), color + '11', color + 'ba', 1.2 / scale);
     if (u.team !== this.local) return;
-    const radius = types[u.type].aura;
+    const radius =
+      u.type === 'crane'
+        ? types.crane.detect * (this.game.teams[u.team].commander === 2 ? 1.35 : 1)
+        : types[u.type].aura;
     if (radius) oval(ctx, u.x, u.y, radius, radius, color + '0f', color + 'a0', 1.4 / scale);
+    if (u.type === 'jackal')
+      for (const m of this.game.story.mines || [])
+        if (m.source === u.id) oval(ctx, m.x, m.y, 43, 43, '#ffae4311', '#ffae43ad', 1.35 / scale);
     if (u.type === 'gate') {
       const exit = pairedGate(this.game, u);
       if (exit) {
@@ -1139,10 +1194,24 @@ class Battlefield {
     const [x, y] = sample(t);
     if (!this.onScreen({ x, y }, 80)) return;
     if (this.game.options.fog && !replay?.reveal && !this.game.vision[this.local].lit[fogIndex({ x, y })]) return;
-    const color = fieldKits[s.legend]?.color || pulseColors[s.side];
+    const color = specialistLight[s.specialist] || fieldKits[s.legend]?.color || pulseColors[s.side];
     const r = s.heavy ? 4 : 2;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    if (s.specialist === 'kiln' && settings.quality !== 'low') {
+      for (let i = 0; i < 8; i++) {
+        const q = t * (1 - i / 9),
+          [a, b] = sample(q);
+        light(ctx, a, b - 5 * Math.sin(i * 2 + t * 4) * q, 9 + 20 * q, color, 0.53);
+      }
+    } else if (s.specialist === 'arbalest') {
+      line(ctx, ...sample(Math.max(0, t - 0.4)), x, y, color, 3);
+      line(ctx, ...sample(Math.max(0, t - 0.18)), x, y, '#ffffff', 1.5);
+    } else if (s.specialist === 'silencer') {
+      oval(ctx, x, y, 6 + 9 * t, 3 + 5 * t, null, color, 2);
+    } else if (s.specialist === 'grenadier') {
+      oval(ctx, x, y, 5, 5, '#ff7929', '#ffdb94', 1.5);
+    }
     for (let i = 0; i < 7; i++) {
       const a = Math.max(0, t - i * 0.037),
         b = Math.max(0, a - 0.037);
@@ -1193,6 +1262,12 @@ class Battlefield {
     } else if (kind === 'warp') {
       light(ctx, x, y - 28, k * 55, '#60efff', k);
       for (let i = 0; i < 3; i++) oval(ctx, x, y - 80 * t + i * 12, 32 * k, 17 * k, null, '#97faff', k * 3.7);
+    } else if (kind === 'arc' && e.intercept) {
+      const tx = e.to.x,
+        ty = e.to.y - 57;
+      line(ctx, x, y - 48, tx, ty, e.color, 4 * k);
+      line(ctx, x, y - 48, tx, ty, '#ffffed', 1.7 * k);
+      oval(ctx, tx, ty, 5 + 23 * t, 5 + 23 * t, null, e.color, 2 * k);
     } else if (kind === 'arc') {
       const tx = e.to.x,
         ty = e.to.y - (e.air ? 48 : 0);

@@ -74,7 +74,19 @@ In co-op, losing a headquarters leaves your remaining forces under your command 
 - **Move a building** by selecting it and choosing **Move** or pressing **M**. Click a green site within another structure’s or builder’s construction range. Right-click or press **Esc** to cancel. Relocation is free and keeps health, construction progress, garrisons, production queues and rally points. Mission landmarks and neutral sites stay fixed.
 - **Assign group** saves the selected units under a number from **1–9**. You can also use **Ctrl + 1** to save Group 1. Press **1** or click its numbered portrait to recall it. Press the number twice to jump to the group. With nothing selected, **Ctrl + 1** clears that slot. Your groups stay private in multiplayer and are included in local saves.
 
-**Shanhe Works** moves its power network across the battlefield. **Meridian Combine** favors heavy armor and recycles wrecks at a Scrapworks. **Nine Banners** can drive its headquarters to a new frontier and finance the next attack by raiding supply lines. The **Field manual** covers 32 trainable units, 19 constructible structures and nine research projects.
+**Shanhe Works** moves its power network across the battlefield. **Meridian Combine** favors heavy armor and recycles wrecks at a Scrapworks. **Nine Banners** can drive its headquarters to a new frontier and finance the next attack by raiding supply lines. Across all commanders, the **Field manual** covers 44 trainable units, 25 constructible structures and nine research projects.
+
+### Specialist workshops
+
+Build a **Factory**, then open **Construction** and place your faction’s workshop. Select it to see its three units and defense together. Each workshop adds six army slots. Open **Field manual → Specialists** to compare the factions.
+
+| Workshop | Field tactics | Powered defense |
+| --- | --- | --- |
+| Shanhe’s **Jade Pavilion** | Send a cloaked Cloud Crane ahead to sweep mines. Cross water with Frostwheels to slow an enemy column, then fire a Star Bow down the line. | **Bell Spire** restores nearby shields during combat. Overlapping spires cannot recharge the same unit twice per pulse. |
+| Meridian’s **Siege Arsenal** | Face the Ironclad toward incoming fire. Send an Eclipse to silence a powered defense while Cinder Rigs close in to burn clustered targets. | **Intercept Array** shoots down a heavy arcing projectile every 2.8 seconds. Saturate it with a volley or attack with direct fire. |
+| Nine Banners’ **Freeport** | Park a Sand Jackal for two seconds to drop a mine. Move between drops. Catch pursuers with a Grapnel and send a Magpie to collect the wrecks. | **Deadfall** ambushes infantry. Firing briefly reveals it. Use a detector or scan to find it before it fires. |
+
+Every army can train a **Lifekeeper** to heal infantry, a **Firepot** to break up groups at close range and a **Cloudbreaker** to protect the column from aircraft. The first two train at the Barracks and the third at the Factory. In Last Stand, watch the wave alerts from wave three for incoming specialists.
 
 ### Field commanders
 
@@ -205,7 +217,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.10 supports saves and replays from 0.5 through 0.9. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new Last Stand for endless waves. All multiplayer participants need the same version.
+Version 0.11 supports saves and replays from 0.5 through 0.10. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new battle to use specialist workshops. All multiplayer participants need the same version.
 
 Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 

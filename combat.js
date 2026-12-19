@@ -289,6 +289,7 @@ function giveOrder(g, units, action, p = null, target = null, shift = false, bea
 }
 
 function face(u, p, aiming = false) {
+  if (aiming && u.type === 'breaker') return;
   if (!aiming || u.domain === 'sea') u.heading = simAngle(p.y - u.y, p.x - u.x);
   if (Math.abs(p.x - u.x) > 2) u.facing = p.x > u.x ? 1 : -1;
   if (Math.abs(p.y - u.y) > 2) u.back = p.y < u.y;
@@ -326,7 +327,7 @@ function circleTarget(g, u, v, dt) {
 }
 function walk(g, u, p, dt, range = 5) {
   if (near(u, p, range)) return true;
-  if (u.deployed) return false;
+  if (u.deployed || u.pinned > g.time) return false;
   const now = g.time;
   if (
     !u.dest ||
@@ -527,6 +528,7 @@ function interact(g, u, o, dt) {
     if (carrying(v)) unload(g, v, true);
     v.team = u.team;
     v.side = u.side;
+    if (specialistWorks.includes(v.type)) v.type = specialistWorks[u.side];
     if (v.type === 'plant' || v.type === 'sunwell') {
       v.type = powerBuilding(u.side);
       v.linked = false;
@@ -589,6 +591,7 @@ function canShoot(u) {
 function validTarget(g, u, v, direct = false) {
   if (!v || v === u || v.inside || v.hp <= 0 || v.immune || v.broken || !canShoot(u)) return false;
   const d = types[u.type];
+  if (u.type === 'medic' && !types[v.type].infantry) return false;
   if (d.heal) return !d.areaRepair && g.allied(u.team, v.team) && !v.building && v.hp < v.max;
   if (v.type === 'bridge') return direct && d.targets !== 'air' && d.targets !== 'sea';
   if (!g.hostile(u.team, v.team) || (!direct && v.type === 'wall' && u.order?.mode !== 'attackMove')) return false;
@@ -605,6 +608,9 @@ function findTarget(g, u, radius) {
     const distance = dist(u, v) - v.radius;
     if (distance > radius) continue;
     let value = distance + (v.type === 'wall' ? 220 : v.building && !canShoot(v) ? 48 : 0);
+    if (u.type === 'silencer' && types[v.type].defense && types[v.type].power < 0 && !(v.insulated > g.time))
+      value -= 220;
+    if (u.type === 'deadfall' && types[v.type].infantry) value -= 120;
     if (d.antiAir && v.domain === 'air') value -= 120;
     if (d.heal) value += (100 * v.hp) / v.max;
     if (v.type === 'harvester') value += 24;
@@ -662,6 +668,7 @@ function fire(g, u, v) {
     drain: u.type === 'leech' || u.siphon > g.time,
     heavy: firepower >= 49,
   };
+  if (d.specialist) specialistShot(u, shot);
   g.shots.push(shot);
   if (u.specialReady != null) commanderShot(g, u, v, shot);
   g.effect('fire', u, {
@@ -743,13 +750,18 @@ function updateShots(g, dt) {
       s.tx = v.x;
       s.ty = v.y;
     }
+    if (g.options.rulesVersion >= 10 && interceptShot(g, s)) {
+      s.time = s.travel;
+      continue;
+    }
     if (s.time < s.travel) continue;
     const p = { x: s.tx, y: s.ty, team: s.team };
+    if (s.specialist) specialistImpact(g, s, v);
     if (v) {
       const before = v.hp;
       const attacker = g.get(s.source);
       if (attacker?.hp > 0 && types[attacker.type].raidFreight && v.hp > 0) plunder(g, attacker, v);
-      hurt(g, v, s.damage, s.team, s.source);
+      hurt(g, v, v.type === 'breaker' ? s.damage * frontArmor(v, s) : s.damage, s.team, s.source);
       if (s.chill && v.hp > 0 && !v.inside && g.hostile(s.team, v.team))
         v.chilled = Math.max(v.chilled || 0, g.time + 1.8);
       if (s.burn && v.hp > 0) {
@@ -965,7 +977,7 @@ function separate(g, dt) {
         x = d ? dx / d : simCos(u.id),
         y = d ? dy / d : simSin(u.id);
       for (const a of [u, v]) {
-        if (a.deployed || a.scripted) continue;
+        if (a.deployed || a.scripted || a.pinned > g.time) continue;
         const step = a === u ? push : -push;
         if (g.nav.free(a.x + x * step, a.y + y * step, a.domain)) {
           a.x += x * step;

@@ -89,10 +89,11 @@ function scoutReport(g, t) {
     ships = 0;
   for (const u of g.actors) {
     if (!active(u) || !g.hostile(id, u.team) || !g.visible(u, id)) continue;
-    if (fixedWing(u)) air++;
+    if (fixedWing(u) || u.type === 'silencer' || u.type === 'magpie') air++;
     if (u.domain === 'sea') ships++;
-    if (['vanguard', 'strider', 'titan', 'chimera', 'ram', 'barrage'].includes(u.type)) armor++;
-    if (u.type === 'tower' || u.type === 'bunker' || u.type === 'antiair') towers++;
+    if (['vanguard', 'strider', 'titan', 'chimera', 'ram', 'barrage', 'breaker', 'kiln'].includes(u.type)) armor++;
+    if (u.type === 'tower' || u.type === 'bunker' || u.type === 'antiair' || specialistDefenses.includes(u.type))
+      towers++;
   }
   // Retain a threat long enough to finish a build after losing sight of it.
   if (air >= 2) {
@@ -259,6 +260,10 @@ function planBase(g, t, target, units) {
   if (naval) program.push('dock', 'hangar', 'antiair');
   if (t.style === 'rush') program.push('factory');
   program.push(power, 'lab', 'refinery', 'hangar', 'antiair', 'tower', power, 'factory', 'nexus', 'tower', 'antiair');
+  if (g.options.rulesVersion >= 10 && !g.mission) {
+    program.splice(program.indexOf('lab') + 1, 0, specialistWorks[t.side]);
+    program.splice(program.lastIndexOf('antiair'), 0, specialistDefenses[t.side]);
+  }
   if (!g.mission && t.side !== 2) program.splice(program.indexOf('nexus'), 0, t.side ? 'forge' : 'lantern');
   if ((!t.online && t.blackout < g.time) || (t.supply - t.demand < 30 && count(power) < 5)) {
     if (!units.some(u => u.type === power && !active(u))) computerBuild(g, t, power, t.home);
@@ -401,10 +406,24 @@ function aiProduce(g, t, units, target) {
           : t.style === 'fortify'
             ? ['strider', 'siege', 'vanguard', 'wisp', 'ranger', 'fighter', 'siege']
             : ground;
+  const specialists = g.options.rulesVersion >= 10 && !g.mission;
+  if (specialists) {
+    if (!island) roster.splice(2, 0, count('ranger') >= 3 && !count('medic') ? 'medic' : 'grenadier');
+    if (ready[specialistWorks[t.side]]) {
+      for (const [i, k] of specialistLines[t.side].entries()) {
+        if (island && types[k].domain !== 'air') continue;
+        if ((k === 'crane' || k === 'magpie') && count(k)) continue;
+        roster.splice(1 + 3 * i, 0, k);
+      }
+    }
+  }
   const amount = t.difficulty === 'brutal' || (t.credits > 2100 && t.difficulty !== 'story') ? 2 : 1;
   for (let n = 0; n < amount; n++) {
     if (t.count + t.queued >= t.cap || t.count > mode.size * 5 + 8) break;
     if (n === 0 && t.credits > 900) {
+      if (specialists && ai.airUntil > g.time && count('flak') < 2 && !g.train(id, 'flak')) continue;
+      if (specialists && t.side === 1 && ai.fortsUntil > g.time && count('silencer') < 2 && !g.train(id, 'silencer'))
+        continue;
       const counter =
         ai.airUntil > g.time
           ? ready.hangar
@@ -835,6 +854,8 @@ function think(g, t) {
   }
   if (tactical) advanceSquad(g, t, squad, objective);
   else giveOrder(g, squad, 'attackMove', objective);
+  const scout = units.find(u => u.type === 'crane' && active(u) && !u.order);
+  if (scout) giveOrder(g, [scout], 'guard', squad[0], squad[0]);
   ai.wave++;
   ai.attack = g.time + (target === ai.search ? 12 : settings.period * (t.style === 'rush' ? 0.69 : 1));
 }
