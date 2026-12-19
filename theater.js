@@ -91,7 +91,7 @@ function deployBase(g, t) {
     if (dawn) siteAt(g, t, 'lantern', 100, 0);
     else siteAt(g, t, powerBuilding(t.side), -148, -70);
     siteAt(g, t, 'barracks', dawn ? -140 : 144, -83);
-    const seam = closest(hq, g.ore);
+    const seam = closest(hq, g.ore, o => !o.rich);
     const angle = simAngle(seam.y - hq.y, seam.x - hq.x);
     const refinery = siteAt(g, t, 'refinery', -137, 91);
     const harvester = station(g, t.id, 'harvester', {
@@ -195,7 +195,11 @@ function seedTheater(g) {
       });
     }
   }
-  g.ore = arena.deposits.map((p, i) => ({ id: -1 - i, ...worldPoint(p), radius: 47, stock: 22400, total: 22400 }));
+  g.ore = arena.deposits.map((p, i) => {
+    const rich = !!arena.rich?.[i];
+    const total = !g.skirmish ? 22400 : rich ? 14400 : 3840;
+    return { id: -1 - i, ...worldPoint(p), radius: 47, stock: total, total, ...(rich && { rich }) };
+  });
   if (o.crates) g.crates = arena.crates.map((p, i) => ({ ...worldPoint(p), perk: i % 3 }));
   for (const [index, p] of (arena.bridges || []).entries()) {
     const u = g.create(-1, 'bridge', p[0] * 2, p[1] * 2);
@@ -402,7 +406,7 @@ function balanceSeams(g) {
     const ref = g.list(t.id, 'refinery')[0],
       miner = g.list(t.id, 'harvester')[0];
     if (!ref || !miner) continue;
-    const seam = closest(ref, g.ore, o => !reserved.has(o.id));
+    const seam = closest(ref, g.ore, o => !o.rich && !reserved.has(o.id));
     reserved.add(seam.id);
     const angle = simAngle(seam.y - ref.y, seam.x - ref.x);
     let best = Infinity,

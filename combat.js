@@ -394,7 +394,7 @@ function mining(g, u, dt) {
   if (u.mineStopped && !u.order) return;
   const t = g.teams[u.team],
     capacity = t.tech.drills ? 480 : 320;
-  if (u.cargo >= capacity || u.returning) {
+  if (u.returning || (!g.skirmish && u.cargo >= capacity)) {
     let refinery = g.get(u.refinery);
     if (!refinery || refinery.team !== u.team || !active(refinery)) refinery = null;
     if (!refinery) {
@@ -438,15 +438,23 @@ function mining(g, u, dt) {
   if (walk(g, u, seam, dt, seam.radius + 26)) {
     face(u, seam);
     u.work = 1;
-    const amount = Math.min(dt * (t.tech.drills ? 120 : 78), seam.stock, capacity - u.cargo);
+    // Rich crystals pay more credits in the same mining time and cargo space.
+    const rate = seam.rich ? 1.5 : 1,
+      load = capacity * rate,
+      amount = Math.min(dt * (t.tech.drills ? 120 : 78) * rate, seam.stock, Math.max(0, load - u.cargo));
     u.cargo += amount;
+    if (g.skirmish && seam.stock > 960 && seam.stock - amount <= 960)
+      g.message(u.team, 'oreLow', 'Crystals running low · secure another field', seam, 15);
     seam.stock -= amount;
     if (seam.stock <= 0) {
       u.returning = true;
       u.work = 0;
       g.rebuild();
     }
-    if (u.cargo >= capacity) u.work = 0;
+    if (u.cargo >= load) {
+      u.work = 0;
+      if (g.skirmish) u.returning = true;
+    }
   }
 }
 function unload(g, u, forced = false) {
@@ -615,6 +623,49 @@ function canShoot(u) {
   const d = types[u.type];
   return d.damage || d.heal || (d.seats && u.building && carrying(u));
 }
+
+// The same matchups guide automatic fire and the production card. An explicit
+// attack still takes priority, so the player can focus fire or rush a gun crew.
+const tankHulls = ['vanguard', 'breaker', 'chimera'];
+const lightRaiders = ['skimmer', 'corsair', 'jackal', 'windrider', 'fox'];
+const artilleryMatchup = {
+  hint: 'Half shot damage within 160. Keep an escort close.',
+  scale: (u, v) => (v.type !== 'hero' && near(u, v, 160) ? 0.5 : 1),
+};
+const airDefenseMatchup = {
+  hint: '+20% against aircraft. Needs ground cover.',
+  scale: (u, v) => (v.domain === 'air' ? 1.2 : 1),
+};
+const matchups = {
+  ranger: {
+    hint: '+40% against heavy walkers. Half damage against tanks.',
+    scale: (u, v) => (v.type === 'strider' ? 1.4 : tankHulls.includes(v.type) ? 0.5 : 1),
+  },
+  strider: {
+    hint: '+75% against tanks. Vulnerable to infantry squads.',
+    scale: (u, v) => (tankHulls.includes(v.type) ? 1.75 : 1),
+  },
+  vanguard: {
+    hint: 'Extra 25% against scouts and light raiders. Beware heavy walkers.',
+    scale: (u, v) => (lightRaiders.includes(v.type) ? 1.25 : 1),
+  },
+  corsair: {
+    hint: '+60% against infantry. Raid artillery at close range.',
+    scale: (u, v) => (types[v.type].infantry ? 1.6 : 1),
+  },
+  skimmer: { hint: 'Favors infantry. Rush inside 160 to weaken artillery.' },
+  grenadier: { hint: 'Favors infantry. Punishes packed squads.' },
+  kiln: { hint: 'Favors infantry. Keep clear of tanks.' },
+  breaker: { hint: 'Resists rifle fire. Face heavy walkers to shield your flanks.' },
+  chimera: { hint: 'Resists rifle fire. Send infantry ahead to counter heavy walkers.' },
+  siege: artilleryMatchup,
+  arbalest: artilleryMatchup,
+  barrage: artilleryMatchup,
+  flak: airDefenseMatchup,
+  antiair: airDefenseMatchup,
+};
+const matchupHint = type => matchups[type]?.hint || '';
+
 function validTarget(g, u, v, direct = false) {
   if (!v || v === u || v.inside || v.hp <= 0 || v.immune || v.broken || !canShoot(u)) return false;
   if (!direct && !g.nav.clearShot(u, v)) return false;
@@ -631,6 +682,7 @@ function findTarget(g, u, radius) {
   const d = types[u.type];
   let best = null,
     score = Infinity;
+  const counter = g.skirmish && matchups[u.type];
   for (const v of g.nearby(u, radius + 75)) {
     if (!validTarget(g, u, v) || !g.visible(v, u.team)) continue;
     const distance = dist(u, v) - v.radius;
@@ -640,6 +692,10 @@ function findTarget(g, u, radius) {
       value -= 220;
     if (u.type === 'deadfall' && types[v.type].infantry) value -= 120;
     if (d.antiAir && v.domain === 'air') value -= 120;
+    if (counter && distance <= reach(u)) {
+      if (counter.scale) value -= (counter.scale(u, v) - 1) * 130;
+      else if (d.antiInfantry > 1 && types[v.type].infantry) value -= 80;
+    }
     if (d.heal) value += (100 * v.hp) / v.max;
     if (v.type === 'harvester') value += 24;
     if (value < score) {
@@ -673,6 +729,7 @@ function fire(g, u, v) {
   else if (spec.infantry) damage *= d.antiInfantry || 1;
   else if (v.domain === 'air') damage *= d.antiAir || 1;
   else damage *= d.antiArmor || 1;
+  if (g.skirmish) damage *= matchups[u.type]?.scale?.(u, v) ?? 1;
   u.reveal = g.time + 3.8;
   const travel = clamp(dist(u, v) / (d.arc || (u.specialReady != null && u.legend === 8) ? 390 : 730), 0.08, 0.97);
   const shot = {

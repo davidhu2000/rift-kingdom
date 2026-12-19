@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 12,
+  rulesVersion: 13,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -34,6 +34,8 @@ const gameOptions = {
   start: 'base',
   mission: null,
 };
+const competitiveBattle = o =>
+  o.rulesVersion >= 13 && o.mission == null && !o.training && !o.province && !cooperative(o.mode);
 const stateKeys = [
   'options',
   'time',
@@ -145,6 +147,7 @@ class Match {
     this.options = { ...gameOptions, ...(saved?.options || options) };
     this.mission = missions[this.options.mission];
     if (this.mission) setupOperation(this.options, this.mission);
+    this.skirmish = competitiveBattle(this.options);
     this.map = this.options.map;
     this.arena = arenaFor(this.options);
     this.nav = new Navigation(this.map, this.arena, this.options.rulesVersion);
@@ -565,6 +568,8 @@ class Match {
     if (cell < 0) return null;
     const pos = centerOf(cell),
       u = this.create(source.team, type, pos.x, pos.y);
+    if (this.skirmish && source.type === 'refinery' && type === 'harvester')
+      u.deposit = closest(source, this.ore, o => o.stock > 0 && this.nav.path(u, o, domain).length)?.id;
     if (type !== 'harvester' && source.rally) giveOrder(this, [u], 'move', source.rally);
     return u;
   }
@@ -640,6 +645,7 @@ class Match {
   }
   buildReach(u, type, links) {
     if (!active(u)) return 0;
+    if (this.skirmish && type === 'refinery' && u.type === 'engineer' && u.disabled <= this.time) return 180;
     if (type === 'hideout')
       return !u.building && !u.scripted && (u.domain === 'land' || u.domain === 'hover') ? 220 : 0;
     const linked = links ? links.has(u) : u.linked;
@@ -669,7 +675,12 @@ class Match {
       !deploy &&
       !this.actors.some(u => {
         const radius = u !== source && u.team === team && this.buildReach(u, type, links);
-        return radius && near(p, u, radius);
+        if (!radius || !near(p, u, radius)) return false;
+        if (u.type !== 'engineer' || type !== 'refinery') return true;
+        return (
+          this.nav.clear(u, p, 'terrain') &&
+          this.ore.some(o => o.rich && o.stock > 0 && near(p, o, 240) && this.nav.clear(p, o, 'terrain'))
+        );
       })
     )
       return type === 'lantern' ? 'Place within 440 of a live power line' : 'Outside construction range';

@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.13.1';
+const gameVersion = '0.14.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -83,7 +83,12 @@ let screenPage = '',
   bookSide = 0,
   bookEntry = 'vanguard',
   archiveTab = 'saves';
-const battleSetup = { ...gameOptions, ...recall('skirmish', {}), rulesVersion: gameOptions.rulesVersion };
+const battleSetup = {
+  ...gameOptions,
+  credits: 2000,
+  ...recall('skirmish', {}),
+  rulesVersion: gameOptions.rulesVersion,
+};
 let missionDifficulty = recall('difficulty', 'standard'),
   dialogPrevious = '',
   lastScroll = 0;

@@ -718,6 +718,20 @@ function terrainType(map, x, y) {
 const terrainCache = new Map();
 const landscapeFields = ['deposits', 'crates', 'uplinks', 'pumps', 'houses', 'depots', 'rocks', 'groves'];
 const launchSlots = format => (format === 'duel' ? 2 : 4);
+// Move four existing crystal fields toward the approaches in competitive play.
+// The other four stay by the starting positions. Workshop coordinates are always preserved.
+const richSites = {
+  valley: { 1: [534, 818], 2: [607, 237], 4: [999, 788], 5: [989, 163] },
+  basin: { 1: [693, 406], 3: [844, 580], 6: [539, 252], 7: [973, 756] },
+  sound: { 1: [398, 103], 3: [1185, 916], 6: [370, 892], 7: [1077, 132] },
+  frost: { 4: [609, 197], 5: [925, 324], 6: [475, 493], 7: [1021, 519] },
+  junction: { 1: [601, 172], 3: [931, 842], 6: [934, 164], 7: [598, 852] },
+  caldera: { 1: [564, 180], 3: [972, 839], 6: [971, 179], 7: [565, 831] },
+  atoll: { 1: [710, 117], 2: [894, 168], 5: [609, 836], 6: [826, 907] },
+  hollow: { 1: [548, 207], 2: [967, 232], 5: [548, 776], 6: [981, 778] },
+  jianmen: { 2: [437, 417], 3: [1100, 742], 6: [437, 742], 7: [1099, 417] },
+  embervein: { 2: [385, 137], 3: [1146, 840], 6: [388, 551], 7: [1145, 429] },
+};
 function landingPositions(o, arena = arenaFor(o)) {
   const points = o.format === 'duel' ? arena.spawns : arena.teams;
   const first = (o.position || 0) % points.length;
@@ -726,10 +740,22 @@ function landingPositions(o, arena = arenaFor(o)) {
 function arenaFor(o) {
   const arena = maps[o.map],
     layout = o.layout;
-  if (o.mission != null || !layout || o.map !== layout.map || layout.starts.length !== launchSlots(o.format))
-    return arena;
+  if (o.mission != null || !layout || o.map !== layout.map || layout.starts.length !== launchSlots(o.format)) {
+    if (!competitiveBattle(o)) return arena;
+    const rich = richSites[o.map];
+    return { ...arena, deposits: arena.deposits.map((p, i) => rich[i] || p), rich };
+  }
   const changes = Object.fromEntries(landscapeFields.map(k => [k, layout[k]]));
   changes[o.format === 'duel' ? 'spawns' : 'teams'] = layout.starts;
+  if (competitiveBattle(o)) {
+    // Protect each custom start's closest seam. Distant sites reward expansion.
+    const fields = layout.deposits.map(worldPoint),
+      starts = layout.starts.map(worldPoint),
+      home = new Set(starts.map(s => closest(s, fields)));
+    changes.rich = {};
+    for (const [i, field] of fields.entries())
+      if (!home.has(field) && starts.every(s => !near(s, field, 480))) changes.rich[i] = layout.deposits[i];
+  }
   return { ...arena, ...changes, name: layout.name, custom: true };
 }
 function makeTerrain(map) {
