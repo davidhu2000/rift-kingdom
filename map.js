@@ -583,11 +583,10 @@ const maps = {
       [760, 100],
     ],
   },
-  // The floor outline follows the wall foot in the painted atlas. Air, land
-  // and hover formations share this boundary, including the elbows of the mine.
+  // The painted floor outlines constrain land and hover formations.
   jianmen: {
     name: 'Sword Gate',
-    description: 'One straight tunnel. Bring siege guns and hold the only uplink. Even aircraft must fly through the gate.',
+    description: 'One straight tunnel for ground forces. Hold the gate with siege guns or fly over the ridges to flank it.',
     weather: 'Jade lanterns',
     tunnel: true,
     floor: [
@@ -610,7 +609,7 @@ const maps = {
   },
   embervein: {
     name: 'Ember Vein',
-    description: 'One winding tunnel. Use the bends for cover and capture the uplink between them.',
+    description: 'One winding ground route. Use the bends for cover or fly over the rock to strike behind enemy lines.',
     weather: 'Cinders',
     tunnel: true,
     floor: [
@@ -745,16 +744,17 @@ function makeTerrain(map) {
   return terrainCache.get(map);
 }
 
-// Aircraft can overfly structures, but tunnel walls reach the ceiling.
-// Ordered groups share paths toward the same cell.
+// The terrain mask ignores structures so ground units can find the front
+// of a barricade without cutting through rock. Aircraft normally ignore both.
 const land = 1,
   sea = 2,
   hover = 4,
-  air = 8;
-const routeMask = { land, sea, hover, air };
+  terrainOnly = 8;
 class Navigation {
-  constructor(map, arena = maps[map]) {
+  constructor(map, arena = maps[map], rulesVersion = gameOptions.rulesVersion) {
     this.tunnel = !!arena.tunnel;
+    this.ceiling = this.tunnel && rulesVersion < 12; // Preserve 0.13.0 saves and replays.
+    this.routeMask = { land, sea, hover, terrain: terrainOnly, air: this.ceiling ? terrainOnly : 0 };
     this.terrain = makeTerrain(map);
     if (arena.custom) {
       this.terrain = this.terrain.slice();
@@ -775,7 +775,7 @@ class Navigation {
   }
   rebuild(buildings, ore) {
     const broken = buildings.filter(u => u.type === 'bridge' && u.broken).map(u => u.crossing);
-    const rock = this.tunnel ? land | sea | hover | air : land | sea | hover;
+    const rock = land | sea | hover | terrainOnly;
     for (let i = 0; i < this.terrain.length; i++) {
       const t = this.terrain[i];
       this.blocked[i] = t === 1 ? rock : t === 2 || broken.includes(t) ? land : sea;
@@ -798,12 +798,12 @@ class Navigation {
   }
   free(x, y, domain = 'land') {
     return (
-      x >= 10 && y >= 10 && x < WIDTH - 10 && y < HEIGHT - 10 && !(this.blocked[indexAt(x, y)] & routeMask[domain])
+      x >= 10 && y >= 10 && x < WIDTH - 10 && y < HEIGHT - 10 && !(this.blocked[indexAt(x, y)] & this.routeMask[domain])
     );
   }
   nearest(x, y, domain = 'land', limit = COLS) {
     const cell = indexAt(x, y),
-      mask = routeMask[domain];
+      mask = this.routeMask[domain];
     if (!(this.blocked[cell] & mask)) return cell;
     const cx = cell % COLS,
       cy = Math.floor(cell / COLS);
@@ -829,7 +829,7 @@ class Navigation {
     return -1;
   }
   clearShot(a, b) {
-    return !this.tunnel || this.clear(a, b, 'air');
+    return !this.tunnel || (!this.ceiling && (a.domain === 'air' || b.domain === 'air')) || this.clear(a, b, 'terrain');
   }
   clear(a, b, domain, includeFace = false) {
     let i = indexAt(a.x, a.y);
@@ -838,7 +838,7 @@ class Navigation {
       dy = b.y - a.y;
     const sx = Math.sign(dx),
       sy = Math.sign(dy) * COLS,
-      mask = routeMask[domain];
+      mask = this.routeMask[domain];
     const tx = CELL / Math.abs(dx),
       ty = CELL / Math.abs(dy);
     let x = dx ? ((Math.floor(a.x / CELL) + (dx > 0)) * CELL - a.x) / dx : Infinity;
@@ -893,7 +893,7 @@ class Navigation {
   }
   path(from, to, domain = 'land') {
     const dest = { x: clamp(to.x, 24, WIDTH - 24), y: clamp(to.y, 24, HEIGHT - 24) };
-    if (domain === 'air' && !this.tunnel) return [dest];
+    if (domain === 'air' && !this.ceiling) return [dest];
     const start = this.nearest(from.x, from.y, domain),
       end = this.nearest(dest.x, dest.y, domain);
     if (start < 0 || end < 0) return [];
@@ -902,7 +902,7 @@ class Navigation {
 
     // A formation shares one flow field. Trace both ends toward its center,
     // then smooth across the join so units fan out before the last turn.
-    const mask = routeMask[domain],
+    const mask = this.routeMask[domain],
       anchor = to.anchor;
     let via = anchor ? this.nearest(anchor.x, anchor.y, domain) : end;
     let next = this.flow(via, mask);
@@ -914,7 +914,7 @@ class Navigation {
       // A barricade can seal the only lane. Attack-move closes to firing
       // range on this side, then the breached wall invalidates the route.
       if (!this.tunnel || to.mode !== 'attackMove' || domain === 'air') return [];
-      const corridor = this.flow(end, air),
+      const corridor = this.flow(end, terrainOnly),
         accessible = this.flow(start, mask);
       let front = start;
       for (let i = start; i >= 0 && i !== end; i = corridor[i]) if (accessible[i] >= 0) front = i;

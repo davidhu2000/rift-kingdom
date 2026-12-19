@@ -23,7 +23,7 @@ Shen Zhao built orbital colonies for the Meridian Combine until it cut power to 
 
 ### Single-tunnel skirmishes
 
-In **Skirmish**, look for the two maps marked **Tunnel**. All armies share one passage, including aircraft. Flying units can pass over a barricade inside the tunnel. Use **Shift + A** and click beyond it to send ground troops through on attack move.
+In **Skirmish**, look for the two maps marked **Tunnel**. Ground and hover units share one passage. Aircraft can fly over the ridges to scout, flank or ferry troops. Guard your base with anti-air units that can track planes above the rock. To break a barricade, press **Shift + A** and click beyond it.
 
 - **Sword Gate** has one straight corridor. Take the fuel pump at your entrance, then escort an engineer to the central uplink. Long-range units can cover the approach from either end.
 - **Ember Vein** bends twice around a furnace. Rock blocks sight and direct fire. Scout the next turn before moving siege units up, and fall back to a captured depot for repairs.
@@ -241,7 +241,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.13 supports saves and replays from 0.5 through 0.12. Older battles keep their original combat rules, including the ten-wave finish for Last Stand before 0.9. Start a new battle to use the War Council. All multiplayer participants need the same version.
+Version 0.13.1 supports saves and replays from 0.5 through 0.13.0. Older battles keep their original rules, including the ten-wave finish for Last Stand before 0.9 and the enclosed flight paths in 0.13.0. Start a new battle to fly over tunnel walls. All multiplayer participants need the same version.
 
 Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 

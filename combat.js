@@ -326,8 +326,7 @@ function circleTarget(g, u, v, dt) {
   const angle = a + clamp(delta, -limit, limit);
   const x = clamp(u.x + simCos(angle) * speed * dt, 24, WIDTH - 24),
     y = clamp(u.y + simSin(angle) * speed * dt, 24, HEIGHT - 24);
-  // Break off the orbit and make a new pass if it would cross rock.
-  if (g.nav.tunnel && !g.nav.free(x, y, 'air')) return walk(g, u, v, dt);
+  if (g.nav.ceiling && !g.nav.free(x, y, 'air')) return walk(g, u, v, dt);
   u.heading = angle;
   u.x = x;
   u.y = y;
@@ -368,7 +367,7 @@ function walk(g, u, p, dt, range = 5) {
     const x = u.x + ((next.x - u.x) * step) / length,
       y = u.y + ((next.y - u.y) * step) / length;
     // Separation can push a column off its smoothed route at a bend.
-    if (g.nav.tunnel && !g.nav.free(x, y, 'air')) {
+    if (g.nav.tunnel && !g.nav.free(x, y, u.domain === 'air' ? 'air' : 'terrain')) {
       u.dest = null;
       u.stuck += dt;
       return false;
