@@ -6,7 +6,7 @@ The eight painted terrain maps still determine the coastline, roads and passable
 
 ## The Nine Provinces
 
-[Hu Chengwei aboard his repair ship](assets/hu-chengwei.png) is original key art for the strategic campaign. The painting shows a civil engineer holding a brass compass as he approaches a fractured orbital aqueduct. Dark pine work clothes, amber work lights and the glow from the river delta connect Hu to the communities he helps.
+[Jiang Heng aboard his repair ship](assets/jiang-heng.png) is original key art for the strategic campaign. The painting shows a civil engineer holding a brass compass as he approaches a fractured orbital aqueduct. Dark pine work clothes, amber work lights and the glow from the river delta connect Jiang to the communities he helps.
 
 The [star chart](starchart.js) shades each world from procedurally generated land, water, cloud and night-light layers. Its stars and terrain use a separate deterministic pattern so looking at the map never changes a battle or replay.
 

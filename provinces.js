@@ -47,6 +47,8 @@ const provinces = (() => {
   const worlds = [
     {
       name: 'Beichen',
+      restored:
+        'The midnight shuttle lands on warm concrete. The return flight carries medics to the outer settlements.',
       map: 'frost',
       owner: 0,
       captain: 5,
@@ -56,6 +58,8 @@ const provinces = (() => {
     },
     {
       name: 'Tianjin Gate',
+      restored:
+        'The ferry bells ring at dawn. Families cross for free on the first boat. Grain barges fill the next five.',
       map: 'junction',
       owner: 0,
       captain: 2,
@@ -66,6 +70,8 @@ const provinces = (() => {
     },
     {
       name: 'Chisha',
+      restored:
+        'The miners turned their ration cups into seed pots. The first tomatoes are ripening beside the pump house.',
       map: 'basin',
       owner: 1,
       captain: 4,
@@ -75,6 +81,7 @@ const provinces = (() => {
     },
     {
       name: 'Canglan',
+      restored: 'Both docks are open. At dusk, traders hang lanterns where the spotters used to watch for bombers.',
       map: 'sound',
       owner: free,
       captain: 7,
@@ -86,6 +93,8 @@ const provinces = (() => {
     },
     {
       name: 'Yunxi',
+      restored:
+        'The incubators hum through the night. Lin Yue left the spare battery on a shelf beside the river pump.',
       map: 'valley',
       owner: free,
       captain: 1,
@@ -96,6 +105,7 @@ const provinces = (() => {
     },
     {
       name: 'Mount Kunlun',
+      restored: 'The mirrors follow the sun again. A ring of greenhouses has taken root along the crater rim.',
       map: 'caldera',
       owner: 1,
       captain: 3,
@@ -105,6 +115,7 @@ const provinces = (() => {
     },
     {
       name: 'Starfall Shoals',
+      restored: 'Shipwrights cut the old flagship into ribs for six rescue boats. The first one is already at sea.',
       map: 'atoll',
       owner: 2,
       captain: 8,
@@ -115,6 +126,8 @@ const provinces = (() => {
     },
     {
       name: 'Wuzhang',
+      restored:
+        'The morning train brings ore to the foundry. On the return trip its passenger cars are full of students.',
       map: 'hollow',
       owner: 2,
       captain: 6,
@@ -125,6 +138,7 @@ const provinces = (() => {
     },
     {
       name: 'Longmen',
+      restored: 'High tide came and went without an evacuation bell. The school on the lower bank opens tomorrow.',
       map: 'junction',
       layout: longmen,
       owner: free,
@@ -188,7 +202,7 @@ const provinces = (() => {
       pending: null,
       threat: null,
       ending: null,
-      log: ['Turn 1 · Hu Chengwei left Meridian with a construction ship. Three distress calls are waiting.'],
+      log: ['Turn 1 · Jiang Heng left Meridian with a construction ship. Three distress calls are waiting.'],
     };
     return commit();
   }
@@ -346,11 +360,11 @@ const provinces = (() => {
         restored >= 6
           ? {
               title: 'The open charter',
-              text: 'All nine provinces chose Hu Chengwei to keep the gates open. His first order handed the keys to the people who had built them.',
+              text: 'All nine provinces chose Jiang Heng to keep the gates open. His first order handed the keys to the people who had built them.',
             }
           : {
               title: 'One seal, nine skies',
-              text: 'Hu Chengwei owns every gate. Repair crews still wait for parts while the new governor decides who gets through.',
+              text: 'Jiang Heng owns every gate. Repair crews still wait for parts while the new governor decides who gets through.',
             };
     } else if (restored >= 6 && ally >= 0) {
       war.ending = {
@@ -358,7 +372,7 @@ const provinces = (() => {
         text:
           'Six councils lit their beacons together. ' +
           powers[ally].name +
-          ' signed a pact to protect the new trade routes. Hu Chengwei left the ceremony early to catch a distress call.',
+          ' signed a pact to protect the new trade routes. Jiang Heng left the ceremony early to catch a distress call.',
       };
     }
     if (war.ending) journal(war.ending.title);

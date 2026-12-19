@@ -33,6 +33,7 @@ const selected = () => [...ui.selected].map(id => game.get(id)).filter(u => u &&
 const compact = () => matchMedia('(max-width:800px),(max-height:540px)').matches;
 const titleFor = g => {
   if (g.options.training) return 'Training';
+  if (g.options.province) return g.options.province.title;
   if (g.mission) return g.mission.name;
   const mode = g.story.kind === 'raid' ? raidName(g.arena) : rulesets[g.options.mode][0];
   const group = g.story.kind === 'survival' && g.story.cleared != null ? (g.story.coop ? ' · Co-op' : ' · Solo') : '';
@@ -40,12 +41,14 @@ const titleFor = g => {
 };
 
 const retiredMission = meta => meta?.name === 'A Borrowed Grid';
+const activeSave = meta =>
+  !meta?.province || (meta.province === provinces.state?.id && meta.seed === provinces.state.pending?.seed);
 // Replays run with their original rules, including ten-wave Last Stand.
 const currentReplay = item => [5, 6, 7, 8, gameOptions.rulesVersion].includes(item?.options?.rulesVersion);
 function latestSave() {
   const slot = recall('resume', null);
   const meta = slot && recall('slot-' + slot + '-meta', null);
-  return meta && !retiredMission(meta) ? slot : null;
+  return meta && !retiredMission(meta) && activeSave(meta) ? slot : null;
 }
 function saveSlot(slot, quiet = false) {
   if (!game || game.result || net.active || replay || (game.options.training && slot === 'auto')) return false;
@@ -63,6 +66,7 @@ function saveSlot(slot, quiet = false) {
     name: titleFor(game),
     map: game.map,
     seed: game.options.seed,
+    province: game.options.province?.id,
     at: Date.now(),
     when: new Date().toLocaleString(),
     ...(standScore() || { time: game.time }),
@@ -86,6 +90,7 @@ function loadSlot(slot) {
     return;
   }
   const { options, actors, story } = saved.state;
+  if (options.province && !provinces.current(options)) return toast('This campaign battle has already been resolved.');
   if (options.mission === 0 && story.kind !== missions[0].kind) return toast('This operation requires version 0.4.');
   if (options.rulesVersion === 4) for (const u of actors) if (u.type === 'plant' && !u.side) u.type = 'sunwell';
   beginGame(options, saved);
@@ -96,6 +101,14 @@ function storeDebrief() {
     remember('profile', profile);
     if (recall('slot-' + latestSave() + '-meta', null)?.seed === game.options.seed) remember('resume', null);
     return;
+  }
+  if (game.options.province) {
+    game.provinceReport = provinces.settle(game);
+    if (!game.provinceReport) {
+      game.provinceReport =
+        game.provinceError || 'The campaign has already advanced. This battle was not counted again.';
+      return;
+    }
   }
   const t = game.teams[seat],
     win = wonBattle();
@@ -340,7 +353,7 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
   }
   const leader = leaderOf(game, seat);
   ui.selected = new Set(saved?.selection || (leader ? [leader.id] : game.list(seat, 'vanguard').map(u => u.id)));
-  $('map-name').textContent = game.arena.name;
+  $('map-name').textContent = options.province ? provinces.worlds[options.province.index].name : game.arena.name;
   expandObjectives(true);
   initFieldReport();
   initRaidHud();
