@@ -177,7 +177,7 @@ Three manual slots, a quick save and an optional once-a-minute autosave live in 
 
 ## Source and packaging
 
-The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 177 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
+The simulation runs at 20 ticks per second. Canvas 2D renders the map, animated effects and original 3D models for vehicles, aircraft and ships. Web Audio generates five adaptive tracks, environmental sound and effects. The game includes 264 recorded synthetic voice cues. See [art, audio and font credits](ART.md).
 
 - [game.js](game.js), [combat.js](combat.js) and [map.js](map.js) own the deterministic simulation, orders and navigation.
 - [legends.js](legends.js) handles commander skills and ranks. [banners.js](banners.js) handles raiding, stolen plans, salvage and the mobile HQ.

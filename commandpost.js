@@ -29,7 +29,7 @@ function armSkill(slot) {
   ui.power = { slot };
   aside.classList.remove('open');
   showMode(legends[t.commander][slot].name + ' · Choose target');
-  audio.speak('target');
+  audio.speak('hero' + hero.legend + (4 + slot));
   updateCommandCard(t);
 }
 

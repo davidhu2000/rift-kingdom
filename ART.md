@@ -33,7 +33,7 @@ Cinzel, Barlow, Barlow Condensed and Chakra Petch are bundled locally via Fontso
 
 ## Radio performances
 
-Campaign briefings, dispatches, alerts and unit responses use original dialogue, synthesized locally with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The game includes [177 cues](cues.js) and [their recordings](assets/radio.mp3). Playback works offline.
+Campaign briefings, dispatches, alerts and unit responses use original dialogue, synthesized locally with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The game includes [264 cues](cues.js) and [their recordings](assets/radio.mp3). Playback works offline.
 
 ## [assets/frontier.png](assets/frontier.png)
 

@@ -136,6 +136,13 @@ const audio = {
   },
   speakUnit(action, units) {
     if (!units.length || performance.now() < this.replyAt) return;
+    const hero = units.find(u => u.type === 'hero');
+    if (hero) {
+      const line = { choose: 0, move: 1, fire: 2, stop: 3 }[action];
+      this.replyAt = performance.now() + 1400;
+      this.speak('hero' + hero.legend + line, 1);
+      return;
+    }
     const lead = units[0];
     if (lead.building) return;
     if (worksUnits.includes(lead.type)) {
