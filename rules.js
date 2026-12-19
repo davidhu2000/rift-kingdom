@@ -7,8 +7,8 @@ const factions = [
     color: '#5dd9ff',
     motto: 'Leave the keys with the people.',
     detail:
-      'Send Sun Kites out from your Sunwells to extend construction and recharge shields. Park a Wooden Ox to build a forward base, then bring in a Qilin to guard the line.',
-    bonus: 'Mobile grid · Sky Loom · Shield recharge',
+      'Chain Sun Kites across rivers, project walls and guns, and assemble a Jade Colossus from three machines. Route power to industry, shields or weapons.',
+    bonus: 'Grid · Bridges · Machine fusion',
   },
   {
     name: 'Meridian Combine',
@@ -16,8 +16,8 @@ const factions = [
     color: '#ff775c',
     motto: 'One grid. One seal.',
     detail:
-      'Heavily armored divisions and sustained damage. Siege crawlers ignite their targets. Trigger Overdrive to accelerate attacks.',
-    bonus: '15% tougher units · 10% more damage',
+      'Refit veteran tanks when the enemy changes tactics. Fit a wing on each Factory and overclock it for double output. Cool down before the line stalls.',
+    bonus: 'Refits · Factory wings · Overclock',
   },
   {
     name: 'Nine Banners',
@@ -25,8 +25,8 @@ const factions = [
     color: '#ffcd59',
     motto: 'No charter. No chains.',
     detail:
-      'Pack your headquarters and follow the fighting. Raid freight, steal research and turn battlefield wrecks into Chimeras at the Black Market.',
-    bonus: 'Mobile HQ · Raids · Black Market',
+      'Pack your Black Market and follow the fighting. Hire a clan, seize weakened vehicles and smuggle a squad past enemy defenses through a hidden outpost.',
+    bonus: 'Mobile camps · Clans · Ambushes',
   },
 ];
 

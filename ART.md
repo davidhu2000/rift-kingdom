@@ -4,6 +4,10 @@ The illustrations below were made for this game with OpenAI’s built-in image g
 
 The eight painted terrain maps still determine the coastline, roads and passable ground. [The renderer](view.js) layers each world’s landmarks, settlements, lanterns, machinery and vegetation over that terrain. The PNG sections below give the generation prompts where available.
 
+## War Council
+
+[Shanhe](shanhe.js) adds articulated wings and a grid halo to the Jade Colossus, plus bridges and temporary defenses drawn directly over the terrain. [Meridian](meridian.js) draws each Factory wing, active refit and heat gauge. [Nine Banners](clanmodels.js) adds four original 3D models for the Rolling Camp, Windrider, Rockbreaker and Hideout. The council and field manual use portraits drawn from the same game models.
+
 ## Specialist workshops
 
 The [vehicles](specialistmodels.js), [aircraft and infantry](specialistwing.js) and [workshops and defenses](specialistworks.js) use original procedural meshes. The same geometry supplies production cards, the Field manual and battlefield views. Wheels turn with distance traveled, turrets track targets independently and the Intercept Array turns toward the shell it intercepts. Team paint, animation frames and reduced-motion settings stay in the renderer.

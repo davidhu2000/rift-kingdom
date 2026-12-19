@@ -8,7 +8,7 @@ const council = (() => {
   const names = ['Grid engineering', 'Factory command', 'War camps'];
   const hints = [
     'Switch power between industry, shields and weapons. Use Sunwells, Lanterns and stationary Sun Kites as field nodes.',
-    'Select a Factory to fit a wing. Select nearby Juggernauts, Cloudbreakers, Arbalests or Ironclads to change their weapons.',
+    'Select a Factory to fit a wing. Select nearby Juggernauts, Cloudbreakers, Kilns or Ironclads to change their weapons.',
     'Select your Black Market and press V to pack it for travel. Keep raiders near enemy buildings to collect salvage.',
   ];
   let preview,

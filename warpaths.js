@@ -48,6 +48,18 @@ const factionPaths = [
 ];
 
 const factionRules = side => [shanhe, meridian, clans][side];
+function factionDescription(type, side) {
+  if (!side && type === 'loom')
+    return 'Build Skimmers and research grid technology. Unlocks the Jade Pavilion. Open the War Council to direct power and build bridges.';
+  if (!side && type === 'skimmer')
+    return 'Train at a Sky Loom or Factory. Cross water, reveal stealth and hunt infantry. Three nearby machines can fuse into a Jade Colossus.';
+  if (side === 1 && type === 'factory')
+    return 'Select this Factory and press Shift + F to attach a permanent Armor bay or Flight deck. Select nearby armored vehicles to refit them.';
+  if (side === 2 && type === 'market')
+    return 'Produces vehicles and mercenaries. Unlocks the Freeport. Press V when the queue is empty to pack this market and move it anywhere.';
+  return unitDescription(types[type], side);
+}
+
 const factionCommands = new Set([
   'path',
   'grid',

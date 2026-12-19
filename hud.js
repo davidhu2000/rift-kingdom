@@ -73,7 +73,11 @@ function tipFor(type) {
     d.power && (d.power > 0 ? '+' : '') + d.power + ' power',
     d.cap && '+' + d.cap + ' slots',
   ];
-  return [displayName(d, side), d.role + ' · ' + stats.filter(Boolean).join(' · '), unitDescription(d, side)].join('|');
+  return [
+    displayName(d, side),
+    d.role + ' · ' + stats.filter(Boolean).join(' · '),
+    factionPlay(game) ? factionDescription(type, side) : unitDescription(d, side),
+  ].join('|');
 }
 function hideTip() {
   clearTimeout(tipTimer);
