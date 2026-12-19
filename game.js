@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 11,
+  rulesVersion: 12,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -113,7 +113,7 @@ function newTeam(id, side, alliance, human, home, opts) {
     ai: { attack: attack + id * 2, plan: 6 + id, train: 7, capture: 18, wave: 0, roster: 0, orders: 0, think: 0 },
   };
 }
-function reveal(field, x, y, radius, tunnel) {
+function reveal(field, x, y, radius, tunnel, sky) {
   const r = radius / FOG,
     cx = x / FOG - 0.5,
     cy = y / FOG - 0.5;
@@ -125,6 +125,8 @@ function reveal(field, x, y, radius, tunnel) {
       start = Math.max(0, Math.ceil(cx - half)),
       end = Math.min(FOW_W, Math.floor(cx + half) + 1),
       row = j * FOW_W;
+    // Ground observers can see aircraft above a ridge without seeing tanks behind it.
+    sky?.fill(1, row + start, row + end);
     if (!tunnel) {
       field.fill(1, row + start, row + end);
       continue;
@@ -133,7 +135,7 @@ function reveal(field, x, y, radius, tunnel) {
     for (let i = start; i < end; i++) {
       if (field[row + i]) continue;
       const p = { x: (i + 0.5) * FOG, y: (j + 0.5) * FOG };
-      if (tunnel.clear(eye, p, 'air', true)) field[row + i] = 1;
+      if (tunnel.clear(eye, p, 'terrain', true)) field[row + i] = 1;
     }
   }
 }
@@ -145,7 +147,7 @@ class Match {
     if (this.mission) setupOperation(this.options, this.mission);
     this.map = this.options.map;
     this.arena = arenaFor(this.options);
-    this.nav = new Navigation(this.map, this.arena);
+    this.nav = new Navigation(this.map, this.arena, this.options.rulesVersion);
     this.byId = new Map();
     this.buckets = new Map();
     this.actors = [];
@@ -178,20 +180,19 @@ class Match {
     return this.seed / 4294967296;
   }
   allocateVision() {
-    this.vision = this.teams.map(() => ({
-      lit: new Uint8Array(FOW_W * FOW_H),
-      seen: new Uint8Array(FOW_W * FOW_H),
-      detected: new Uint8Array(FOW_W * FOW_H),
-      contacts: {},
-    }));
+    this.visionFields = ['seen', 'lit', 'detected'];
+    if (this.nav.tunnel && !this.nav.ceiling) this.visionFields.push('sky', 'radar');
+    this.vision = this.teams.map(() => {
+      const v = { contacts: {} };
+      for (const field of this.visionFields) v[field] = new Uint8Array(FOW_W * FOW_H);
+      return v;
+    });
   }
   exportState() {
     const state = Object.fromEntries(stateKeys.map(k => [k, this[k]]));
     state.navVersion = this.nav.version;
     state.vision = this.vision.map(v => ({
-      seen: packFog(v.seen),
-      lit: packFog(v.lit),
-      detected: packFog(v.detected),
+      ...Object.fromEntries(this.visionFields.map(field => [field, packFog(v[field])])),
       contacts: v.contacts,
     }));
     return state;
@@ -201,7 +202,7 @@ class Match {
     this.byId = new Map(this.actors.map(u => [u.id, u]));
     this.allocateVision();
     saved.vision.forEach((v, i) => {
-      for (const field of ['seen', 'lit', 'detected']) unpackFog(v[field], this.vision[i][field]);
+      for (const field of this.visionFields) unpackFog(v[field], this.vision[i][field]);
       this.vision[i].contacts = v.contacts;
     });
     this.rebuild();
@@ -244,7 +245,6 @@ class Match {
   }
   updateVision() {
     const { teams, vision } = this;
-    const tunnel = this.nav.tunnel && this.nav;
     for (const t of teams) {
       const v = vision[t.id];
       // Preserve allied vision while a teammate is still competing.
@@ -257,16 +257,19 @@ class Match {
       }
       v.lit.fill(this.options.fog ? 0 : 1);
       v.detected.fill(0);
+      v.sky?.fill(0);
+      v.radar?.fill(0);
       for (const u of this.actors) {
         if (!active(u) || !this.allied(t.id, u.team)) continue;
         const d = types[u.type];
         const enabled = u.disabled <= this.time && (u.type !== 'relay' || teams[u.team].online);
         const kit = fieldKit(u);
         const radius = enabled ? kit?.sight || d.sight || (u.building ? 290 : Math.max(248, (d.range || 0) + 60)) : 125;
-        if (this.options.fog) reveal(v.lit, u.x, u.y, radius * (teams[u.team].tech.optics ? 1.25 : 1), tunnel);
+        const tunnel = this.nav.tunnel && (this.nav.ceiling || u.domain !== 'air') && this.nav;
+        if (this.options.fog) reveal(v.lit, u.x, u.y, radius * (teams[u.team].tech.optics ? 1.25 : 1), tunnel, v.sky);
         if (enabled && d.detect)
-          reveal(v.detected, u.x, u.y, d.detect * (teams[u.team].commander === 2 ? 1.35 : 1), tunnel);
-        if (enabled && kit && u.legend === 5) reveal(v.detected, u.x, u.y, kit.radius, tunnel);
+          reveal(v.detected, u.x, u.y, d.detect * (teams[u.team].commander === 2 ? 1.35 : 1), tunnel, v.radar);
+        if (enabled && kit && u.legend === 5) reveal(v.detected, u.x, u.y, kit.radius, tunnel, v.radar);
       }
       for (const s of this.scans)
         if (this.allied(t.id, s.team)) {
@@ -305,8 +308,12 @@ class Match {
     )
       return true;
     const v = this.vision[team],
-      i = fogIndex(u);
-    return !!v.lit[i] && (!(types[u.type]?.stealth || u.veiled > this.time) || u.reveal > this.time || !!v.detected[i]);
+      i = fogIndex(u),
+      airborne = u.domain === 'air' && !!v.sky;
+    if (!v.lit[i] && !(airborne && v.sky[i])) return false;
+    if (types[u.type]?.stealth || u.veiled > this.time)
+      return u.reveal > this.time || !!v.detected[i] || (airborne && !!v.radar[i]);
+    return true;
   }
   create(team, type, x, y, progress = 1) {
     const t = this.teams[team],
