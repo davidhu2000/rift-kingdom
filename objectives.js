@@ -112,6 +112,17 @@ function objectiveSteps(g, team = 0) {
       ];
     }
     case 'survival':
+      if (s.cleared != null) {
+        const attackers = g.list(1).filter(isFighter);
+        const left = attackers.length,
+          active = attackers[0]?.wave ?? s.wave;
+        const wave = !s.wave
+          ? 'Prepare for wave 1'
+          : attackers.some(u => u.wave !== active)
+            ? 'Repel all attackers'
+            : 'Repel wave ' + active;
+        return [step(wave, s.wave > 0 && !left, left ? left + ' left' : ''), defend()];
+      }
       return [waves(), defend()];
     case 'raid': {
       const boss = g.get(s.boss);

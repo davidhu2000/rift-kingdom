@@ -100,9 +100,9 @@ const deployments = {
             : o.mode === 'raid'
               ? `<div class="cap"><b>${raidName(arena)}</b><small>Colossus raid</small></div>
         ${unitPicture(raidType(arena), 0, 710, 390)}<p>${raidInfo(arena)}</p>`
-              : `<div class="cap"><b>Last stand</b><small>Ten waves</small></div>
+              : `<div class="cap"><b>Last stand</b><small>Endless waves</small></div>
         ${figure('mission 6', 750, 350)}
-        <p>Waves arrive from the marked position. Choose your deployment, then set the wave difficulty under Match rules.</p>`
+        <p>Waves arrive from the marked position, even while you’re still fighting. After wave 10 they come faster and hit harder. Keep one allied HQ standing.</p>`
         }
         <div class="army-finish">${go('reset-armies', 'Reset', 'restart', 'outline')}${regularButton('back', 'Done', 'check')}</div>
       </section>

@@ -20,7 +20,7 @@ const FOG = 32,
   FOW_H = HEIGHT / FOG;
 const fogIndex = p => clamp(Math.floor(p.y / FOG), 0, FOW_H - 1) * FOW_W + clamp(Math.floor(p.x / FOG), 0, FOW_W - 1);
 const gameOptions = {
-  rulesVersion: 8,
+  rulesVersion: 9,
   map: 'valley',
   side: 0,
   commander: 0,
@@ -785,6 +785,8 @@ class Match {
         : null;
     const u = this.get(id);
     if (act === 'withdraw' && !this.options.training) {
+      if (this.story.cleared != null)
+        t.standExit ??= { cleared: this.story.cleared, wave: this.story.wave, time: this.time };
       t.withdrew = true;
       return '';
     }

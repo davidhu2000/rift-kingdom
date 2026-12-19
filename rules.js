@@ -63,7 +63,7 @@ const rulesets = {
     'Colossus raid',
     'Break two shield pylons and defeat the colossus before overload. Keep an allied headquarters online.',
   ],
-  survival: ['Last stand', 'Survive ten escalating waves. Keep at least one allied headquarters online.'],
+  survival: ['Last stand', 'Face endless waves of stronger enemies. Keep at least one allied HQ standing.'],
 };
 
 const GRID_REACH = 440,
