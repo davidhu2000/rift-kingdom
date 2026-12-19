@@ -11,6 +11,7 @@ let drag = null,
   mouse = null,
   mapDrag = null;
 function cancelMode() {
+  council.close();
   ui.build = ui.relocate = ui.power = ui.action = ui.wall = ui.previewOrder = null;
   confirmSell = 0;
   $('mode').hidden = true;
@@ -43,7 +44,7 @@ function select(objects, append = false, toggle = false) {
     if (units.length === 1 && units[0].building && units[0].team === seat) {
       const category = {
         barracks: 'infantry',
-        factory: 'motor',
+        factory: units[0].wing === 'deck' ? 'air' : 'motor',
         dock: 'fleet',
         hangar: 'air',
         hq: 'base',
@@ -134,6 +135,7 @@ function controlGroup(key, assign = false, add = false) {
 function action(key) {
   const units = selected(),
     u = units[0];
+  if (key === 'council') return council.toggle();
   if (key === 'army') {
     select(game.list(seat).filter(v => isFighter(v) && !v.scripted));
     return;
@@ -199,6 +201,13 @@ function issue(p, v, shift = false, bearing = null) {
   }
 }
 function place(p, shift) {
+  if (ui.power?.faction) {
+    const cmd = ui.power.faction,
+      target = view.pick(game, p, true);
+    if (cmd.action === 'board' && !(target?.id > 0)) return failure('Choose a damaged enemy vehicle');
+    if (dispatch({ ...cmd, ...point(p), ...(cmd.action === 'board' && { target: target.id }) })) cancelMode();
+    return;
+  }
   if (ui.power) {
     const slot = ui.power.slot;
     if (slot != null) {
@@ -226,6 +235,10 @@ function place(p, shift) {
   ui.wall = null;
 }
 function fieldClick(p, e, button) {
+  if (!$('war-panel').hidden) {
+    council.close();
+    if (button === 2) return;
+  }
   if (compact() && aside.classList.contains('open')) {
     aside.classList.remove('open');
     return;
@@ -582,6 +595,7 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   keys.add(key);
   if (key === 'escape') {
+    if (!$('war-panel').hidden) return council.close();
     if (document.body.classList.contains('film')) {
       document.body.classList.remove('film');
       view.resize();
@@ -596,7 +610,7 @@ window.addEventListener('keydown', e => {
   else if (key === 'h') view.home();
   else if (key === '0') focusCommander();
   else if (e.shiftKey && skillKeys.includes(key.toUpperCase())) armSkill(skillKeys.indexOf(key.toUpperCase()));
-  else if (key === 'f') action('army');
+  else if (key === 'f') action(e.shiftKey ? 'council' : 'army');
   else if (key === 'i') nextIdle();
   else if (key === 'j') nextIdle('harvester');
   else if (key === 'o') nextIdle('production');

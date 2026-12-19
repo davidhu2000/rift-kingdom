@@ -103,7 +103,8 @@ function roverModel(type, side, part) {
     flare.push([x + 29 * size, y, z]);
   }
   const privateer = privateerTypes.includes(type);
-  if (specialistVehicles.includes(type)) specialistHull(type, side, part, mesh, wheel, disc, flare, lamps);
+  if (clanVehicles.includes(type)) clanHull(type, part, mesh, wheel, disc, flare, lamps);
+  else if (specialistVehicles.includes(type)) specialistHull(type, side, part, mesh, wheel, disc, flare, lamps);
   else if (privateer) {
     privateerHull(type, part, mesh, wheel, disc, flare, lamps);
   } else if (part === 'upper') {
@@ -566,7 +567,7 @@ function roverModel(type, side, part) {
       }
     }
   }
-  if (side === 2 && !privateer && !specialistVehicles.includes(type)) {
+  if (side === 2 && !privateer && !specialistVehicles.includes(type) && !clanVehicles.includes(type)) {
     if (part === 'upper') warPennant(mesh, -12, 0, 42);
     else if (type !== 'vanguard' && type !== 'siege') warPennant(mesh, -19, 7, truck ? 32 : 16);
   }
@@ -576,6 +577,7 @@ function roverModel(type, side, part) {
 }
 
 const roverTypes = new Set([
+  ...clanVehicles,
   ...specialistVehicles,
   ...privateerTypes,
   'vanguard',
@@ -590,6 +592,7 @@ const roverTypes = new Set([
   'qilin',
 ]);
 const rotatingCab = u =>
+  clanTurrets.includes(u.type) ||
   specialistTurrets.includes(u.type) ||
   u.type === 'vanguard' ||
   u.type === 'siege' ||
@@ -609,10 +612,11 @@ function prepareRover(u, dt, g) {
   const goal = !rotatingCab(u) && !u.moving && g.get(u.target);
   f.yaw = followHeading(f.yaw, goal ? roverAngle(goal.x - u.x, goal.y - u.y) : target, dt * 5.2);
   let part = '';
+  if (u.type === 'camp') part = hingePose(f, !u.moving, dt);
   if (u.type === 'harvester') part = u.scripted || u.cargo >= 170 ? 'loaded' : u.cargo ? 'loading' : '';
   if (u.type === 'ox' || u.type === 'caravan') part = hingePose(f, u.type === 'ox' ? !u.moving : u.moving, dt);
   f.base = vehicleFrame(u, f.yaw, 0, part);
-  f.axles ||= roverModel(u.type, u.side, part).axles;
+  f.axles = roverModel(u.type, u.side, part).axles;
   if (f.axles.length) {
     // Advance in model units from interpolated positions, never from wall time.
     if (settings.motion && u.moving && near(u, f, 38)) {
@@ -724,6 +728,8 @@ function drawRover(ctx, u, t, g, scale, bob) {
     }
   }
   layer(f.base);
+  if (u.type === 'windrider' && settings.motion && u.disabled <= g.time && w * scale > 58)
+    drawClanFans(ctx, f, w, t, u.moving);
   if (settings.motion && f.axles.length && w * scale > 34) runningGear(ctx, f, w, treadSizes[u.type]);
   if (f.base.lamps.length && u.disabled <= g.time && (u.side === 2 || (u.type === 'ox' ? !u.moving : u.energized))) {
     const bright = settings.motion ? Math.cos(t * 5 + u.id) : 0;

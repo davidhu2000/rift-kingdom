@@ -554,13 +554,15 @@ async function loadArt() {
   delete pictures.specialists;
   delete pictures.effects;
   for (const side of [0, 1, 2]) {
+    art[side].hideout = hideoutArt(side);
     // A captured workshop or defense can change hands during play.
     for (const type of [...specialistWorks, ...specialistDefenses]) art[side][type] = specialistBuildingArt(type, side);
     for (const type of specialistVehicles)
-      if (inRoster(type, side)) art[side][type] = specialistVehiclePortrait(type, side);
+      if (side === 2 || inRoster(type, side)) art[side][type] = specialistVehiclePortrait(type, side);
     for (const type of specialistWingTypes)
       if (inRoster(type, side)) art[side][type] = specialistWingPortrait(type, side);
   }
+  for (const type of clanVehicles) art[2][type] = clanPortrait(type);
   $('horizon').replaceChildren(pictures.frontier);
   for (const name of ['buildings', 'units', 'ember', 'legion', 'industry', 'blue', 'red']) delete pictures[name];
 }

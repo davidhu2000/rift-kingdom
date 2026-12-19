@@ -558,7 +558,7 @@ const provinces = (() => {
       w.owner = ours;
       w.defenses = g
         .list(0)
-        .filter(u => active(u) && types[u.type].defense && !u.expires)
+        .filter(u => active(u) && types[u.type].defense && !u.expires && u.type !== 'hideout')
         .sort((a, b) => Number(a.type === 'wall') - Number(b.type === 'wall'))
         .slice(0, 12)
         .map(({ type, x, y, hp }) => ({ type, x, y, hp }));

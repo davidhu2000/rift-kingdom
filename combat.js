@@ -39,7 +39,7 @@ const canCarry = (u, v) =>
   !u.building &&
   u.domain !== 'air' &&
   u.domain !== 'sea' &&
-  !['titan', 'builder', 'carrier', 'harvester', 'caravan'].includes(u.type) &&
+  !['titan', 'builder', 'carrier', 'harvester', 'caravan', 'camp'].includes(u.type) &&
   !u.expires &&
   !u.scripted &&
   (!v.building || types[u.type].infantry);
@@ -159,6 +159,12 @@ function giveOrder(g, units, action, p = null, target = null, shift = false, bea
     const u = units[i];
     if (u.hp <= 0 || u.inside || u.scripted) continue;
     let mode = action === 'context' ? contextOrder(g, u, target) : action;
+    if (mode === 'deploy' && u.side === 2 && factionPlay(g) && (u.type === 'camp' || u.type === 'market')) {
+      const error = clans.toggle(g, u);
+      if (error) reason = error;
+      else count++;
+      continue;
+    }
     if (mode === 'deploy' && u.side === 2 && isHeadquarters(u)) {
       const error = toggleCaravan(g, u);
       if (error) reason = error;
@@ -528,6 +534,12 @@ function interact(g, u, o, dt) {
     if (carrying(v)) unload(g, v, true);
     v.team = u.team;
     v.side = u.side;
+    if (v.type === 'factory' && v.side !== 1) {
+      delete v.wing;
+      delete v.heat;
+      delete v.overclock;
+    }
+    if (factionPlay(g) && (v.type === 'market' || v.type === 'factory')) v.type = u.side === 2 ? 'market' : 'factory';
     if (specialistWorks.includes(v.type)) v.type = specialistWorks[u.side];
     if (v.type === 'plant' || v.type === 'sunwell') {
       v.type = powerBuilding(u.side);
@@ -640,6 +652,7 @@ function fire(g, u, v) {
   const spec = types[v.type];
   let damage = firepower * (t.side === 1 ? 1.1 : 1) * (t.tech.flux ? 1.2 : 1) * (1 + u.rank * 0.15);
   if (u.wave > 10) damage *= 1 + (u.wave - 10) * 0.04;
+  if (t.side === 0 && factionPlay(g)) damage *= shanhe.weapons(t, u);
   if (v.building) damage *= d.demolition || 1;
   else if (spec.infantry) damage *= d.antiInfantry || 1;
   else if (v.domain === 'air') damage *= d.antiAir || 1;
@@ -847,7 +860,7 @@ function specialistAura(g, u, d) {
 function operate(g, u, dt) {
   u.moving = false;
   if (u.burning > g.time) hurt(g, u, dt * 15, u.burnTeam, 0);
-  if (u.disabled > g.time || u.team < 0 || u.hp <= 0) return;
+  if (u.disabled > g.time || u.refit || u.team < 0 || u.hp <= 0) return;
   if (u.specialReady <= g.time && g.frame % 4 === u.id % 4) supportSquad(g, u);
   const t = g.teams[u.team],
     d = types[u.type],
@@ -977,7 +990,7 @@ function separate(g, dt) {
         x = d ? dx / d : simCos(u.id),
         y = d ? dy / d : simSin(u.id);
       for (const a of [u, v]) {
-        if (a.deployed || a.scripted || a.pinned > g.time) continue;
+        if (a.deployed || a.refit || a.scripted || a.pinned > g.time) continue;
         const step = a === u ? push : -push;
         if (g.nav.free(a.x + x * step, a.y + y * step, a.domain)) {
           a.x += x * step;

@@ -81,6 +81,7 @@ function siteAt(g, t, type, x, y, params = {}) {
 }
 function deployBase(g, t) {
   const { options: o } = g;
+  const unique = factionPlay(g);
   const dawn = g.story.kind === 'dawn',
     bare = o.start === 'outpost',
     large = o.start === 'fortress';
@@ -99,9 +100,10 @@ function deployBase(g, t) {
     });
     harvester.deposit = seam.id;
     if (dawn) return;
-    siteAt(g, t, 'factory', 55, 138);
+    siteAt(g, t, unique ? ['loom', 'factory', 'market'][t.side] : 'factory', 55, 138);
     if (o.province?.kind !== 'defend') siteAt(g, t, 'tower', 265, 39);
-    if (t.side === 2) siteAt(g, t, 'market', -132, -198);
+    if (t.side === 2 && !unique) siteAt(g, t, 'market', -132, -198);
+    if (unique && !t.side) siteAt(g, t, 'lantern', 172, -154);
     if (large) {
       siteAt(g, t, powerBuilding(t.side), -180, 68);
       siteAt(g, t, 'relay', -28, -140);
@@ -120,17 +122,42 @@ function deployBase(g, t) {
     siteAt(g, t, 'carrier', 223, -170);
     if (!large) siteAt(g, t, 'relay', -26, -150);
   }
+  const core = unique
+    ? [
+        [
+          ['skimmer', 235, -89],
+          ['skimmer', 286, -128],
+          ['strider', 325, -63],
+          ['kite', 239, -190],
+          ['ox', 197, 153],
+        ],
+        [
+          ['vanguard', 213, 166],
+          ['vanguard', 233, 99],
+          ['flak', 130, 214],
+          ['skimmer', 320, -92],
+        ],
+        [
+          ['corsair', 331, -144],
+          ['corsair', 231, -72],
+          ['jackal', 265, -119],
+          ['hook', 240, 121],
+        ],
+      ][t.side]
+    : [
+        ['skimmer', 331, -144],
+        ['vanguard', 228, -74],
+        ['vanguard', 294, -43],
+        ['vanguard', 361, -12],
+      ];
   for (const [kind, x, y] of [
     ['engineer', 98, 34],
     ['ranger', 147, 44],
     ['ranger', 171, 17],
     ['ranger', 183, 78],
-    ['skimmer', 331, -144],
-    ['vanguard', 228, -74],
-    ['vanguard', 294, -43],
-    ['vanguard', 361, -12],
+    ...(bare ? [core[0]] : core),
   ])
-    if (!bare || kind !== 'vanguard') siteAt(g, t, t.side === 2 && kind === 'skimmer' ? 'corsair' : kind, x, y);
+    siteAt(g, t, t.side === 2 && kind === 'skimmer' ? 'corsair' : kind, x, y);
   if (large) {
     siteAt(g, t, 'strider', 228, 142);
     siteAt(g, t, 'fighter', 70, -210);
@@ -733,7 +760,10 @@ function tickObjective(g) {
         u.team === t.id &&
         u.hp > 0 &&
         (g.options.mode === 'elimination'
-          ? u.type === 'builder' || isHeadquarters(u) || (u.building && types[u.type].cost && !types[u.type].defense)
+          ? u.type === 'builder' ||
+            u.type === 'camp' ||
+            isHeadquarters(u) ||
+            (u.building && types[u.type].cost && !types[u.type].defense)
           : isHeadquarters(u))
     );
     if (!alive) defeatArmy(g, t);
