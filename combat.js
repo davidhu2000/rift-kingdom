@@ -324,9 +324,13 @@ function circleTarget(g, u, v, dt) {
   const speed = driveSpeed(g, u) * 0.79,
     limit = (dt * speed) / (u.type === 'bomber' ? 50 : 39);
   const angle = a + clamp(delta, -limit, limit);
+  const x = clamp(u.x + simCos(angle) * speed * dt, 24, WIDTH - 24),
+    y = clamp(u.y + simSin(angle) * speed * dt, 24, HEIGHT - 24);
+  // Break off the orbit and make a new pass if it would cross rock.
+  if (g.nav.tunnel && !g.nav.free(x, y, 'air')) return walk(g, u, v, dt);
   u.heading = angle;
-  u.x = clamp(u.x + simCos(angle) * speed * dt, 24, WIDTH - 24);
-  u.y = clamp(u.y + simSin(angle) * speed * dt, 24, HEIGHT - 24);
+  u.x = x;
+  u.y = y;
   u.moving = true;
   u.dest = null;
   u.route = [];
@@ -352,13 +356,25 @@ function walk(g, u, p, dt, range = 5) {
     return false;
   }
   const speed = driveSpeed(g, u, p.pace);
+  // A formation can be wider than an elbow. Turn as soon as the next leg
+  // opens up instead of forcing every unit through the same exact point.
+  if (g.nav.tunnel && u.route.length > 1 && near(u, u.route[0], 64) && g.nav.clear(u, u.route[1], u.domain))
+    u.route.shift();
   const next = u.route[0],
     length = dist(u, next);
   const step = Math.min(length, speed * dt);
   face(u, next);
   if (length) {
-    u.x += ((next.x - u.x) * step) / length;
-    u.y += ((next.y - u.y) * step) / length;
+    const x = u.x + ((next.x - u.x) * step) / length,
+      y = u.y + ((next.y - u.y) * step) / length;
+    // Separation can push a column off its smoothed route at a bend.
+    if (g.nav.tunnel && !g.nav.free(x, y, 'air')) {
+      u.dest = null;
+      u.stuck += dt;
+      return false;
+    }
+    u.x = x;
+    u.y = y;
     u.moving = true;
   }
   if (length <= step) u.route.shift();
@@ -602,6 +618,7 @@ function canShoot(u) {
 }
 function validTarget(g, u, v, direct = false) {
   if (!v || v === u || v.inside || v.hp <= 0 || v.immune || v.broken || !canShoot(u)) return false;
+  if (!direct && g.nav.tunnel && !g.nav.clear(u, v, 'air')) return false;
   const d = types[u.type];
   if (u.type === 'medic' && !types[v.type].infantry) return false;
   if (d.heal) return !d.areaRepair && g.allied(u.team, v.team) && !v.building && v.hp < v.max;
@@ -940,13 +957,14 @@ function operate(g, u, dt) {
   if (escort && !near(u, escort, 215)) v = null;
   if (v) {
     const reachDist = range + v.radius;
-    if (near(u, v, reachDist)) {
+    const behindRock = direct && g.nav.tunnel && !g.nav.clear(u, v, 'air');
+    if (!behindRock && near(u, v, reachDist)) {
       fire(g, u, v);
       if (chase && fixedWing(u)) circleTarget(g, u, v, dt);
       return;
     }
     if (chase) {
-      walk(g, u, v, dt, reachDist - 8);
+      walk(g, u, v, dt, behindRock ? 5 : reachDist - 8);
       if (u.stuck > 2) {
         u.target = 0;
         u.stuck = 0;

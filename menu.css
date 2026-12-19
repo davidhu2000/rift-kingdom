@@ -112,7 +112,8 @@
 .setup{display:grid;grid-template-columns:1.2fr 1fr;align-content:center;max-width:min(1480px,164vh)}
 .map-select,.parameters{gap:clamp(13px,2vh,25px)}
 .map-select{justify-content:space-between}
-.map-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.map-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.map-tile small{position:absolute;top:0;left:0;color:var(--gold);font:700 10px/1 Chakra;letter-spacing:1px;background:#0b1724e8;padding:5px 7px;border-bottom:1px solid #e3b57780}
 .map-tile{isolation:isolate;display:block;position:relative;border:1px solid #7392a460;aspect-ratio:1.45;overflow:hidden;background:#050c14}
 .map-tile canvas{filter:brightness(.87) saturate(.79);position:absolute;inset:0;transition:transform .25s}
 .map-tile span{position:absolute;left:8%;bottom:8%;z-index:1;font:700 clamp(16px,1.42vw,25px)/1 Condensed;text-transform:uppercase;letter-spacing:.035em;text-shadow:0 1px 6px #000}
@@ -460,7 +461,7 @@
 @media(max-width:940px){.deploy-grid{grid-template-columns:1fr;max-width:675px}.start-map button{font-size:13px;min-width:56px;min-height:30px;padding:3px 6px}.deploy-grid p{min-height:0}}
 @media(max-width:550px){.ai-picks{grid-template-columns:1fr 1fr}.tactic-set button{padding:5px 7px}.start-map button i{display:none}.keyline{gap:.7em}.start-map button{min-width:40px}.deploy-grid .cap small{letter-spacing:1px}}
 
-@media(min-width:801px){.setup .map-tile{aspect-ratio:1.43}.setup .map-tile span{font-size:clamp(14px,1.32vw,21px)}}
+@media(min-width:801px){.setup .map-tile{aspect-ratio:1.43}.setup .map-tile span{font-size:clamp(13px,1.15vw,19px)}}
 @media(max-width:620px){.setup .map-tiles{grid-template-columns:1fr 1fr}.setup .map-tile{aspect-ratio:2.05}}
 
 .mode-picks{grid-template-columns:repeat(6,minmax(0,1fr))}

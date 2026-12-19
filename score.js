@@ -235,10 +235,16 @@ function sceneSound(mix, g, view) {
           hum(2220, 1690, 0.23, 0.017, -pan, 0.017, 0.94);
         }
         break;
+      case 'jianmen':
+        hum(98, 95, 3.1, 0.055, pan, 1.2);
+        hum(784, 782, 2.5, 0.015, -pan, 0.86);
+        wind(460, 3.7, 0.09, -pan, 0.93);
+        break;
       case 'hollow':
         for (const [i, hz] of [294, 440, 659, 880].entries())
           hum(hz, hz * 0.995, 3.6, 0.014, Math.sin(i * 4 + pan), 0.97, i * 0.29);
         break;
+      case 'embervein':
       case 'caldera':
         wind(98, 4.8, 0.26, pan, 1);
         hum(51, 41, 3.2, 0.056, pan, 1.15);

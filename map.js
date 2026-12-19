@@ -583,11 +583,67 @@ const maps = {
       [760, 100],
     ],
   },
+  // The floor outline follows the wall foot in the painted atlas. Air, land
+  // and hover formations share this boundary, including the elbows of the mine.
+  jianmen: {
+    name: 'Sword Gate',
+    description: 'One straight tunnel. Bring siege guns and hold the only uplink. Even aircraft must fly through the gate.',
+    weather: 'Jade lanterns',
+    tunnel: true,
+    floor: [
+      [30, 112], [95, 49], [369, 49], [436, 98], [459, 201], [480, 236],
+      [480, 394], [536, 450], [1000, 450], [1056, 394], [1056, 236],
+      [1077, 201], [1100, 98], [1167, 49], [1441, 49], [1506, 112],
+      [1506, 910], [1440, 979], [1165, 979], [1099, 913], [1075, 812],
+      [1056, 779], [1056, 617], [1000, 561], [536, 561], [480, 617],
+      [480, 779], [461, 812], [437, 913], [371, 979], [96, 979], [30, 910],
+    ],
+    spawns: [[255, 512], [1281, 512]],
+    teams: [[255, 292], [1281, 732], [255, 732], [1281, 292]],
+    deposits: [
+      [111, 384], [1425, 640], [388, 168], [1148, 856],
+      [111, 640], [1425, 384], [388, 856], [1148, 168],
+    ],
+    uplinks: [[768, 471]],
+    pumps: [[429, 588], [1107, 588]],
+    crates: [[506, 503], [673, 510], [251, 143], [1030, 503], [863, 510], [1285, 143]],
+  },
+  embervein: {
+    name: 'Ember Vein',
+    description: 'One winding tunnel. Use the bends for cover and capture the uplink between them.',
+    weather: 'Cinders',
+    tunnel: true,
+    floor: [
+      [24, 111], [97, 45], [361, 45], [394, 62], [429, 126], [429, 224],
+      [445, 260], [478, 281], [518, 288], [634, 288], [687, 302], [723, 321],
+      [759, 355], [780, 398], [786, 435], [778, 530], [785, 568], [800, 592],
+      [830, 611], [879, 627], [1020, 627], [1055, 617], [1076, 599], [1092, 567],
+      [1070, 341], [1077, 250], [1094, 185], [1100, 124], [1147, 64], [1195, 43],
+      [1435, 43], [1498, 92], [1511, 208], [1505, 887], [1475, 948], [1409, 982],
+      [1162, 982], [1110, 926], [1082, 811], [1078, 742], [1053, 720], [1013, 711],
+      [890, 713], [846, 706], [803, 695], [772, 676], [739, 646], [710, 603],
+      [698, 547], [710, 444], [704, 412], [686, 390], [658, 374], [614, 361],
+      [518, 361], [476, 368], [444, 391], [430, 424], [447, 534], [427, 764],
+      [424, 864], [387, 953], [347, 982], [111, 982], [52, 940], [25, 878],
+    ],
+    spawns: [[225, 450], [1311, 536]],
+    teams: [[225, 286], [1311, 700], [225, 700], [1311, 286]],
+    deposits: [
+      [98, 372], [1438, 614], [362, 146], [1174, 840],
+      [98, 645], [1438, 341], [362, 840], [1174, 146],
+    ],
+    uplinks: [[759, 495]],
+    depots: [[388, 407], [1148, 579]],
+    crates: [[473, 318], [684, 345], [232, 140], [1063, 668], [824, 652], [1304, 846]],
+  },
 };
 function terrainType(map, x, y) {
   if (x < 12 || x > 1524 || y < 12 || y > 1012) return 1;
   const ellipse = (cx, cy, w, h) => ((x - cx) / w) ** 2 + ((y - cy) / h) ** 2 < 1;
   switch (map) {
+    case 'jianmen':
+    case 'embervein':
+      return Number(!inside(x, y, maps[map].floor));
     case 'valley':
       if (inRiver(x, y, banks)) return y >= 236 && y <= 279 ? 3 : y >= 677 && y <= 721 ? 4 : 2;
       return Number(cliffs.some(p => inside(x, y, p)) || outcrops.some(o => ellipse(...o)));
@@ -689,14 +745,16 @@ function makeTerrain(map) {
   return terrainCache.get(map);
 }
 
-// Each cell has a separate passability bit for land, ships and hovercraft.
-// Air traffic bypasses the grid. Ordered groups share paths toward the same cell.
+// Aircraft can overfly structures, but tunnel walls reach the ceiling.
+// Ordered groups share paths toward the same cell.
 const land = 1,
   sea = 2,
-  hover = 4;
-const routeMask = { land, sea, hover };
+  hover = 4,
+  air = 8;
+const routeMask = { land, sea, hover, air };
 class Navigation {
   constructor(map, arena = maps[map]) {
+    this.tunnel = !!arena.tunnel;
     this.terrain = makeTerrain(map);
     if (arena.custom) {
       this.terrain = this.terrain.slice();
@@ -717,9 +775,10 @@ class Navigation {
   }
   rebuild(buildings, ore) {
     const broken = buildings.filter(u => u.type === 'bridge' && u.broken).map(u => u.crossing);
+    const rock = this.tunnel ? land | sea | hover | air : land | sea | hover;
     for (let i = 0; i < this.terrain.length; i++) {
       const t = this.terrain[i];
-      this.blocked[i] = t === 1 ? 7 : t === 2 || broken.includes(t) ? land : sea;
+      this.blocked[i] = t === 1 ? rock : t === 2 || broken.includes(t) ? land : sea;
     }
     for (const u of buildings) if (u.span && u.hp > 0) shanhe.pave(this,u);
     for (const obj of [...buildings, ...ore]) {
@@ -731,7 +790,7 @@ class Navigation {
         for (let x = obj.x - rx - CELL; x <= obj.x + rx + CELL; x += CELL) {
           const i = indexAt(x, y),
             p = centerOf(i);
-          if (((p.x - obj.x) / rx) ** 2 + ((p.y - obj.y) / ry) ** 2 <= 1) this.blocked[i] = 7;
+          if (((p.x - obj.x) / rx) ** 2 + ((p.y - obj.y) / ry) ** 2 <= 1) this.blocked[i] |= land | sea | hover;
         }
     }
     this.version++;
@@ -794,7 +853,7 @@ class Navigation {
     return true;
   }
   flow(end, mask) {
-    const key = end * 8 + mask;
+    const key = end * 16 + mask;
     if (this.routes.has(key)) return this.routes.get(key);
     const { cost, blocked } = this;
     // Bucketed Dijkstra keeps diagonal movement from creating long zigzags.
@@ -831,7 +890,7 @@ class Navigation {
   }
   path(from, to, domain = 'land') {
     const dest = { x: clamp(to.x, 24, WIDTH - 24), y: clamp(to.y, 24, HEIGHT - 24) };
-    if (domain === 'air') return [dest];
+    if (domain === 'air' && !this.tunnel) return [dest];
     const start = this.nearest(from.x, from.y, domain),
       end = this.nearest(dest.x, dest.y, domain);
     if (start < 0 || end < 0) return [];
@@ -848,7 +907,16 @@ class Navigation {
       via = end;
       next = this.flow(end, mask);
     }
-    if (next[start] < 0) return [];
+    if (next[start] < 0) {
+      // A barricade can seal the only lane. Attack-move closes to firing
+      // range on this side, then the breached wall invalidates the route.
+      if (!this.tunnel || to.mode !== 'attackMove' || domain === 'air') return [];
+      const corridor = this.flow(end, air),
+        accessible = this.flow(start, mask);
+      let front = start;
+      for (let i = start; i >= 0 && i !== end; i = corridor[i]) if (accessible[i] >= 0) front = i;
+      return front === start ? [] : this.path(from, centerOf(front), domain);
+    }
     const route = [],
       tail = [];
     let last = from,
