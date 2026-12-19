@@ -327,7 +327,7 @@ class Battlefield {
   }
   drawOre(ctx, o, t) {
     if (!o.stock) return;
-    const size = o.stock < 3600 ? 1.02 : 1.53;
+    const size = o.stock < (this.game.skirmish ? o.total / 4 : 3600) ? 1.02 : 1.53;
     ctx.save();
     ctx.translate(o.x, o.y);
     ctx.scale(size, size);
@@ -347,6 +347,27 @@ class Battlefield {
         line(ctx, x - l, y - w * 0.42, x + l, y - w * 0.42, '#fffad7', 1.1);
         line(ctx, x, y - w * 0.42 - l, x, y - w * 0.42 + l, '#fffad7', 1.1);
       }
+    }
+    ctx.restore();
+  }
+  fieldLabels(ctx, g, ui) {
+    const scale = 1 / this.scale;
+    ctx.save();
+    for (const o of g.ore) {
+      if (!o.stock || !this.onScreen(o, 110)) continue;
+      const detail = ui.hover === o.id || ui.build === 'refinery';
+      if (!o.rich && !detail) continue;
+      const visible = replay?.reveal || g.vision[this.local].lit[fogIndex(o)];
+      const amount = visible && detail ? currency(Math.ceil(o.stock)) + ' cr' : '';
+      const text = o.rich ? (amount ? amount + '  /  +50%' : '+50%') : amount || 'Crystals';
+      const width = (text.length * 7.8 + 15) * scale;
+      const x = o.x - width / 2,
+        y = o.y - 45 - 20 * scale;
+      ctx.fillStyle = '#0c1823e8';
+      ctx.fillRect(x, y, width, 21 * scale);
+      ctx.fillStyle = visible ? '#ffc757' : '#9d8351';
+      ctx.fillRect(x, y + 19 * scale, width * (visible ? o.stock / o.total : 1), 2 * scale);
+      label(ctx, text, o.x, y + 14 * scale, visible ? '#ffe3a1' : '#e0c58e', 12 * scale);
     }
     ctx.restore();
   }
@@ -1515,10 +1536,19 @@ class Battlefield {
       links = moving && d.grid ? g.gridLinks(team, moving) : null;
     ctx.setLineDash([7 * s, 6 * s]);
     if (moving) line(ctx, moving.x, moving.y, p.x, p.y, '#f6cf90', 2 * s);
+    if (type === 'refinery' && g.arena.rich)
+      for (const o of g.ore)
+        if (o.rich && o.stock && this.onScreen(o, 240)) oval(ctx, o.x, o.y, 240, 240, null, '#ffcd6699', 1.5 * s);
     for (const u of g.actors) {
       if (u.team !== team || u === moving) continue;
       const radius = g.buildReach(u, type, links);
       if (!radius || !this.onScreen(u, radius)) continue;
+      if (
+        u.type === 'engineer' &&
+        type === 'refinery' &&
+        !g.ore.some(o => o.rich && o.stock && near(u, o, radius + 240))
+      )
+        continue;
       oval(ctx, u.x, u.y, radius, radius, null, type === 'lantern' ? '#72f6dcbd' : '#a2fff953', 1.45 * s);
     }
     if (type === 'sunwell') {
@@ -1586,7 +1616,11 @@ class Battlefield {
     ctx.save();
     ctx.scale(600 / WIDTH, 400 / HEIGHT);
     if (g.options.fog && !replay?.reveal) ctx.drawImage(this.fog, 0, 0, WIDTH, HEIGHT);
-    for (const o of g.ore) if (o.stock) oval(ctx, o.x, o.y, 24, 20, '#ffca42', '#a76f19', 4);
+    for (const o of g.ore) {
+      if (!o.stock) continue;
+      if (o.rich) oval(ctx, o.x, o.y, 45, 45, '#342813', '#ffca42', 9);
+      oval(ctx, o.x, o.y, 24, 20, '#ffca42', '#a76f19', 4);
+    }
     for (const o of g.crates) oval(ctx, o.x, o.y, 13, 13, '#f9e6bd');
     if (!replay?.reveal)
       for (const v of Object.values(g.vision[this.local].contacts)) {
@@ -1905,6 +1939,7 @@ class Battlefield {
     while (this.scars[0]?.age > 64) this.scars.shift();
     if (!this.scene) {
       if (!g.teams[this.local].side) this.gridGuide(ctx, g, ui);
+      if (g.skirmish) this.fieldLabels(ctx, g, ui);
       for (const u of actors) this.health(ctx, u, ui.selected.has(u.id), ui.hover === u.id, g);
       this.markers(ctx, g);
     }

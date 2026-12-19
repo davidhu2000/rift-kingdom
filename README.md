@@ -21,6 +21,16 @@ Shen Zhao built orbital colonies for the Meridian Combine until it cut power to 
 
 ![Shen Zhao briefs the crew before the first operation of The River Oath](docs/river-oath.jpg)
 
+### Competitive openings
+
+Try **Skirmish → Ember Vein → Base → 2,000 credits** with the computer set to **Adaptive**. These rules apply to new Conquest, Grid control and Annihilation matches, including multiplayer. Saved starting-credit choices still apply.
+
+- **Expand or attack early.** A home field holds 3,840 credits, enough for 12 standard loads. Gold rings on the minimap mark rich fields worth 14,400 credits. They pay 480 per trip instead of 320. Deep extraction raises those loads to 720 and 480. Both fields yield the same credits you already spend.
+- **Escort an engineer** to a rich field. Select Refinery and place it where the engineer's circle and the gold ring overlap. The 850-credit building comes with a harvester, and the engineer stays on duty. Hover over a visible field to see what remains.
+- **Scout before committing.** Adaptive commanders may rush, expand, launch aircraft or send spies. They change production after scouting your forces and can raid an undefended refinery. Click a recon report to jump to the sighting. Select an enemy to see a suggested counter.
+- **Mix your army.** Striders and Scorpions beat tanks. Rangers and Wardens punish those walkers. Light vehicles can break up infantry or rush artillery, which deals half damage at close range. Keep Skyguards or Cloudbreakers nearby if you spot aircraft.
+- **Play again** changes the Adaptive opening after a finished solo battle. **Restart** repeats the same start. Pick a fixed strategy in **Army setup** to practice against one opponent.
+
 ### Single-tunnel skirmishes
 
 In **Skirmish**, look for the two maps marked **Tunnel**. Ground and hover units share one passage. Aircraft can fly over the ridges to scout, flank or ferry troops. Guard your base with anti-air units that can track planes above the rock. To break a barricade, press **Shift + A** and click beyond it.
@@ -170,7 +180,7 @@ A powered **Sunwell** starts a line. **Lanterns** and stationary **Sun Kites** p
 
 ### Fieldcraft
 
-- **Economy** starts with a Sunwell or Power Plant and a Refinery close to gold crystals. The included harvester delivers 320 credits per full load before upgrades. Engineers can claim pumps for passive income and depots for repairs and expansion.
+- **Economy** starts with a Sunwell or Power Plant and a Refinery close to gold crystals. The included harvester delivers 320 credits per standard load before upgrades. Engineers can claim pumps for passive income and depots for repairs and expansion.
 - **Production** runs in parallel across buildings. Select a producer to place a rally point or make it primary. Shift-click a unit card to queue up to five. Click a queued order to cancel it for a refund.
 - **Terrain** matters. Garrison buildings, rebuild a broken bridge with an engineer, ferry ground troops across a strait, or send a dropship over a blocked route. Stealth units can slip past patrols. Detectors and recon sweeps reveal them.
 - **Tactical pause** freezes the solo simulation while you plan. Press **K** or click the clock, give orders to several groups, undo a step or clear the plan, then press **Enter** to execute. The pause menu also offers this mode.
@@ -241,7 +251,7 @@ For two tabs on one device, choose **Multiplayer → Same browser**, host a matc
 
 Open **Edit map** in Skirmish or Host match. Move starting positions, resources and neutral sites, paint groves or ridges, and use the mirror tool for symmetry. Save up to sixteen layouts in the browser or export a `.rift-kingdom.json` file to share. The workshop checks space and routes before deployment.
 
-Version 0.13.1 supports saves and replays from 0.5 through 0.13.0. Older battles keep their original rules, including the ten-wave finish for Last Stand before 0.9 and the enclosed flight paths in 0.13.0. Start a new battle to fly over tunnel walls. All multiplayer participants need the same version.
+Version 0.14.0 supports saves and replays from 0.5 through 0.13.1. Older battles keep their original economy, combat rules and AI, including the ten-wave finish for Last Stand before 0.9 and the enclosed flight paths in 0.13.0. All multiplayer participants need the same version.
 
 Settings, workshop layouts, campaign unlocks and honors from 0.4 carry forward. **The Dying Sun** has its own time and bonus record. Saves from **A Borrowed Grid** and 0.4 replays require the old version. Other 0.4 saves resume with Shanhe Power Plants converted to Sunwells. Finish a resumed 0.4 battle to earn progress, or restart it under the new rules to record a replay.
 

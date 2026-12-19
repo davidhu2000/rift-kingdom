@@ -172,6 +172,8 @@
 .spec-image canvas{position:absolute;height:90%;max-width:100%;object-fit:contain;filter:drop-shadow(0 10px 10px #020c1466)}
 .spec-image i{color:var(--team);font-size:100px}
 .spec p{margin-top:10px}
+.spec .matchup{padding:9px 12px;border-left:2px solid var(--gold);background:#dca75212}
+.spec .matchup b{color:var(--gold);margin-right:6px}
 .spec-values{display:grid;grid-template-columns:repeat(2,1fr);gap:0 18px;margin-top:13px;font-size:.93em}
 .archive{max-width:1070px}
 .slots,.record-list{display:flex;flex-direction:column;gap:9px}
@@ -444,6 +446,9 @@
 .map-mark.uplinks,.keyline span:nth-child(2):before{background:#66eeff;transform:rotate(45deg)}
 .map-mark.pumps,.keyline span:nth-child(3):before{background:#ff9358;border-radius:50%}
 .map-mark.depots,.keyline span:nth-child(4):before{background:#82f398}
+.map-mark.deposits,.keyline span:first-child:before{border-radius:50%}
+.map-mark.rich,.keyline .rich:before{outline:2px solid var(--gold);outline-offset:2px;border-radius:50%;box-shadow:0 0 0 4px #171614de}
+.keyline .rich{gap:10px;margin-left:3px;color:var(--gold)}
 .deploy-grid p{line-height:1.4;min-height:2.8em}
 .tactic-set button{font-size:.9em;padding:5px clamp(5px,.64vw,14px)}
 .army-roster small+.segments{margin-top:8px}

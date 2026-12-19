@@ -346,6 +346,8 @@ function beginGame(options, saved = null, playback = null, networkSeat = 0) {
   view.home();
   resetInput();
   ui.groups = new Map(saved?.groups || []);
+  ui.sightings = new Set();
+  ui.nextReport = 0;
   ui.hover = null;
   ui.pointer = null;
   if (saved?.camera) {

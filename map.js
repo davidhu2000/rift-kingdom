@@ -737,6 +737,23 @@ function landingPositions(o, arena = arenaFor(o)) {
   const first = (o.position || 0) % points.length;
   return points.map((_, i) => points[first ^ i]);
 }
+function workshopFields(layout) {
+  const fields = layout.deposits.map(worldPoint),
+    starts = layout.starts.map(worldPoint),
+    rich = {};
+  for (const [i, field] of fields.entries()) {
+    // Preserve authored sites. Moved or new fields earn the bonus away from spawn.
+    const site = richSites[layout.map][i],
+      original = site || maps[layout.map].deposits[i],
+      unchanged = original && near(worldPoint(original), field, 0);
+    if (unchanged && !site) continue;
+    if (starts.every(s => !near(s, field, unchanged ? 360 : 480))) rich[i] = layout.deposits[i];
+  }
+  // Keep at least one standard field inside the workshop's 310 atlas-pixel home radius.
+  for (const s of starts)
+    if (!fields.some((f, i) => !rich[i] && near(s, f, 620))) delete rich[fields.indexOf(closest(s, fields))];
+  return rich;
+}
 function arenaFor(o) {
   const arena = maps[o.map],
     layout = o.layout;
@@ -748,13 +765,8 @@ function arenaFor(o) {
   const changes = Object.fromEntries(landscapeFields.map(k => [k, layout[k]]));
   changes[o.format === 'duel' ? 'spawns' : 'teams'] = layout.starts;
   if (competitiveBattle(o)) {
-    // Protect each custom start's closest seam. Distant sites reward expansion.
-    const fields = layout.deposits.map(worldPoint),
-      starts = layout.starts.map(worldPoint),
-      home = new Set(starts.map(s => closest(s, fields)));
-    changes.rich = {};
-    for (const [i, field] of fields.entries())
-      if (!home.has(field) && starts.every(s => !near(s, field, 480))) changes.rich[i] = layout.deposits[i];
+    const rich = workshopFields(layout);
+    if (Object.keys(rich).length) changes.rich = rich;
   }
   return { ...arena, ...changes, name: layout.name, custom: true };
 }

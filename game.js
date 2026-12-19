@@ -645,7 +645,7 @@ class Match {
   }
   buildReach(u, type, links) {
     if (!active(u)) return 0;
-    if (this.skirmish && type === 'refinery' && u.type === 'engineer' && u.disabled <= this.time) return 180;
+    if (this.arena.rich && type === 'refinery' && u.type === 'engineer' && u.disabled <= this.time) return 180;
     if (type === 'hideout')
       return !u.building && !u.scripted && (u.domain === 'land' || u.domain === 'hover') ? 220 : 0;
     const linked = links ? links.has(u) : u.linked;
@@ -683,7 +683,11 @@ class Match {
         );
       })
     )
-      return type === 'lantern' ? 'Place within 440 of a live power line' : 'Outside construction range';
+      return type === 'lantern'
+        ? 'Place within 440 of a live power line'
+        : type === 'refinery' && this.arena.rich
+          ? 'Move an engineer near a +50% field or build closer to base'
+          : 'Outside construction range';
     if (!deploy && this.options.fog && !dock && !this.vision[team]?.lit[fogIndex(p)]) return 'Scout this area first';
     if (dock && (this.nav.terrain[indexAt(p.x, p.y)] !== 2 || this.nav.nearest(p.x, p.y, 'land', 10) < 0))
       return 'Place in shallow coastal water';

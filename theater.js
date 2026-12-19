@@ -197,7 +197,7 @@ function seedTheater(g) {
   }
   g.ore = arena.deposits.map((p, i) => {
     const rich = !!arena.rich?.[i];
-    const total = !g.skirmish ? 22400 : rich ? 14400 : 3840;
+    const total = !arena.rich ? 22400 : rich ? 14400 : 3840;
     return { id: -1 - i, ...worldPoint(p), radius: 47, stock: total, total, ...(rich && { rich }) };
   });
   if (o.crates) g.crates = arena.crates.map((p, i) => ({ ...worldPoint(p), perk: i % 3 }));

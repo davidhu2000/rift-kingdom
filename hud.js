@@ -63,6 +63,45 @@ const commands = {
   intel: ['info', 'Field manual', '?', 'View this entry in the field manual.'],
 };
 const tipAttr = text => escapeText(text);
+function skirmishHint(type) {
+  if (type === 'engineer' || type === 'refinery')
+    return 'Send an engineer to a +50% field to build a refinery beyond your base.';
+  if (type === 'harvester') return 'Ringed fields pay 50% more credits per trip.';
+  return matchupHint(type);
+}
+function counterUnit(u) {
+  if (u.type === 'hangar' || u.wing === 'deck' || u.domain === 'air') return 'flak';
+  if (u.type === 'spy') return 'relay';
+  if (tankHulls.includes(u.type)) return 'strider';
+  if (u.type === 'strider') return 'ranger';
+  if (matchups[u.type] === artilleryMatchup) return 'skimmer';
+  if (lightRaiders.includes(u.type)) return 'vanguard';
+  if (types[u.type].infantry && types[u.type].damage) return 'grenadier';
+  if (types[u.type].defense) return 'siege';
+}
+// One clickable report per threat, based only on what the local army can see.
+function reportSightings() {
+  if (game.time < ui.nextReport) return;
+  ui.nextReport = game.time + 1;
+  let tanks = 0;
+  for (const u of game.actors) {
+    if (!game.hostile(seat, u.team) || !game.visible(u, seat)) continue;
+    const counter = counterUnit(u);
+    let text;
+    if (counter === 'flak' && (u.building || types[u.type].damage))
+      text = 'Enemy air power spotted. Build a Skyguard or Cloudbreaker.';
+    else if (counter === 'relay') text = 'Infiltrator spotted. A Relay detects spies.';
+    else if (counter === 'strider' && ++tanks >= 3)
+      text = 'Tank group spotted. Train ' + displayName(types.strider, game.teams[seat].side) + ' walkers.';
+    else if (u.type === 'refinery' && game.ore.some(o => o.rich && near(o, u, 240)))
+      text = 'Enemy expansion spotted. Raid the harvesters.';
+    if (!text || ui.sightings.has(text)) continue;
+    ui.sightings.add(text);
+    ui.nextReport = game.time + 15;
+    notify(text, 'scan', u);
+    return;
+  }
+}
 function tipFor(type) {
   const d = types[type],
     side = game.teams[seat].side;
@@ -77,6 +116,7 @@ function tipFor(type) {
     displayName(d, side),
     d.role + ' · ' + stats.filter(Boolean).join(' · '),
     factionPlay(game) ? factionDescription(type, side) : unitDescription(d, side),
+    game.arena.rich ? skirmishHint(type) : game.skirmish ? matchupHint(type) : '',
   ].join('|');
 }
 function hideTip() {
@@ -350,7 +390,11 @@ function useCard(type, shift = false) {
     if (cancel) return;
     ui.build = type;
     const detail = type === 'wall' ? ' · Drag a line' : type === 'dock' ? ' · Place in coastal water' : '';
-    showMode('Place ' + d.name + detail);
+    showMode(
+      game.arena.rich && type === 'refinery'
+        ? 'Refinery · Base or engineer at a +50% field'
+        : 'Place ' + d.name + detail
+    );
     aside.classList.remove('open');
     updateCards();
     audio.play('click');
@@ -688,6 +732,10 @@ function drawSelection(force = false) {
               : d.role;
     $('name').textContent = groups.length > 1 ? units.length + ' units' : game.label(u);
     if (gridStatus) $('role').textContent = gridStatus;
+    if (game.skirmish && !replay && units.length === 1 && game.hostile(seat, u.team)) {
+      const counter = counterUnit(u);
+      if (counter) $('role').textContent = 'Use ' + displayName(types[counter], game.teams[seat].side);
+    }
     if (units.length === 1 && u.team === seat && fieldKit(u)) $('role').textContent = fieldKit(u).role;
     const actions = selectionActions(units);
     $('actions').innerHTML = actions.map(k => actionButton(k, u)).join('');
@@ -1065,6 +1113,7 @@ function updateObjectives() {
 function updateHud(force = false) {
   const t = game.teams[seat],
     task = objective(game, seat);
+  if (game.skirmish && !replay && !t.out && !game.result) reportSightings();
   const vals = {
     credits: currency(Math.max(0, t.credits)),
     used: t.demand,
