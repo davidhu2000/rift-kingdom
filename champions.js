@@ -3,6 +3,18 @@
 // Shared dimensions are in hundredths of the portrait's field width. Clothing,
 // exposed skin and hair retain their own colors when a team changes its livery.
 const heroWidth = 79;
+// Distance covered in one full stride, and space above the feet for the nameplate.
+const heroGaits = [
+  [72, 0.88],
+  [122, 1.02],
+  [149, 1.04],
+  [140, 1.1],
+  [108, 1.01],
+  [127, 1.08],
+  [60, 0.98],
+  [141, 1.02],
+  [54, 1.0],
+].map(([stride, height]) => ({ ...walkerGaits.hero, stride, height }));
 const heroFabrics = [
   // coat, lining, accent, metal
   [0x244267, 0x15314c, 0xff8937, 0xaac4d4],
@@ -16,7 +28,27 @@ const heroFabrics = [
   [0x353249, 0x211a2c, 0xffce62, 0xcf8d49],
 ];
 
-function championModel(legend, side, phase, amount = 1, teamColor) {
+function commanderPortrait(canvas, legend) {
+  const side = Math.floor(legend / 3);
+  const paint = canvas.dataset.paint;
+  const pose = { yaw: 1.02, phase: 0, weight: 0 };
+  const frame = gaitFrame(
+    { type: 'hero', side, legend },
+    heroGaits[legend],
+    pose,
+    paint == null ? (side === 2 ? 3 : null) : +paint
+  );
+  const ctx = canvas.getContext('2d'),
+    w = canvas.width,
+    h = canvas.height;
+  const scale = 0.95 * Math.min(w / frame.w, h / frame.h);
+  ctx.clearRect(0, 0, w, h);
+  contact(ctx, w / 2, h * 0.87, w * 0.35, h * 0.1, 0.75);
+  ctx.drawImage(frame.tile, (w - frame.w * scale) / 2, (h - frame.h * scale) / 2, frame.w * scale, frame.h * scale);
+  canvas.setAttribute('aria-label', cast[legend][0] + ' · ' + fieldKits[legend].mount);
+}
+
+function championModel(legend, side, phase, amount = 1, teamColor, kick = 0) {
   if (phase == null) phase = amount = 0;
   const mesh = modelParts(),
     { parts, pod } = mesh;
@@ -86,8 +118,72 @@ function championModel(legend, side, phase, amount = 1, teamColor) {
   const broad = legend === 6 || legend === 8 || legend === 3;
   const slim = legend === 1 || legend === 7 || legend === 5;
   const span = broad ? 15 : slim ? 11 : 13;
-  const hip = 41 - 2.2 * Math.cos(beat * 2) * amount;
-  const x = 2 + 3.5 * amount,
+  const rider = legend === 3 || legend === 7;
+  const walking = legend === 0 || legend === 8;
+  const fly = legend === 5;
+  const hip = rider
+    ? legend === 3
+      ? 64 + 3 * swing
+      : 53 + 5 * swing
+    : walking
+      ? 41 - (legend === 8 ? 3.2 : 2.2) * Math.cos(beat * 2) * amount
+      : fly
+        ? 44 + 15 * amount + 3 * swing
+        : legend === 6
+          ? 52 + swing
+          : 54 + 2 * swing;
+  const mount = {
+    ...mesh,
+    tube,
+    ellipsoid,
+    feet,
+    lamps,
+    legend,
+    phase,
+    amount,
+    swing,
+    sway,
+    hip,
+    paint,
+    trim,
+    coat,
+    accent,
+    metal,
+  };
+  if (legend === 3) marshalHorse(mount);
+  if (legend === 7) moonFox(mount);
+  if (legend === 1 || legend === 2) shanheMount(mount);
+  if (legend === 4) {
+    // A court official's cloud disk, modeled on a pierced cash coin.
+    const deck = hip - 40;
+    mesh.turn(
+      0,
+      0,
+      deck,
+      'z',
+      [
+        [-9, 12, trim],
+        [-6, 24, 0xffbf49],
+        [-5, 26, 0x563621],
+        [-2, 26, gold],
+        [0, 24, 0x906240],
+        [0, 20, 0x13504e],
+        [0, 0, 0x13504e],
+      ],
+      16
+    );
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + beat,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      const h = deck + 2 * Math.cos(2 * a);
+      const p = (r, t, z) => [r * c - t * s, r * s + t * c, z];
+      mesh.strut(p(30, -8, h - 2), p(30, 8, h - 2), 2, 2, gold);
+      mesh.strut(p(30, -6, h - 5), p(30, 6, h - 5), 1, 1, accent);
+      if (i % 2 === 0) lamps.push([...p(30, 0, h - 4), 8]);
+    }
+  }
+  const x = 2 + (fly ? 13 : rider ? 6 : 3.5) * amount - (legend === 8 ? 5 : 2) * kick,
     y = 1.55 * sway,
     z = hip + 22;
   // Heel strike, planted stance, toe-off and swing. Solve each knee half way
@@ -96,16 +192,36 @@ function championModel(legend, side, phase, amount = 1, teamColor) {
     const p = (phase + (s < 0 ? 0.5 : 0)) % 1,
       a = Math.max(0, (p - 0.54) / 0.46);
     const raise = amount * Math.sin(Math.PI * a) ** 2;
-    const heel = (0.27 - p + a * a * (3 - 2 * a)) * walkerGaits.hero.stride * amount - 6 * s * (1 - amount);
-    const lane = s * (10 - 3 * amount),
-      lift = 12 * raise;
+    const heel = walking
+      ? (0.27 - p + a * a * (3 - 2 * a)) * heroGaits[legend].stride * amount - 6 * s * (1 - amount)
+      : rider
+        ? 5 - 1.25 * swing
+        : fly
+          ? -5 * s - amount * (17 + 3 * s * sway)
+          : -7 * s;
+    const lane = s * (rider ? 19 : walking ? 10 - 3 * amount : legend === 6 ? 15 : 10),
+      lift = walking
+        ? 12 * raise
+        : rider
+          ? hip - 33
+          : fly
+            ? hip - 41 + (8 - 4 * s) * amount
+            : legend === 6
+              ? 11
+              : hip - 40;
     const root = [2 * s * swing, y + 6 * s, hip],
       ankle = [heel, lane, 5 + lift];
     const dx = heel - root[0],
       dz = hip - ankle[2];
     const bend = Math.sqrt(Math.max(0, 21 ** 2 / (dx * dx + dz * dz) - 0.25));
-    const knee = [root[0] + dx / 2 + dz * bend, (lane + root[1]) / 2 + 1.5 * s, hip - dz / 2 + dx * bend];
-    feet.push([heel + 2, lane, lift]);
+    const knee = rider
+      ? [15, s * 19, hip - 13]
+      : [root[0] + dx / 2 + dz * bend, (lane + root[1]) / 2 + 1.5 * s, hip - dz / 2 + dx * bend];
+    if (walking) feet.push([heel + 2, lane, lift]);
+    if (rider) {
+      tube([1, s * 17, hip - 2], [heel, s * 23, lift], 1.2, 1.5, leather, 5);
+      pod(heel, lane, 7, 12, lift - 1, 2, gold);
+    }
     tube(root, knee, 6.4, 4.8, lining);
     tube(knee, ankle, 5.1, 3.6, boot);
     tube(knee, [knee[0] * 0.75 + heel * 0.25, knee[1], knee[2] * 0.75 + ankle[2] * 0.25], 5.35, 5, coat);
@@ -113,6 +229,47 @@ function championModel(legend, side, phase, amount = 1, teamColor) {
     pod(heel + 2.5, lane, 15, 9, lift, 3, leather, boot);
     ellipsoid(heel + 2.5, lane, 4 + lift, 7.3, 4.7, 3.5, boot, 8, 4);
     tube([heel, lane, lift + 4], [heel, lane, lift + 7], 4.2, 4.1, accent);
+    if (legend === 6) {
+      // Paired tracked skates. The bright links roll around each sprocket.
+      pod(heel, lane, 39, 15, 1, 10, boot, metal);
+      pod(heel, lane, 32, 15, 10, 4, coat, accent);
+      for (const end of [-1, 1]) {
+        const side = lane + 8 * s;
+        mesh.turn(
+          heel + end * 12,
+          side,
+          6,
+          'y',
+          [
+            [0, 6, lining],
+            [s, 5, metal],
+            [1.5 * s, 4, accent],
+            [2 * s, 2, boot],
+            [2 * s, 0, boot],
+          ],
+          9
+        );
+      }
+      for (let i = 0; i < 6; i++) {
+        const x = heel + (((i + phase * 6) % 6) - 2.5) * 6;
+        pod(x, lane, 3, 16, 0, 2, 0x475362);
+        pod(2 * heel - x, lane, 3, 16, 9, 2, 0x535464);
+      }
+      pod(heel + 19, lane, 3, 10, 5, 4, accent);
+      lamps.push([heel + 21, lane, 7, 8]);
+    } else if (walking) {
+      const heavy = legend === 8;
+      const rear = [heel - 4, lane + 4 * s, lift + 4];
+      const shin = [knee[0] - 4, knee[1] + s * 4, knee[2] - 1];
+      tube(rear, shin, heavy ? 4 : 2, heavy ? 3.5 : 1.5, metal, 6);
+      pod(heel + 2, lane, heavy ? 20 : 17, heavy ? 14 : 11, lift + 2, heavy ? 7 : 4, lining, metal);
+      pod(heel + 8, lane, heavy ? 10 : 7, heavy ? 13 : 11, lift + 3, heavy ? 4 : 2, accent);
+      if (heavy) tube(ankle, knee, 7, 6.3, 0x594330, 8);
+      else {
+        pod(heel - 6, lane, 6, 8, lift + 5, 6, metal, accent);
+        lamps.push([heel - 9, lane, lift + 5, 6]);
+      }
+    }
   }
   // Cut the coat into panels that flare away from the stepping knees.
   const waist = ring(0, y, hip + 3, 8, span * 0.78, 12);
@@ -142,6 +299,16 @@ function championModel(legend, side, phase, amount = 1, teamColor) {
       y + s * (span + 4),
       z - (braced ? 17 : 29) + 2.5 * s * sway,
     ];
+    if (legend === 3 && s > 0) {
+      hand[1] += 6;
+      hand[2] += 8;
+    }
+    if (braced) {
+      const swingBlade = legend === 3 || legend === 7;
+      hand[0] += kick * (swingBlade ? 7 : legend === 6 ? 12 : -4);
+      hand[2] += kick * (swingBlade ? -2 : legend === 1 ? 12 : 6);
+      elbow[2] += kick * 3;
+    }
     shoulders.push(shoulder);
     elbows.push(elbow);
     hands.push(hand);
@@ -178,6 +345,7 @@ function championModel(legend, side, phase, amount = 1, teamColor) {
     sway,
     amount,
     lamps,
+    kick,
   };
   [shanheOutfit, meridianOutfit, bannerOutfit][side](rig);
   heroHead(rig);

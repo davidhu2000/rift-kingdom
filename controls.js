@@ -594,7 +594,7 @@ window.addEventListener('keydown', e => {
   else if (key === 'tab') view.overview();
   else if (key === 'h') view.home();
   else if (key === '0') focusCommander();
-  else if (e.shiftKey && (key === 'q' || key === 'e')) armSkill(key === 'q' ? 0 : 1);
+  else if (e.shiftKey && skillKeys.includes(key.toUpperCase())) armSkill(skillKeys.indexOf(key.toUpperCase()));
   else if (key === 'f') action('army');
   else if (key === 'i') nextIdle();
   else if (key === 'j') nextIdle('harvester');

@@ -203,6 +203,20 @@ const drawLegendEffects = (() => {
       if (age < 0 || remaining <= 0 || !view.onScreen(f, r + 230)) continue;
       const incoming = kind === 'orbital' || kind === 'salvo';
       const ally = g.allied(team, local);
+      if (f.hits) {
+        if (!above) continue;
+        const fog = g.options.fog && !replay?.reveal;
+        const lit = p => !fog || g.vision[local].lit[fogIndex(p)];
+        if (!ally && (!lit(f.origin) || !lit(f))) continue;
+        const hits = f.hits.filter(lit);
+        if (kind === 'hunt' && !hits.length) continue;
+        ctx.save();
+        ctx.lineJoin = ctx.lineCap = 'round';
+        const draw = [drawShanheStroke, drawMeridianStroke, drawBannerStroke][g.teams[team].side];
+        draw(ctx, { ...f, hits }, age, detail);
+        ctx.restore();
+        continue;
+      }
       if (!ally && g.options.fog && !replay?.reveal && !g.vision[local].lit[fogIndex(f)]) {
         // A blast can reach a disabled ally whose sensors cannot see its center.
         if (!incoming || !g.nearby(f, r).some(u => g.allied(local, u.team))) continue;

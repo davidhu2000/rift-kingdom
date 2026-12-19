@@ -422,7 +422,10 @@ class Battlefield {
     return paint ? this.paint(image, u.side, u.team) : image;
   }
   bounds(u) {
-    if (u.type === 'hero') return { x: u.x - heroWidth / 2, y: u.y - heroWidth * 0.86, w: heroWidth, h: heroWidth };
+    if (u.type === 'hero') {
+      const h = heroWidth * heroGaits[u.legend].height;
+      return { x: u.x - heroWidth / 2, y: u.y - h, w: heroWidth, h: h + 11 };
+    }
     if (u.type === 'bridge') return { x: u.x - 152, y: u.y - 40, w: 304, h: 80 };
     if (u.domain === 'sea') return { x: u.x - u.width / 2, y: u.y - u.width * 0.46, w: u.width, h: u.width * 0.77 };
     if (fixedWing(u) || rotorcraft(u))
@@ -721,6 +724,7 @@ class Battlefield {
       }
     }
     ctx.restore();
+    if (u.legend === 5 && fieldKit(u) && walker && !landing) drawPhoenix(ctx, u, walker.clock);
     if (walker?.frame.lamps && !landing && !(u.veiled > g.time && u.reveal <= g.time)) {
       const intensity = settings.motion ? 0.65 + 0.16 * Math.cos(walker.clock * 4 + u.id) : 0.65;
       const k = u.width / 100;
@@ -915,7 +919,7 @@ class Battlefield {
       settings.bars === 'always' ||
       (settings.bars === 'adaptive' && (u.type === 'hero' || ratio < 0.997 || enemy || u.queue?.length));
     const scale = Math.max(0.56, this.scale);
-    const gait = walkerGaits[u.type],
+    const gait = u.type === 'hero' ? heroGaits[u.legend] : walkerGaits[u.type],
       top = gait ? u.y - u.width * gait.height : b.y,
       w = clamp(b.w * 0.78, 26 / scale, 82 / scale),
       h = 4 / scale,
@@ -1088,8 +1092,9 @@ class Battlefield {
     }
   }
   drawShot(ctx, s, alpha) {
+    if (s.phoenix) return;
     const t = Math.max(0, s.time - (1 - alpha) * STEP) / s.travel;
-    const fromZ = s.height + (s.fromAir ? 46 : 0),
+    const fromZ = s.legend == null ? s.height + (s.fromAir ? 46 : 0) : [34, 55, 40, 55, 42, 34, 42, 45, 34][s.legend],
       toZ = s.toAir ? 56 : 11;
     const sample = q => [
       s.x + (s.tx - s.x) * q,
@@ -1098,7 +1103,7 @@ class Battlefield {
     const [x, y] = sample(t);
     if (!this.onScreen({ x, y }, 80)) return;
     if (this.game.options.fog && !replay?.reveal && !this.game.vision[this.local].lit[fogIndex({ x, y })]) return;
-    const color = pulseColors[s.side];
+    const color = fieldKits[s.legend]?.color || pulseColors[s.side];
     const r = s.heavy ? 4 : 2;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1715,7 +1720,7 @@ class Battlefield {
       else if (rotorcraft(u)) prepareRotorcraft(u, dt);
       if (u.domain === 'sea') prepareShip(u, dt, t);
       if (modeledRover(u)) prepareRover(u, dt, g);
-      const gait = walkerGaits[u.type];
+      const gait = u.type === 'hero' ? heroGaits[u.legend] : walkerGaits[u.type];
       if (gait) prepareWalker(u, gait, g, (g.frame + alpha) * STEP, scale * dpr);
       this.shadow(ctx, u);
       if (u.type === 'district' && u.linked) light(ctx, u.x, u.y, 187, '#ffab47', 0.5);

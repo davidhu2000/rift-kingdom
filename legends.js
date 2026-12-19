@@ -1,6 +1,6 @@
 'use strict';
 
-// Each pair belongs to one member of cast, in campaign and lobby order.
+// Original skills in campaign and lobby order. strikes.js adds the attack slot.
 const skill = (kind, name, icon, cooldown, range, radius, desc) => ({
   kind,
   name,
@@ -186,10 +186,14 @@ function deployCommander(g, t, home) {
   const p = openSpot(g, 'hero', anchor) || centerOf(g.nav.nearest(home.x, home.y));
   const hero = g.create(t.id, 'hero', p.x, p.y);
   Object.assign(hero, { legend: t.commander, title: cast[t.commander][0], rank: t.heroRank || 0 });
+  if (g.options.rulesVersion >= 8) {
+    const kit = fieldKits[t.commander];
+    Object.assign(hero, { specialReady: 0, speed: kit.speed, domain: kit.domain || 'land' });
+  }
   t.heroId = hero.id;
   t.heroReturn = 0;
   t.valor ??= 0;
-  t.skillReady ??= [0, 0];
+  t.skillReady ??= g.options.rulesVersion >= 8 ? [0, 0, 0] : [0, 0];
   return hero;
 }
 function rallyCommanders(g) {
@@ -205,7 +209,18 @@ function rallyCommanders(g) {
 function awardValor(g, team, defeated, source) {
   const t = g.teams[team],
     hero = g.get(t.heroId);
-  if (!hero || !active(hero) || hero.rank >= 3 || defeated.expires) return;
+  if (!active(hero) || defeated.expires) return;
+  if (
+    hero.legend === 4 &&
+    hero.specialReady <= g.time &&
+    hero.disabled <= g.time &&
+    near(hero, defeated, fieldKits[4].radius)
+  ) {
+    t.credits += 45;
+    g.effect('deposit', hero, { value: 45 });
+    useTalent(g, hero, defeated, '+45 credits');
+  }
+  if (hero.rank >= 3) return;
   const direct = hero.id === source;
   if (!direct && !near(hero, defeated, 390)) return;
   t.valor += direct ? 2 : 1;
@@ -221,6 +236,7 @@ function aimSkill(g, t, slot, p) {
   if (!hero || hero.hp <= 0) return { error: 'Commander unavailable' };
   if (hero.inside) return { error: 'Unload your commander first' };
   if (hero.disabled > g.time) return { error: 'Commander disabled' };
+  if (slot >= t.skillReady.length) return { error: 'Skill unavailable in this battle' };
   const spec = legends[t.commander][slot];
   if (t.skillReady[slot] > g.time)
     return { error: spec.name + ' recharging · ' + Math.ceil(t.skillReady[slot] - g.time) + 's' };
@@ -229,6 +245,7 @@ function aimSkill(g, t, slot, p) {
   if (!g.vision[t.id].lit[fogIndex(p)]) return { error: 'Reveal the target first' };
   const { kind } = spec,
     radius = skillRadius(spec, hero.rank);
+  if (spec.impact) return aimStrike(g, hero, spec, p, radius);
   if (kind === 'redoubt') {
     const site = openSpot(g, 'redoubt', p, radius);
     return site && g.vision[t.id].lit[fogIndex(site)] ? { site } : { error: 'Choose clear ground for the fort' };
@@ -286,101 +303,103 @@ function castSkill(g, t, slot, p) {
     u.burning = 0;
     g.effect('heal', hero, { to: point(u), target: u.id });
   };
-  switch (kind) {
-    case 'redoubt': {
-      Object.assign(area, site);
-      const tower = g.create(team, 'redoubt', site.x, site.y);
-      tower.expires = now + 30;
-      tower.protected = true;
-      g.rebuild();
-      g.effect('built', tower);
-      break;
-    }
-    case 'swarm':
-    case 'frost':
-    case 'rampart':
-      area.until = now + (kind === 'rampart' ? 10 : 8);
-      break;
-    case 'spring':
-    case 'veil':
-    case 'drain':
-    case 'refit':
-    case 'ambush': {
-      for (const u of party) {
-        if (kind === 'spring') {
-          heal(u, 210);
-          u.shield = u.barrier;
-        } else if (kind === 'refit') {
-          heal(u, 175);
-          buff(u, 'overdrive', 8);
-        } else if (kind === 'drain') buff(u, 'siphon', 12);
-        else {
-          buff(u, 'veiled', kind === 'veil' ? 14 : 9);
-          if (kind === 'ambush') buff(u, 'overdrive', 9);
+  if (spec.impact) launchStrike(g, hero, area, party);
+  else
+    switch (kind) {
+      case 'redoubt': {
+        Object.assign(area, site);
+        const tower = g.create(team, 'redoubt', site.x, site.y);
+        tower.expires = now + 30;
+        tower.protected = true;
+        g.rebuild();
+        g.effect('built', tower);
+        break;
+      }
+      case 'swarm':
+      case 'frost':
+      case 'rampart':
+        area.until = now + (kind === 'rampart' ? 10 : 8);
+        break;
+      case 'spring':
+      case 'veil':
+      case 'drain':
+      case 'refit':
+      case 'ambush': {
+        for (const u of party) {
+          if (kind === 'spring') {
+            heal(u, 210);
+            u.shield = u.barrier;
+          } else if (kind === 'refit') {
+            heal(u, 175);
+            buff(u, 'overdrive', 8);
+          } else if (kind === 'drain') buff(u, 'siphon', 12);
+          else {
+            buff(u, 'veiled', kind === 'veil' ? 14 : 9);
+            if (kind === 'ambush') buff(u, 'overdrive', 9);
+          }
         }
+        break;
       }
-      break;
-    }
-    case 'charge': {
-      const party = g
-        .nearby(hero, radius)
-        .filter(
-          u =>
-            u.team === team &&
-            active(u) &&
-            isFighter(u) &&
-            !u.deployed &&
-            !u.scripted &&
-            ['land', 'hover'].includes(u.domain)
-        );
-      for (const u of party) buff(u, 'overdrive', 9);
-      giveOrder(g, party, 'attackMove', p);
-      Object.assign(area, point(hero), { tx: p.x, ty: p.y, until: now + 1 });
-      break;
-    }
-    case 'marines':
-    case 'escort': {
-      const air = kind === 'escort';
-      for (const pos of spots) {
-        const u = g.create(team, air ? 'fighter' : 'ranger', pos.x, pos.y);
-        u.expires = now + (air ? 22 : 24);
-        if (!air) {
-          u.landing = u.disabled = now + 1.05;
-          u.rank = 1;
+      case 'charge': {
+        const party = g
+          .nearby(hero, radius)
+          .filter(
+            u =>
+              u.team === team &&
+              active(u) &&
+              isFighter(u) &&
+              !u.deployed &&
+              !u.scripted &&
+              ['land', 'hover'].includes(u.domain)
+          );
+        for (const u of party) buff(u, 'overdrive', 9);
+        giveOrder(g, party, 'attackMove', p);
+        Object.assign(area, point(hero), { tx: p.x, ty: p.y, until: now + 1 });
+        break;
+      }
+      case 'marines':
+      case 'escort': {
+        const air = kind === 'escort';
+        for (const pos of spots) {
+          const u = g.create(team, air ? 'fighter' : 'ranger', pos.x, pos.y);
+          u.expires = now + (air ? 22 : 24);
+          if (!air) {
+            u.landing = u.disabled = now + 1.05;
+            u.rank = 1;
+          }
+          giveOrder(g, [u], 'attackMove', p);
         }
-        giveOrder(g, [u], 'attackMove', p);
+        break;
       }
-      break;
-    }
-    case 'lien':
-    case 'heist': {
-      if (kind === 'lien') for (const u of party) buff(u, 'disabled', 9);
-      else stealTech(g, t, target);
-      const enemy = g.teams[target.team],
-        value = Math.min(Math.floor(enemy.credits), kind === 'lien' ? 350 : 450);
-      enemy.credits -= value;
-      t.credits += value;
-      g.effect('deposit', target, { value });
-      g.message(enemy.id, 'attack', spec.name + ' · Lost ' + value + ' credits', target);
-      break;
-    }
-    case 'snare':
-    case 'shrapnel': {
-      if (kind === 'snare') {
-        area.until = now + 3.5;
-        for (const u of party) buff(u, 'disabled', 3.5);
-      } else {
-        if (party.some(canSalvage)) gainScrap(g, t, hero);
-        for (const u of party) hurt(g, u, canSalvage(u) ? 230 : 110, team, hero.id);
-        g.effect('impact', area, { side: t.side, heavy: true, splash: radius });
+      case 'lien':
+      case 'heist': {
+        if (kind === 'lien') for (const u of party) buff(u, 'disabled', 9);
+        else stealTech(g, t, target);
+        const enemy = g.teams[target.team],
+          value = Math.min(Math.floor(enemy.credits), kind === 'lien' ? 350 : 450);
+        enemy.credits -= value;
+        t.credits += value;
+        g.effect('deposit', target, { value });
+        g.message(enemy.id, 'attack', spec.name + ' · Lost ' + value + ' credits', target);
+        break;
       }
-      break;
+      case 'snare':
+      case 'shrapnel': {
+        if (kind === 'snare') {
+          area.until = now + 3.5;
+          for (const u of party) buff(u, 'disabled', 3.5);
+        } else {
+          if (party.some(canSalvage)) gainScrap(g, t, hero);
+          for (const u of party) hurt(g, u, canSalvage(u) ? 230 : 110, team, hero.id);
+          g.effect('impact', area, { side: t.side, heavy: true, splash: radius });
+        }
+        break;
+      }
+      case 'orbital':
+      case 'salvo':
+        area.until = now + 2.2;
+        break;
     }
-    case 'orbital':
-    case 'salvo':
-      area.until = now + 2.2;
-      break;
-  }
   t.skillReady[slot] = now + skillCooldown(spec, hero.rank);
   hero.reveal = now + 0.9;
   (g.story.fields ??= []).push(area);
@@ -395,6 +414,10 @@ function tickFields(g) {
   for (const a of fields) {
     const { kind, team, radius } = a;
     const expired = a.until <= g.time;
+    if (a.hits) {
+      if (!a.resolved && g.time - a.start + 1e-6 >= strikes[g.teams[team].commander].impact) resolveStrike(g, a);
+      continue;
+    }
     if (expired && (kind === 'orbital' || kind === 'salvo')) {
       const fire = kind === 'salvo';
       for (const u of g.nearby(a, radius)) {
@@ -411,7 +434,8 @@ function tickFields(g) {
     for (const u of g.nearby(a, radius)) {
       if (!active(u)) continue;
       if (kind === 'frost') {
-        if (g.hostile(team, u.team) && !u.building && !types[u.type].raid) u.chilled = g.time + 0.25;
+        if (g.hostile(team, u.team) && !u.building && !types[u.type].raid)
+          u.chilled = Math.max(u.chilled || 0, g.time + 0.25);
       } else if (g.allied(team, u.team)) {
         if (kind === 'rampart') u.aegis = Math.max(u.aegis || 0, g.time + 0.25);
         else if (u.hp < u.max) {

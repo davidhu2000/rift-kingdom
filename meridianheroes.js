@@ -40,7 +40,7 @@ function meridianOutfit(r) {
         const tip = [
           x - back - amount * 3,
           y + s * (span - amount * 3 + sway * 2),
-          z + rise + 2 * s * swing + i * 0.7 * amount,
+          z + rise + 2 * s * swing + i * 0.7 * amount + (i + 1) * (3.4 * swing + 1.8 * r.kick),
         ];
         const root = offset(joint, 3 - i * 1.15, -s * 4, 2 - i * 1.7);
         const angle = i * 0.49 - 0.14;
@@ -265,7 +265,8 @@ function meridianOutfit(r) {
   }
   lamps.push([...shield(0, 0.55, 9), 7]);
   // Forward-swept dao with a bright cutting bevel and knotted silk tassel.
-  const blade = (t, w = 0, v = 0) => offset(right, 15 * t + 6 * t * t + w, 4 * t + v, 33 * t - w * 0.47);
+  const blade = (t, w = 0, v = 0) =>
+    offset(right, (12 + 22 * r.kick) * t + 6 * t * t + w, 8 * t + v, (39 - 30 * r.kick) * t - w * 0.47);
   cord(blade(-0.4), blade(0.18), 1.6, dark);
   cord(blade(0.15, -6), blade(0.15, 6), 1.5, gold);
   strut(blade(-0.43), blade(-0.33), 2.3, 2, bronze, gold);

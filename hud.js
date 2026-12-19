@@ -631,6 +631,7 @@ function drawSelection(force = false) {
               : d.role;
     $('name').textContent = groups.length > 1 ? units.length + ' units' : game.label(u);
     if (gridStatus) $('role').textContent = gridStatus;
+    if (units.length === 1 && u.team === seat && fieldKit(u)) $('role').textContent = fieldKit(u).role;
     const actions = selectionActions(units);
     $('actions').innerHTML = actions.map(k => actionButton(k, u)).join('');
     $('actions').classList.toggle('dense', actions.length > 6);

@@ -1,6 +1,6 @@
 'use strict';
 
-const gameVersion = '0.7.0';
+const gameVersion = '0.8.0';
 const shell = $('shell'),
   screenEl = $('screen');
 const escapeText = str =>
@@ -208,9 +208,14 @@ function mapTile(key, m, active) {
   return `<button data-choose="map" data-value="${key}" class="map-tile" aria-pressed="${active}">
     ${figure(key, 365, 218)}<span>${m.name}</span><i>${glyph('check')}</i></button>`;
 }
-const skillNames = index => legends[index].map(skill => skill.name).join(' · ');
-function commanderPicker(side, slot, choice = 'commander') {
+const skillNames = (index, count = 3) =>
+  legends[index]
+    .slice(0, count)
+    .map(skill => skill.name)
+    .join(' · ');
+function commanderPicker(side, slot, choice = 'commander', paint) {
   const index = side * 3 + slot,
+    kit = fieldKits[index],
     [type, perk] = commanders[index],
     unit = types[type];
   const options = Object.fromEntries(
@@ -221,11 +226,21 @@ function commanderPicker(side, slot, choice = 'commander') {
   );
   return `<div class="commanders" style="--team:${factions[side].color}">
     ${segments(choice, options, slot, 'command-picks')}
-    <div class="skill-pair">${legends[index]
-      .map(skill => `<span title="${escapeText(skill.desc)}">${icon(skill.icon)}${skill.name}</span>`)
-      .join('')}</div>
-    <div class="trait">${unitPicture(type, side, 135, 107)}
-      <p><b>${unit.name}</b> · ${perk} ${unit.desc.split('.')[0]}.</p>
+    <div class="commander-details">
+      <canvas data-picture="commander ${index}" ${paint == null ? '' : 'data-paint="' + paint + '"'} width="240" height="222"></canvas>
+      <div>
+        <p class="loadout"><b>${kit.role}</b> · ${kit.mount}</p>
+        <p class="innate" title="${escapeText(kit.desc)}">${kit.name} · ${kit.summary}</p>
+        <div class="skill-pair">${legends[index]
+          .map(
+            (skill, i) =>
+              `<span title="Shift + ${skillKeys[i]} · ${escapeText(skill.desc)}">${icon(skill.icon)}${skill.name}</span>`
+          )
+          .join('')}</div>
+        <div class="trait" title="${escapeText(unit.desc)}">${unitPicture(type, side, 108, 82)}
+          <p><b>${unit.name}</b> · ${perk}</p>
+        </div>
+      </div>
     </div>
   </div>`;
 }
@@ -309,6 +324,7 @@ const manualKeys = [
   ['Focus selection / base', 'Space / H'],
   ['Select and center commander', '0'],
   ['Commander skills', 'Shift + Q / Shift + E'],
+  ['Special attack', 'Shift + R'],
   ['Select army / idle units', 'F / I'],
   ['Select next harvester', 'J'],
   ['Cycle idle producers', 'O'],
@@ -343,15 +359,17 @@ const manualKeys = [
 function commanderGuide(side) {
   const faction = factions[side];
   const profiles = commanders.slice(side * 3, side * 3 + 3).map(([type, perk], slot) => {
-    const index = side * 3 + slot;
+    const index = side * 3 + slot,
+      kit = fieldKits[index];
     return `<article>
-      ${speakerChip(index)}
-      <p>${perk}</p>
+      <div class="commander-id">${speakerChip(index)}${figure('commander ' + index, 252)}</div>
+      <p><b>${kit.role}</b> · ${kit.mount}<br>Speed ${kit.speed} · Range ${kit.range}<br>${perk}</p>
+      <div class="skill-entry"><b>${icon(kit.icon)}${kit.name}</b><small>Automatic · ${kit.cooldown}s recharge</small><p>${kit.desc}</p></div>
       ${legends[index]
         .map(
           (skill, i) => `<div class="skill-entry">
           <b>${icon(skill.icon)}${skill.name}</b>
-          <small>Shift + ${i ? 'E' : 'Q'} · ${skill.cooldown}s recharge</small>
+          <small>${i === 2 ? 'Special attack · ' : ''}Shift + ${skillKeys[i]} · ${skill.cooldown}s recharge</small>
           <p>${skill.desc}</p>
         </div>`
         )
@@ -363,7 +381,7 @@ function commanderGuide(side) {
     ${factionPicker('bookside', side)}
     <p>${faction.detail}</p>
     <div class="profiles">${profiles.join('')}</div>
-    <p>Press <b>0</b> to select and center your commander. Use <b>Shift + Q</b> or <b>Shift + E</b> to aim a skill from any selection. Kills and nearby victories earn promotions that strengthen both skills. A fallen commander returns after 45 seconds at a deployed HQ.</p>
+    <p>Press <b>0</b> to select and center your commander. Aim skills with <b>Shift + Q</b> or <b>Shift + E</b>. Use <b>Shift + R</b> for a special attack. Click to fire at marked enemies. Kills and nearby victories earn promotions that widen all three skills and shorten their cooldowns. A fallen commander returns after 45 seconds at a deployed HQ.</p>
   </div>`;
 }
 function manualScreen() {
@@ -562,7 +580,8 @@ function intelScreen() {
       ${m ? '<p class="bonus">' + icon('star') + m.bonus + '</p>' : ''}
       <p>${details}</p>
       <p class="commander-intel"><b>${cast[t.commander][0]}</b> · ${commanders[t.commander][1]} Signature unit · ${types[commanders[t.commander][0]].name}
-      ${o.training ? '' : '<br>Skills · ' + skillNames(t.commander)}</p>
+      ${o.training ? '' : '<br>Skills · ' + skillNames(t.commander, t.skillReady?.length)}
+      ${t.skillReady?.length === 3 ? '<br>' + fieldKits[t.commander].name + ' · ' + fieldKits[t.commander].desc : ''}</p>
       <div class="standings">${game.teams
         .filter(a => !a.raiders)
         .map(

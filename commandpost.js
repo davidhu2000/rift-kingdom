@@ -28,7 +28,7 @@ function armSkill(slot) {
   if (!view.onScreen(hero, 0)) focusAt(hero);
   ui.power = { slot };
   aside.classList.remove('open');
-  showMode(legends[t.commander][slot].name + ' · Choose target');
+  showMode(legends[t.commander][slot].name + (slot === 2 ? ' · Aim at enemies' : ' · Choose target'));
   audio.speak('hero' + hero.legend + (4 + slot));
   updateCommandCard(t);
 }
@@ -50,13 +50,17 @@ function updateCommandCard(t) {
     rank = hero?.rank ?? t.heroRank ?? 0;
   const index = t.commander,
     name = cast[index][0],
-    pair = legends[index];
-  if (commandCard.dataset.leader !== String(index)) {
-    commandCard.dataset.leader = index;
+    skills = legends[index].slice(0, t.skillReady.length),
+    kit = skills.length === 3 && fieldKits[index];
+  const layout = index + '-' + skills.length;
+  if (commandCard.dataset.leader !== layout) {
+    commandCard.dataset.leader = layout;
+    commandCard.classList.toggle('has-attack', !!kit);
     commandCard.innerHTML = `<button id="command-face" aria-label="Select ${name}">${figure('cast ' + index, 128)}<kbd>0</kbd><em></em></button>
       <div class="command-name"><b>${name}</b><small></small>
       ${t.side === 2 ? '<button id="scrap" aria-label="Open Black Market" data-tip="Black Market · Shift + B|Keep your captain, Caravan or surface vehicles within 155 of a wreck to collect scrap. Wrecks last 45 seconds.">' + icon('mine') + '<span></span></button>' : ''}</div>
-      ${pair.map((d, i) => `<button class="technique" aria-label="${d.name}" data-skill="${i}">${icon(d.icon)}<b>${d.name}</b><kbd>⇧${i ? 'E' : 'Q'}</kbd><em></em></button>`).join('')}`;
+      ${skills.map((d, i) => `<button class="technique" aria-label="${d.name}" data-skill="${i}">${icon(d.icon)}<b>${d.name}</b><kbd>⇧${skillKeys[i]}</kbd><em></em></button>`).join('')}
+      ${kit ? `<div class="auto-talent" data-tip="${kit.name} · Automatic|${kit.desc}|Every ${kit.cooldown}s · ${kit.mount} · Speed ${kit.speed} · Range ${kit.range}">${icon(kit.icon)}<b>${kit.name}</b><span>${kit.summary}</span><em></em></div>` : ''}`;
     drawAssets(commandCard);
   }
   const unavailable = !hero || hero.inside || hero.disabled > game.time;
@@ -83,25 +87,32 @@ function updateCommandCard(t) {
   face.classList.toggle('down', !hero);
   face.setAttribute('aria-pressed', !!hero && ui.selected.has(hero.id));
   commandCard.querySelector('small').textContent = status;
+  if (kit) {
+    const bar = commandCard.querySelector('.auto-talent');
+    const recent = hero?.lastTalent && game.time - hero.lastTalent.at < 1.35;
+    const left = Math.ceil(hero?.specialReady - game.time);
+    bar.querySelector('em').textContent = unavailable ? 'OFF' : recent ? 'ACTIVE' : left > 0 ? left + 's' : 'AUTO';
+    bar.classList.toggle('active', !!recent && !unavailable);
+  }
   if (t.side === 2) {
     $('scrap').querySelector('span').textContent = t.scrap + ' scrap';
     if (ui.tab === 'market') $('category-title').querySelector('small').textContent = t.scrap + ' scrap';
   }
   for (const button of commandCard.querySelectorAll('[data-skill]')) {
     const slot = +button.dataset.skill,
-      d = pair[slot];
+      d = skills[slot];
     const remaining = Math.max(0, t.skillReady[slot] - game.time),
       cooldown = skillCooldown(d, rank);
     button.disabled = !!unavailable;
     button.dataset.tip =
       d.name +
       ' · Shift + ' +
-      (slot ? 'E' : 'Q') +
+      skillKeys[slot] +
       '|' +
       d.desc +
       '|Range ' +
       d.range +
-      ' · Radius ' +
+      (d.shape === 'line' || d.shape === 'fan' ? ' · Half-width ' : ' · Radius ') +
       skillRadius(d, rank) +
       ' · ' +
       cooldown +
@@ -129,7 +140,19 @@ function previewSkill(ctx, g, slot, p) {
     line(ctx, hero.x, hero.y, p.x, p.y, color, 1.4 * s);
     ctx.setLineDash([]);
     const center = spec.kind === 'charge' ? hero : p;
-    oval(ctx, center.x, center.y, radius, radius, color + '29', color, 2 * s);
+    if ((spec.shape === 'line' || spec.shape === 'fan') && !near(hero, p, 1)) {
+      const len = dist(hero, p),
+        x = ((p.y - hero.y) / len) * radius,
+        y = ((hero.x - p.x) / len) * radius;
+      const start =
+        spec.shape === 'fan'
+          ? [[hero.x, hero.y]]
+          : [
+              [hero.x - x, hero.y - y],
+              [hero.x + x, hero.y + y],
+            ];
+      shape(ctx, [...start, [p.x + x, p.y + y], [p.x - x, p.y - y]], color + '29', color, 2 * s);
+    } else oval(ctx, center.x, center.y, radius, radius, color + '29', color, 2 * s);
     oval(ctx, p.x, p.y, s * 6, s * 6, color, '#101c21', 2 * s);
     if (site) oval(ctx, site.x, site.y, types.redoubt.width / 2, types.redoubt.width / 3, color + '52', color, 2 * s);
     for (const u of party || spots || []) {

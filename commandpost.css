@@ -64,3 +64,38 @@
   #orders:has(#command-card:not([hidden])) #objective-list{max-height:clamp(24px,calc(100vh - 334px),115px)}
   #orders:has(#command-card:not([hidden])):has(#powers:not(:empty)) #objective-list{max-height:clamp(24px,calc(100vh - 370px),90px)}
 }
+
+#command-card.has-attack{grid-template-columns:var(--face) repeat(3,minmax(0,1fr))}
+.has-attack .command-name{grid-column:span 3}
+.has-attack .technique b{font:700 13px/.98 Condensed}
+#command-card [data-skill="2"]{border-color:#ffcf7e82;background:linear-gradient(155deg,#583d29,#2c241e)}
+#command-card [data-skill="2"] :is(i,kbd){color:var(--gold)}
+#command-card [data-skill="2"]:after{background:var(--gold)}
+#command-card [data-skill="2"]:is(:hover,[aria-pressed=true]){border-color:var(--gold);background:#765032}
+#command-card [data-skill="2"].cooling{border-color:#9e896342;background:#1c1e1f}
+.auto-talent{
+  grid-column:1/-1;display:flex;align-items:center;gap:5px;pointer-events:auto;
+  min-height:22px;padding:3px 4px 0;border-top:1px solid var(--line);
+  font:600 12px/1 Barlow;color:#bcd0dc;white-space:nowrap;cursor:help;
+}
+.auto-talent i{font-size:14px;color:var(--gold)}
+.auto-talent b{color:#f0f7fb}
+.auto-talent em{margin-left:auto;font:700 10px/1 Chakra;color:var(--gold)}
+.auto-talent.active{background:#32746166;color:white}
+.auto-talent.active :is(i,b,em){color:var(--green)}
+@media(max-width:1230px),(max-height:720px){
+  .auto-talent{font-size:11px;gap:4px;padding-inline:1px;min-height:19px}
+  .auto-talent i{display:none}
+  #command-card .technique kbd{font-size:9px;right:0}
+  .has-attack .technique b{font-size:12px}
+}
+@media(max-width:1000px),(max-height:640px){
+  .auto-talent{font-size:10.5px;gap:3px}
+  .auto-talent em{font-size:9px}
+  .has-attack .technique b{font-size:11.5px}
+}
+@media(max-height:540px){
+  .auto-talent{display:none}
+  .has-attack .technique i{display:none}
+  #command-card.has-attack .technique b{font-size:12px}
+}
